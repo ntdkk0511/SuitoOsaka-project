@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import mapboxgl from 'mapbox-gl';
+import * as mapboxgl from 'mapbox-gl/esm';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 import { auth, db, googleProvider } from './firebase';
@@ -39,13 +39,13 @@ import WaterBusQRModal from './components/WaterBusQRModal';
 import CardPackModal from './components/CardPackModal';
 import BuddyShakeModal from './components/BuddyShakeModal';
 
-mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN;
+mapboxgl.setAccessToken(import.meta.env.VITE_MAPBOX_TOKEN);
 
 const DEFAULT_CENTER = [135.5036, 34.6932];
 
 // 大阪市から枚方市までをカバーする表示領域を設定
 const OSAKA_HIRAKATA_BOUNDS = [
-  [135.35, 34.55], // 大阪市南西部
+  [135.42, 34.50], // 堺市南西部
   [135.78, 34.87]  // 枚方市・京都市東部
 ];
 
@@ -135,6 +135,7 @@ export default function App() {
   const [showBuddyModal, setShowBuddyModal] = useState(false);
   const [buddy, setBuddy] = useState(null);
   const [buddyTrail, setBuddyTrail] = useState([]);
+  const [buddyMemberTrails, setBuddyMemberTrails] = useState([]);
   const lastBuddySyncRef = useRef({ location: null, at: 0 });
 
   const isAppLoading = showSplash || showLiquidLoader;
@@ -180,6 +181,7 @@ export default function App() {
     visitedLocations: sharedTrail,
     ownVisitedLocations: visitedLocations,
     buddyVisitedLocations: buddyTrail,
+    participantTrails: buddyMemberTrails,
     cruisedLocations,
     userLocation,
     fogRadiiRef,
@@ -213,7 +215,7 @@ export default function App() {
 
   useEffect(() => {
     if (!userLocation) return;
-    const nearSpot = SPOTS_DATA.find((spot) => {
+    const nearSpot = SPOTS_DATA.filter(spot => !distanceLimitEnabled || !spot.testOnly).find((spot) => {
       const { isNear } = isWithinRadius(userLocation, spot.lngLat, buddy ? 80 : 50);
       return isNear;
     });
@@ -221,7 +223,7 @@ export default function App() {
     if (nearSpot) {
       setSelectedSpotId(nearSpot.id);
     }
-  }, [userLocation, buddy]);
+  }, [userLocation, buddy, distanceLimitEnabled]);
 
   const shouldShowDock = (isManuallySelected || isNearCurrentSpot) && !dockDismissed;
 
@@ -240,16 +242,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!buddy?.roomId) { setBuddyTrail([]); return undefined; }
+    if (!buddy?.roomId) { setBuddyTrail([]); setBuddyMemberTrails([]); return undefined; }
     const roomRef = doc(db, 'buddies', buddy.roomId);
     const unsubscribe = onSnapshot(roomRef, snapshot => {
       if (!snapshot.exists()) { setBuddy(null); setBuddyTrail([]); return; }
       const data = snapshot.data();
       const peers = (data.participants || []).filter(id => id !== user?.uid).map(id => data.members?.[id]).filter(Boolean);
       const peer = peers[0];
-      if (peer) setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...peer, peers, location: locationForMap(peer.location), roomId: buddy.roomId } : current);
+      if (peer) setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...peer, peers, participants: data.participants || [], members: data.members || {}, roomCode: data.roomCode || buddy.roomId, location: locationForMap(peer.location), roomId: buddy.roomId } : current);
       const sharedPoints = peers.flatMap(member => normalizeLocations(member.visitedLocations)).concat(normalizeLocations(data.visitedLocations));
       setBuddyTrail([...new Map(sharedPoints.map(point => [`${point.lng}:${point.lat}`, [point.lng, point.lat]])).values()]);
+      setBuddyMemberTrails(peers.map(member => normalizeLocations(member.visitedLocations).map(point => [point.lng, point.lat])));
     });
     return unsubscribe;
   }, [buddy?.roomId, user?.uid]);
@@ -349,6 +352,7 @@ export default function App() {
         const el = document.createElement('div');
         const isCleared = clearedSpots.includes(spot.id) || Boolean(obtainedCards[spot.id]);
         el.className = `map-native-marker ${isCleared ? 'cleared' : 'locked'}`;
+        el.style.display = spot.testOnly && distanceLimitEnabled ? 'none' : '';
   
         const iconSrc = isCleared ? '/images/spot-cleared.png' : '/images/spot-locked.png';
 
@@ -416,6 +420,7 @@ export default function App() {
       const isCleared = clearedSpots.includes(id) || Boolean(obtainedCards[id]);
       const isSelected = id === selectedSpotId;
       if (element) {
+        element.style.display = spot?.testOnly && distanceLimitEnabled ? 'none' : '';
         element.className = `map-native-marker mapboxgl-marker ${isCleared ? 'cleared' : 'locked'} ${isSelected ? 'active' : ''}`;
         const labelEl = element.querySelector('.marker-core-label');
         const iconEl = element.querySelector('.marker-icon-img');
@@ -436,13 +441,21 @@ export default function App() {
       }
       setTimeout(updateFogPosition, 650);
     }
-  }, [selectedSpotId, clearedSpots, obtainedCards, isAppLoading]);
+  }, [selectedSpotId, clearedSpots, obtainedCards, isAppLoading, distanceLimitEnabled]);
 
   const handleRecenter = () => {
     if (mapRef.current) {
       const target = userLocation || currentSpot.lngLat;
       mapRef.current.flyTo({ center: target, zoom: 17, pitch: 20 });
     }
+  };
+
+  const toggleTestMode = () => {
+    if (!distanceLimitEnabled && currentSpot.testOnly) {
+      setSelectedSpotId(SPOTS_DATA.find(spot => !spot.testOnly)?.id || 'central-hall');
+      setIsManuallySelected(false);
+    }
+    setDistanceLimitEnabled(enabled => !enabled);
   };
 
   const animateFogReveal = (spotId) => {
@@ -522,8 +535,13 @@ export default function App() {
     if (roomId && user?.uid) {
       const roomRef = doc(db, 'buddies', roomId);
       const room = await getDoc(roomRef).catch(() => null);
-      await setDoc(roomRef, { participants: (room?.data()?.participants || []).filter(id => id !== user.uid), updatedAt: Date.now() }, { merge: true }).catch(error => console.error('Buddy room cleanup failed', error));
+      const roomData = room?.data() || {};
+      const participants = (roomData.participants || []).filter(id => id !== user.uid);
+      const members = { ...(roomData.members || {}) };
+      delete members[user.uid];
+      await setDoc(roomRef, { participants, members, status: participants.length > 1 ? 'matched' : 'waiting', updatedAt: Date.now() }, { merge: true }).catch(error => console.error('Buddy room cleanup failed', error));
     }
+    setShowBuddyModal(false);
     if (markersRef.current.buddy) { markersRef.current.buddy.remove(); delete markersRef.current.buddy; }
   };
 
@@ -570,7 +588,7 @@ export default function App() {
 
       {!isAppLoading && (
         <>
-          <Header userScore={score} userName={nickname} buddyName={buddy?.nickname} onLeaveBuddy={handleLeaveBuddy} />
+          <Header userScore={score} userName={nickname} buddyName={buddy?.nickname} onLeaveBuddy={() => setShowBuddyModal(true)} />
 
           <div style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto' }}>
             
@@ -584,7 +602,7 @@ export default function App() {
               />
 
               <div style={{ position: 'absolute', top: '72px', right: '14px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 20 }}>
-                <button onClick={buddy ? handleLeaveBuddy : handleStartBuddy} aria-label={buddy ? '合流を解除する' : '友達合流'} title={buddy ? '合流を解除する' : '友達合流'} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+                <button onClick={handleStartBuddy} aria-label={buddy ? 'グループ管理' : '友達合流'} title={buddy ? 'グループ管理' : '友達合流'} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.3-4.5 5.5-4.5s5.1 1.5 5.5 4.5M16 5.5a3 3 0 0 1 0 5.8M17 14.7c2.2.4 3.4 1.8 3.7 4.3"/></svg>
                   {buddy && <span aria-label="オンライン" style={{ position: 'absolute', top: '0px', right: '0px', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#22c55e', border: '2px solid #ffffff' }} />}
                 </button>
@@ -601,7 +619,7 @@ export default function App() {
               <button
                 type="button"
                 aria-pressed={!distanceLimitEnabled}
-                onClick={() => setDistanceLimitEnabled(enabled => !enabled)}
+                onClick={toggleTestMode}
                 style={{ position: 'absolute', top: '58px', left: '12px', zIndex: 25, border: '1px solid #bae6fd', borderRadius: 999, padding: '7px 10px', background: distanceLimitEnabled ? 'rgba(255,255,255,.94)' : '#fef3c7', color: distanceLimitEnabled ? '#075985' : '#92400e', boxShadow: '0 3px 10px #07598522', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
               >
                 {distanceLimitEnabled ? '距離制限: ON' : '距離制限: OFF (テスト用)'}
@@ -695,7 +713,7 @@ export default function App() {
             onStartCruise={() => setIsCruising(true)}
           />
 
-          <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} />
+          <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
 
           {activeTab === 'rewards' && showCouponHistory && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3>使用済み・有効なクーポン</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>再表示：{coupon.title}</button>)}<button onClick={()=>setShowCouponHistory(false)}>閉じる</button></div></div>}
           {showQuiz && (

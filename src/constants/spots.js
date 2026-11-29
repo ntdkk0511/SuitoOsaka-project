@@ -241,6 +241,15 @@ const SPOTS_BASE_DATA = [
   },
 ];
 
+// テストモード専用の堺エリア検証スポット
+export const SAKAI_TEST_SPOTS = [
+  { id: 'test-sakai-nintoku', name: '大仙公園・仁徳天皇陵古墳', lngLat: [135.4908, 34.5631], desc: '大仙公園と仁徳天皇陵古墳周辺の検証スポットです。', quiz: { q: '仁徳天皇陵古墳がある公園はどこ？', choices: ['大仙公園', '浜寺公園', '大泉緑地'], ans: 0 } },
+  { id: 'test-sakai-oldport', name: '堺旧港', lngLat: [135.4618, 34.5848], desc: '堺旧港周辺の検証スポットです。', quiz: { q: '堺旧港が面している海は？', choices: ['大阪湾', '伊勢湾', '播磨灘'], ans: 0 } },
+  { id: 'test-sakai-moat', name: '堺環濠エリア', lngLat: [135.4785, 34.5778], desc: '堺の環濠エリアの検証スポットです。', quiz: { q: '堺の旧市街を囲んだものは？', choices: ['環濠', '城壁', '運河橋'], ans: 0 } },
+  { id: 'test-sakai-nakamozu', name: '中百舌鳥駅周辺', lngLat: [135.5064, 34.5562], desc: '中百舌鳥周辺の検証スポットです。', quiz: { q: '中百舌鳥駅に乗り入れる地下鉄路線は？', choices: ['御堂筋線', '谷町線', '中央線'], ans: 0 } },
+  { id: 'test-sakai-hamadera', name: '浜寺公園', lngLat: [135.4446, 34.5466], desc: '浜寺公園の検証スポットです。', quiz: { q: '浜寺公園の最寄りエリアはどこ？', choices: ['堺市', '枚方市', '箕面市'], ans: 0 } },
+].map((spot, index) => ({ ...spot, testOnly: true, englishName: spot.name, edoName: spot.name, trivia: spot.desc, ukiyoeImage: '', spotNumber: SPOTS_BASE_DATA.length + index + 1 }));
+
 // Illustration paths gare kept as simple public paths so real artwork can be
 // dropped in later without changing the card components.
 const EDO_NAMES = {
@@ -254,7 +263,7 @@ const EDO_NAMES = {
   'oriental-ceramics-museum': '中之島',
 };
 
-export const SPOTS_DATA = SPOTS_BASE_DATA.map((spot, index) => ({
+export const SPOTS_DATA = [...SPOTS_BASE_DATA.map((spot, index) => ({
   ...spot,
   edoName: EDO_NAMES[spot.id] || '—',
   ukiyoeImage: `/images/ukiyoe/${({
@@ -273,4 +282,4 @@ export const SPOTS_DATA = SPOTS_BASE_DATA.map((spot, index) => ({
   })[spot.id] || `${spot.id}.svg`}`,
   trivia: `${spot.name}は、大阪の水辺の歴史と人々の暮らしを今に伝える場所です。周辺の町並みや水運の記憶にも目を向けてみましょう。`,
   spotNumber: index + 1,
-}));
+})), ...SAKAI_TEST_SPOTS];
