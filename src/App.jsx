@@ -36,6 +36,8 @@ import { EncyclopediaModal } from './components/EncyclopediaModal';
 import CouponUseModal from './components/CouponUseModal';
 import WaterBusCruiseEffect from './components/WaterBusCruiseEffect';
 import WaterBusQRModal from './components/WaterBusQRModal';
+import { CruiseCameraModal, CruiseGiftModal, CRUISE_SPOTS } from './components/CruiseExperience';
+import { getDistanceMeters } from './utils/waterRoute';
 import CardPackModal from './components/CardPackModal';
 import BuddyShakeModal from './components/BuddyShakeModal';
 
@@ -94,6 +96,12 @@ export default function App() {
   const [isCruising, setIsCruising] = useState(false);
   const [currentSpeed, setCurrentSpeed] = useState(0);
   const [showWaterBusQR, setShowWaterBusQR] = useState(false);
+  const [cruiseStartedAt,setCruiseStartedAt]=useState(null);
+  const [cruiseMemories,setCruiseMemories]=useState([]);
+  const [activeCruiseSpot,setActiveCruiseSpot]=useState(null);
+  const [showCruiseCamera,setShowCruiseCamera]=useState(false);
+  const [showCruiseGift,setShowCruiseGift]=useState(false);
+  const [visitedCruiseSpots,setVisitedCruiseSpots]=useState([]);
   const prevLocationRef = useRef(null);
   const prevTimeRef = useRef(Date.now());
 
@@ -203,6 +211,11 @@ export default function App() {
     prevLocationRef.current = userLocation;
     prevTimeRef.current = now;
   }, [userLocation, isCruising]);
+
+  const startCruise=()=>{setCruiseMemories([]);setVisitedCruiseSpots([]);setCruiseStartedAt(Date.now());setCurrentSpeed(0);prevLocationRef.current=userLocation;prevTimeRef.current=Date.now();setIsCruising(true);};
+  const finishCruise=()=>{setIsCruising(false);setCurrentSpeed(0);const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));setShowCruiseGift(true);};
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get('mode')==='cruise'){startCruise();params.delete('mode');const q=params.toString();window.history.replaceState({},'',window.location.pathname+(q?'?'+q:'')+window.location.hash);}},[]);
+  useEffect(()=>{if(!userLocation||(!isCruising&&distanceLimitEnabled))return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);if(near)setActiveCruiseSpot(near);},[userLocation,isCruising,distanceLimitEnabled,visitedCruiseSpots]);
 
   const currentSpot = SPOTS_DATA.find(s => s.id === selectedSpotId) || SPOTS_DATA[0];
   const isCurrentCleared = clearedSpots.includes(selectedSpotId);
@@ -598,7 +611,9 @@ export default function App() {
               <WaterBusCruiseEffect
                 isActive={isCruising}
                 speed={currentSpeed}
-                onEndCruise={() => setIsCruising(false)}
+                startedAt={cruiseStartedAt}
+                memoryCount={cruiseMemories.length}
+                onEndCruise={finishCruise}
               />
 
               <div style={{ position: 'absolute', top: '72px', right: '14px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 20 }}>
@@ -638,7 +653,7 @@ export default function App() {
                   distanceLimitEnabled={distanceLimitEnabled}
                   remainingDistance={remainingMissionDistance}
                   onRecenter={handleRecenter}
-                  onOpenQuiz={() => { if (canAttemptMission) { setQuizFeedback(''); setShowQuiz(true); } }}
+                  onOpenQuiz={() => { if (!isCruising && canAttemptMission) { setQuizFeedback(''); setShowQuiz(true); } }}
                   onOpenAR={() => setShowAR(true)}
                   onClose={() => { setDockDismissed(true); setIsManuallySelected(false); }}
                 />
@@ -682,6 +697,10 @@ export default function App() {
             )}
           </div>
 
+          {activeCruiseSpot && <button className="cruise-spot-approach-banner" onClick={()=>setShowCruiseCamera(true)}>絶景スポット接近！思い出を撮影しよう</button>}
+          {showCruiseCamera && activeCruiseSpot && <CruiseCameraModal spot={activeCruiseSpot} onClose={()=>setShowCruiseCamera(false)} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>[...items,activeCruiseSpot.id]);setShowCruiseCamera(false);setActiveCruiseSpot(null);}} />}
+          {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onClose={()=>setShowCruiseGift(false)} />}
+
           <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />
 
           <EncyclopediaModal 
@@ -710,7 +729,7 @@ export default function App() {
           <WaterBusQRModal
             isOpen={showWaterBusQR}
             onClose={() => setShowWaterBusQR(false)}
-            onStartCruise={() => setIsCruising(true)}
+            onStartCruise={startCruise}
           />
 
           <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />

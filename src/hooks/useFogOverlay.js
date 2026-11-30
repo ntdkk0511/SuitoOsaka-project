@@ -1,5 +1,6 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { SPOTS_DATA } from '../constants/spots';
+import { isNearOsakaRiver } from '../utils/waterRoute';
 
 const getPixelRadiusFromMeters = (map, lngLat, meters) => {
   if (!map || !lngLat) return 0;
@@ -26,7 +27,8 @@ export function useFogOverlay({
   cruisedLocations,
   userLocation,
   fogRadiiRef,
-  buddyActive = false
+  buddyActive = false,
+  isCruising = false
 }) {
   const canvasRef = useRef(null);
 
@@ -105,9 +107,11 @@ export function useFogOverlay({
         radiusMeters: fogRadiiRef.current[spot.id] ?? 80
       }));
 
-    const walkingPoints = (visitedLocations || []).map(lngLat => ({
+    const walkingPoints = (visitedLocations || [])
+      .filter(lngLat => !isNearOsakaRiver(lngLat, 40))
+      .map(lngLat => ({
       lngLat,
-      radiusMeters: buddyActive ? 50 : 25
+      radiusMeters: isCruising ? 95 : (buddyActive ? 50 : 25)
     }));
 
     const cruisingPoints = (cruisedLocations || []).map(lngLat => ({
@@ -115,8 +119,8 @@ export function useFogOverlay({
       radiusMeters: 50
     }));
 
-    const currentLocPoint = userLocation
-      ? [{ lngLat: userLocation, radiusMeters: buddyActive ? 50 : 25 }]
+    const currentLocPoint = userLocation && (isCruising || !isNearOsakaRiver(userLocation, 40))
+      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 95 : (buddyActive ? 50 : 25) }]
       : [];
 
     const allRevealPoints = [
@@ -200,7 +204,7 @@ export function useFogOverlay({
       }
     }
     ctx.restore();
-  }, [clearedSpots, visitedLocations, ownVisitedLocations, buddyVisitedLocations, participantTrails, cruisedLocations, userLocation, fogRadiiRef, buddyActive, mapRef, fogOverlayRef]);
+  }, [clearedSpots, visitedLocations, ownVisitedLocations, buddyVisitedLocations, participantTrails, cruisedLocations, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
 
   useEffect(() => {
     if (!mapRef.current) return;

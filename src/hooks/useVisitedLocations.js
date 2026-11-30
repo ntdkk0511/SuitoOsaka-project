@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { isWithinRadius } from '../utils/geo';
 import { normalizeLocations } from '../utils/buddyData';
+import { isNearOsakaRiver } from '../utils/waterRoute';
 
 /**
  * GPS現在地を監視し、移動に応じて徒歩/水上バスの軌跡を記録・保存するフック
@@ -44,6 +45,7 @@ export function useVisitedLocations(userLocation, isCruising) {
       });
     } else {
       // 🚶 徒歩中: visitedLocations に記録 (10m移動ごと)
+      if (isNearOsakaRiver(userLocation, 40)) return;
       setVisitedLocations(prev => {
         if (prev.length === 0) return [userLocation];
         const lastLoc = prev[prev.length - 1];
