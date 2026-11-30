@@ -10,7 +10,9 @@ import {
   EmailAuthProvider, 
   linkWithCredential,
   unlink,
-  reload 
+  reload,
+  signInWithEmailAndPassword,
+  signOut
 } from 'firebase/auth';
 import { doc, setDoc, updateDoc, getDoc, collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 
@@ -303,11 +305,14 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setProfileLoaded(false);
-        setUser(currentUser);
         const userDocRef = doc(db, "users", currentUser.uid);
         const userDoc = await getDoc(userDocRef);
         if (userDoc.exists()) {
           const data = userDoc.data();
+          setUser({ ...currentUser, userId: data.userId || '' });
+          if (data.isGuest !== currentUser.isAnonymous) {
+            await setDoc(userDocRef, { isGuest: currentUser.isAnonymous, lastUpdated: new Date() }, { merge: true });
+          }
           if (data.score > score) setScore(data.score);
           if (Number.isFinite(data.userPoints)) setUserPoints(data.userPoints);
           if (data.clearedSpots && data.clearedSpots.length > clearedSpots.length) setClearedSpots(data.clearedSpots);
@@ -319,7 +324,8 @@ export default function App() {
             setVisitedLocations(previous => [...new Map([...cloudTrail, ...normalizeLocations(previous).map(point => [point.lng, point.lat])].map(point => [`${point[0]}:${point[1]}`, point])).values()]);
           }
         } else {
-          await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, score, userPoints, clearedSpots, obtainedCards, visitedLocations, lastUpdated: new Date() }));
+          setUser(currentUser);
+          await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, isGuest: currentUser.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations, lastUpdated: new Date() }));
         }
         setProfileLoaded(true);
       } else {
@@ -339,7 +345,7 @@ export default function App() {
 
   useEffect(() => {
     if (user && profileLoaded) {
-      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, score, userPoints, clearedSpots, obtainedCards, visitedLocations: visitedLocations.slice(-150), lastUpdated: new Date() }), { merge: true })
+      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, isGuest: user.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: visitedLocations.slice(-150), lastUpdated: new Date() }), { merge: true })
         .catch(error => console.error('User profile save failed', error));
     }
   }, [score, userPoints, clearedSpots, obtainedCards, nickname, visitedLocations, user, profileLoaded]);
@@ -598,19 +604,53 @@ export default function App() {
     try { const current=auth.currentUser; if (!current) return; await unlink(current, providerId); await reload(current); setUser({ ...current }); alert('連携を解除しました。'); }
     catch (error) { alert(`連携解除に失敗しました: ${error.message}`); }
   };
-  const handleLinkEmail = async (email, password) => {
+  const [authMessage, setAuthMessage] = useState('');
+  const authErrorMessage = error => {
+    if (['auth/email-already-in-use', 'auth/credential-already-in-use'].includes(error.code)) return 'このユーザーIDはすでに他の人に使われています。別のIDを入力してください。';
+    if (error.code === 'auth/weak-password') return 'パスワードは6文字以上で設定してください。';
+    if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-email'].includes(error.code)) return 'ユーザーIDまたはパスワードが正しくありません。';
+    if (error.code === 'auth/network-request-failed') return '通信エラーが発生しました。電波の良い場所で再度お試しください。';
+    return '処理に失敗しました。入力内容と通信環境をご確認ください。';
+  };
+  const handleLinkEmail = async ({ nickname: nextNickname, userId, password }) => {
     try {
-      if (!auth.currentUser) return alert('ログイン状態を確認できません。');
-      if (password.length < 6) { alert('パスワードは6文字以上で入力してください。'); return; }
-      const credential = EmailAuthProvider.credential(email, password);
+      setAuthMessage('');
+      const normalizedId = userId.trim().toLowerCase();
+      if (!/^[a-z0-9_-]{3,20}$/.test(normalizedId)) { setAuthMessage('ユーザーIDは半角英数字・_・-の3〜20文字で入力してください。'); return; }
+      if (nextNickname.trim().length < 2 || nextNickname.trim().length > 15 || /[<>&"'\u0000-\u001f\u007f]/.test(nextNickname.trim()) || /\s{2,}/.test(nextNickname.trim())) { setAuthMessage('ユーザー名は2〜15文字で、記号や連続した空白を含めず入力してください。'); return; }
+      if (password.length < 6) { setAuthMessage('パスワードは6文字以上で設定してください。'); return; }
+      if (!auth.currentUser?.isAnonymous) { setAuthMessage('ゲスト状態を確認できません。画面を再読み込みしてください。'); return; }
+      const credential = EmailAuthProvider.credential(`${normalizedId}@suito-app.local`, password);
       const result = await linkWithCredential(auth.currentUser, credential);
-      setUser(result.user);
-      alert('メールアドレスと連携しました。');
-    } catch (error) {
-      if (error.code === 'auth/email-already-in-use') alert('このメールアドレスはすでに別のアカウントで使用されています。');
-      else if (error.code === 'auth/weak-password') alert('パスワードは6文字以上で入力してください。');
-      else alert(`メール連携に失敗しました: ${error.message}`);
-    }
+      const cleanName = nextNickname.trim();
+      await updateDoc(doc(db, 'users', result.user.uid), { userId: normalizedId, nickname: cleanName, isGuest: false, lastUpdated: new Date() });
+      setNickname(cleanName);
+      setUser({ ...result.user, userId: normalizedId });
+    } catch (error) { setAuthMessage(authErrorMessage(error)); }
+  };
+  const handleLogin = async (userId, password) => {
+    try {
+      setAuthMessage('');
+      const normalizedId = userId.trim().toLowerCase();
+      if (!/^[a-z0-9_-]{3,20}$/.test(normalizedId)) { setAuthMessage('ユーザーIDは半角英数字・_・-の3〜20文字で入力してください。'); return; }
+      const result = await signInWithEmailAndPassword(auth, `${normalizedId}@suito-app.local`, password);
+      const profile = await getDoc(doc(db, 'users', result.user.uid));
+      const data = profile.data() || {};
+      setUser({ ...result.user, userId: data.userId || normalizedId });
+      if (data.nickname) setNickname(data.nickname);
+      setActiveTab('map');
+    } catch (error) { setAuthMessage(authErrorMessage(error)); }
+  };
+  const handleLogout = async () => {
+    await signOut(auth);
+    setActiveTab('map');
+  };
+  const handleNicknameSave = async nextNickname => {
+    const cleanName = String(nextNickname).trim();
+    if (cleanName.length < 2 || cleanName.length > 15 || /[<>&"'\u0000-\u001f\u007f]/.test(cleanName) || /\s{2,}/.test(cleanName)) throw new Error('Invalid nickname');
+    if (!auth.currentUser || auth.currentUser.uid !== user?.uid) throw new Error('Authentication required');
+    await updateDoc(doc(db, 'users', auth.currentUser.uid), { nickname: cleanName, lastUpdated: new Date() });
+    setNickname(cleanName);
   };
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden', backgroundColor: '#f9fafb' }}>
@@ -708,13 +748,14 @@ export default function App() {
             {activeTab === 'mypage' && (
               <MyPageView
                 userName={nickname}
-                setUserName={setNickname}
+                setUserName={handleNicknameSave}
                 userScore={score}
                 userPoints={userPoints}
                 steps={steps}
-                onGoogleLogin={handleLinkGoogle}
-                onEmailLogin={handleLinkEmail}
-                onUnlink={handleUnlinkProvider}
+                onLinkAccount={handleLinkEmail}
+                onLogin={handleLogin}
+                onLogout={handleLogout}
+                authMessage={authMessage}
                 user={user}
               />
             )}

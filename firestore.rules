@@ -4,31 +4,43 @@ service cloud.firestore {
     function signedInAs(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
+    function validNickname(data) {
+      return data.nickname is string
+        && data.nickname.size() >= 2 && data.nickname.size() <= 15;
+    }
+    function validCounters(data) {
+      return data.score is number && data.userPoints is number
+        && data.score >= 0 && data.userPoints >= 0
+        && data.score <= 100000 && data.userPoints <= 100000;
+    }
     match /users/{uid} {
       allow read: if request.auth != null;
       allow create: if signedInAs(uid)
         && request.resource.data.uid == uid
-        && request.resource.data.score is number
-        && request.resource.data.userPoints is number
-        && request.resource.data.score >= 0
-        && request.resource.data.userPoints >= 0
-        && request.resource.data.score <= 100000
-        && request.resource.data.userPoints <= 100000;
+        && validNickname(request.resource.data)
+        && validCounters(request.resource.data)
+        && request.resource.data.isGuest is bool
+        && (!('userId' in request.resource.data)
+          || (request.resource.data.userId is string
+            && request.resource.data.userId.matches('^[A-Za-z0-9_-]{3,20}$')));
       allow update: if signedInAs(uid)
         && request.resource.data.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['uid', 'nickname', 'score', 'userPoints', 'clearedSpots', 'obtainedCards', 'visitedLocations', 'lastUpdated'])
-        && request.resource.data.score is number
-        && request.resource.data.userPoints is number
+          .hasOnly(['uid', 'nickname', 'userId', 'isGuest', 'score', 'userPoints', 'clearedSpots', 'obtainedCards', 'visitedLocations', 'lastUpdated'])
+        && validNickname(request.resource.data)
+        && validCounters(request.resource.data)
+        && request.resource.data.isGuest is bool
+        && (!('userId' in request.resource.data)
+          || (request.resource.data.userId is string
+            && request.resource.data.userId.matches('^[A-Za-z0-9_-]{3,20}$')))
+        && (!(resource.data.isGuest == false)
+          || request.resource.data.userId == resource.data.userId)
         && request.resource.data.score >= resource.data.score
         && request.resource.data.score <= resource.data.score + 200
         && request.resource.data.userPoints >= resource.data.userPoints - 1000
-        && request.resource.data.userPoints >= 0
-        && request.resource.data.userPoints <= resource.data.userPoints + 100
+        && request.resource.data.userPoints < resource.data.userPoints + 1000
         && request.resource.data.clearedSpots.hasAll(resource.data.clearedSpots)
-        && request.resource.data.clearedSpots.size() <= 100
-        && request.resource.data.score <= 100000
-        && request.resource.data.userPoints <= 100000;
+        && request.resource.data.clearedSpots.size() <= 100;
       allow delete: if false;
     }
     match /buddies/{roomId} {
