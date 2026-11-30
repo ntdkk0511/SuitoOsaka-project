@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 export const CRUISE_SPOTS = [
-  { id: 'castle-water-view', name: '大阪城・水上ビューポイント', location: [135.5245, 34.6915] },
-  { id: 'hall-water-view', name: '大阪市中央公会堂・水上ビューポイント', location: [135.5063, 34.6934] },
+  { id: 'castle-water-view', name: '大阪城・水上ビューポイント', location: [135.5315, 34.6913] },
+  { id: 'hall-water-view', name: '大阪市中央公会堂・水上ビューポイント', location: [135.5040, 34.6923] },
+  { id: 'oap-water-view', name: 'OAP港・折り返しポイント', location: [135.5205, 34.7005] },
 ];
 
 const cameraErrorMessage = (error) => {

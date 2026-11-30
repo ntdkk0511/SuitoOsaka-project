@@ -26,6 +26,11 @@ import { canClaimSpotPoints, recordSpotClaim } from './utils/cooldown';
 import { calculateSpeedKmH, isValidWaterBusSpeed } from './utils/waterRoute';
 import { locationForMap, normalizeLocation, normalizeLocations, sanitizeBuddyData } from './utils/buddyData';
 
+const isWaterBusPier = (spot) => Boolean(spot && (
+  spot.id === 'osaka-castle-pier' ||
+  spot.name === '\u5927\u962a\u57ce\u6e2f\uff08\u6c34\u4e0a\u30d0\u30b9\u4e57\u308a\u5834\uff09'
+));
+
 import Splash from './components/Splash';
 import Header from './components/Header';
 import BottomDock from './components/BottomDock';
@@ -71,7 +76,9 @@ export default function App() {
   const isFirstRenderRef = useRef(true);
 
   // GPSで現在地を取得
-  const { location: userLocation } = useGeolocation();
+  const { location: gpsLocation } = useGeolocation();
+  const [testLocation, setTestLocation] = useState(null);
+  const userLocation = testLocation || gpsLocation;
 
   // 歩数を計測
   const { steps } = useStepCounter(userLocation);
@@ -174,7 +181,7 @@ export default function App() {
     }
   }, [steps]);
 
-  const { visitedLocations, setVisitedLocations, cruisedLocations } = useVisitedLocations(userLocation, isCruising);
+  const { visitedLocations, setVisitedLocations, cruisedLocations } = useVisitedLocations(userLocation, isCruising, mapRef);
 
   const fogRadiiRef = useRef({
     'central-hall': clearedSpots.includes('central-hall') ? 90 : 0,
@@ -216,9 +223,10 @@ export default function App() {
   }, [userLocation, isCruising]);
 
   const startCruise=()=>{setCruiseMemories([]);setVisitedCruiseSpots([]);setCruiseStartedAt(Date.now());setCurrentSpeed(0);prevLocationRef.current=userLocation;prevTimeRef.current=Date.now();setIsCruising(true);};
-  const finishCruise=()=>{setIsCruising(false);setCurrentSpeed(0);const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));setShowCruiseGift(true);};
+  const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);};
+  const finishCruise=()=>{setIsCruising(false);resetCruiseSpotState();setCurrentSpeed(0);const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));setShowCruiseGift(true);};
   useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get('mode')==='cruise'){startCruise();params.delete('mode');const q=params.toString();window.history.replaceState({},'',window.location.pathname+(q?'?'+q:'')+window.location.hash);}},[]);
-  useEffect(()=>{if(!userLocation||(!isCruising&&distanceLimitEnabled))return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);if(near)setActiveCruiseSpot(near);},[userLocation,isCruising,distanceLimitEnabled,visitedCruiseSpots]);
+  useEffect(()=>{if(!isCruising){resetCruiseSpotState();return;}if(!userLocation)return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);setActiveCruiseSpot(near||null);},[userLocation,isCruising,visitedCruiseSpots]);
 
   const currentSpot = SPOTS_DATA.find(s => s.id === selectedSpotId) || SPOTS_DATA[0];
   const isCurrentCleared = clearedSpots.includes(selectedSpotId);
@@ -258,7 +266,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!buddy?.roomId) { setBuddyTrail([]); setBuddyMemberTrails([]); return undefined; }
+    if (!buddy?.roomId || !user?.uid || auth.currentUser?.uid !== user.uid) { setBuddyTrail([]); setBuddyMemberTrails([]); return undefined; }
     const roomRef = doc(db, 'buddies', buddy.roomId);
     const unsubscribe = onSnapshot(roomRef, snapshot => {
       if (!snapshot.exists()) { setBuddy(null); setBuddyTrail([]); return; }
@@ -269,6 +277,8 @@ export default function App() {
       const sharedPoints = peers.flatMap(member => normalizeLocations(member.visitedLocations)).concat(normalizeLocations(data.visitedLocations));
       setBuddyTrail([...new Map(sharedPoints.map(point => [`${point.lng}:${point.lat}`, [point.lng, point.lat]])).values()]);
       setBuddyMemberTrails(peers.map(member => normalizeLocations(member.visitedLocations).map(point => [point.lng, point.lat])));
+    }, error => {
+      if (error.code !== 'permission-denied') console.error('Buddy room listener failed', error);
     });
     return unsubscribe;
   }, [buddy?.roomId, user?.uid]);
@@ -302,11 +312,20 @@ export default function App() {
   }, [showLiquidLoader]);
 
   useEffect(() => {
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(null);
+      setProfileLoaded(false);
       if (currentUser) {
-        setProfileLoaded(false);
         const userDocRef = doc(db, "users", currentUser.uid);
-        const userDoc = await getDoc(userDocRef);
+        let userDoc;
+        try { userDoc = await getDoc(userDocRef); }
+        catch (error) {
+          if (error.code !== 'permission-denied') console.error('User profile load failed', error);
+          if (active && auth.currentUser?.uid === currentUser.uid) { setUser(currentUser); setProfileLoaded(true); }
+          return;
+        }
+        if (!active || auth.currentUser?.uid !== currentUser.uid) return;
         if (userDoc.exists()) {
           const data = userDoc.data();
           setUser({ ...currentUser, userId: data.userId || '' });
@@ -335,13 +354,18 @@ export default function App() {
       }
     });
 
-    const rankingQuery = query(collection(db, "users"), orderBy("score", "desc"), limit(10));
-    const unsubscribeRanking = onSnapshot(rankingQuery, (snapshot) => {
-      setRanking(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
-
-    return () => { unsubscribe(); unsubscribeRanking(); };
+    return () => { active = false; unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    if (!user?.uid || auth.currentUser?.uid !== user.uid) { setRanking([]); return undefined; }
+    const rankingQuery = query(collection(db, "users"), orderBy("score", "desc"), limit(10));
+    return onSnapshot(rankingQuery, snapshot => {
+      setRanking(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
+    }, error => {
+      if (error.code !== 'permission-denied') console.error('Ranking listener failed', error);
+    });
+  }, [user?.uid]);
 
   useEffect(() => {
     if (user && profileLoaded) {
@@ -380,15 +404,16 @@ export default function App() {
       SPOTS_DATA.forEach(spot => {
         const el = document.createElement('div');
         const isCleared = clearedSpots.includes(spot.id) || Boolean(obtainedCards[spot.id]);
+        const isSpecialPier = isWaterBusPier(spot) && !isCleared;
         const labelsVisible = mapRef.current.getZoom() >= 16;
-        el.className = `map-native-marker ${isCleared ? 'cleared' : 'locked'} ${labelsVisible ? 'labels-visible' : ''}`;
+        el.className = `map-native-marker ${isCleared ? 'cleared' : 'locked'} ${isSpecialPier ? 'special-pier' : ''} ${labelsVisible ? 'labels-visible' : ''}`;
         el.style.display = spot.testOnly && distanceLimitEnabled ? 'none' : '';
   
         const iconSrc = isCleared ? '/images/spot-cleared.png' : '/images/spot-locked.png';
 
         el.title = isCleared ? spot.name : '???';
         el.setAttribute('aria-label', isCleared ? spot.name : '未発見のスポット (???)');
-        el.innerHTML = `
+        el.innerHTML = `${isSpecialPier ? '<span class="special-pier-aura" aria-hidden="true"></span>' : ''}
         <img src="${iconSrc}" class="marker-icon-img" style="width: 36px; height: 36px; object-fit: contain; display: block; margin: 0 auto;" />
         <div class="marker-core-label">${isCleared ? spot.name : ''}</div>
         `;
@@ -418,9 +443,16 @@ export default function App() {
         setIsManuallySelected(false);
       });
 
+      mapRef.current.on('click', (event) => {
+        if (distanceLimitEnabled || !event.originalEvent?.shiftKey) return;
+        const location = [event.lngLat.lng, event.lngLat.lat];
+        setTestLocation(location);
+        mapRef.current.jumpTo({ center: location });
+      });
+
       setTimeout(updateFogPosition, 200);
     });
-  }, [isAppLoading, obtainedCards, clearedSpots]);
+  }, [isAppLoading, obtainedCards, clearedSpots, distanceLimitEnabled]);
 
   useEffect(() => {
     if (isAppLoading || !userLocation || !mapRef.current) return;
@@ -459,14 +491,20 @@ export default function App() {
       const { element } = markersRef.current[id];
       const spot = SPOTS_DATA.find(s => s.id === id);
       const isCleared = clearedSpots.includes(id) || Boolean(obtainedCards[id]);
+      const isSpecialPier = isWaterBusPier(spot) && !isCleared;
       const isSelected = id === selectedSpotId;
       if (element) {
         element.style.display = spot?.testOnly && distanceLimitEnabled ? 'none' : '';
         const labelsVisible = mapRef.current?.getZoom() >= 16;
-        element.className = `map-native-marker mapboxgl-marker ${isCleared ? 'cleared' : 'locked'} ${isSelected ? 'active' : ''} ${labelsVisible ? 'labels-visible' : ''}`;
+        element.className = `map-native-marker mapboxgl-marker ${isCleared ? 'cleared' : 'locked'} ${isSpecialPier ? 'special-pier' : ''} ${isSelected ? 'active' : ''} ${labelsVisible ? 'labels-visible' : ''}`;
         const labelEl = element.querySelector('.marker-core-label');
         const iconEl = element.querySelector('.marker-icon-img');
         if (iconEl) iconEl.src = isCleared ? '/images/spot-cleared.png' : '/images/spot-locked.png';
+        let aura = element.querySelector('.special-pier-aura');
+        if (isSpecialPier && !aura) {
+          aura = document.createElement('span'); aura.className = 'special-pier-aura'; aura.setAttribute('aria-hidden', 'true');
+          element.prepend(aura);
+        } else if (!isSpecialPier) { aura?.remove(); }
         if (labelEl) labelEl.textContent = isCleared ? spot.name : '';
         if (spot) {
           element.title = isCleared ? spot.name : '???';
@@ -712,6 +750,7 @@ export default function App() {
                 <BottomDock
                   currentSpot={currentSpot}
                   isCurrentCleared={isCurrentCleared}
+                  isSpecialPier={isWaterBusPier(currentSpot) && !isCurrentCleared}
                   isNearSpot={canAttemptMission}
                   distanceLimitEnabled={distanceLimitEnabled}
                   remainingDistance={remainingMissionDistance}
@@ -761,8 +800,8 @@ export default function App() {
             )}
           </div>
 
-          {activeCruiseSpot && <button className="cruise-spot-approach-banner" onClick={()=>setShowCruiseCamera(true)}>絶景スポット接近！思い出を撮影しよう</button>}
-          {showCruiseCamera && activeCruiseSpot && <CruiseCameraModal spot={activeCruiseSpot} onClose={()=>setShowCruiseCamera(false)} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>[...items,activeCruiseSpot.id]);setShowCruiseCamera(false);setActiveCruiseSpot(null);}} />}
+          {isCruising && activeCruiseSpot && <button className="cruise-spot-approach-banner" onClick={()=>setShowCruiseCamera(true)}>絶景スポット接近！思い出を撮影しよう</button>}
+          {isCruising && showCruiseCamera && activeCruiseSpot && <CruiseCameraModal spot={activeCruiseSpot} onClose={()=>setShowCruiseCamera(false)} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>[...items,activeCruiseSpot.id]);setShowCruiseCamera(false);setActiveCruiseSpot(null);}} />}
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onClose={()=>setShowCruiseGift(false)} />}
 
           <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />

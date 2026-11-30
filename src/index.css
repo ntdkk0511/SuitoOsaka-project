@@ -280,6 +280,16 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
   /* 最外枠の display: flex は Mapbox の位置計算を破壊するため除去 */
 }
 
+.map-native-marker.special-pier { isolation: isolate; }
+.special-pier-aura {
+  position: absolute; z-index: -1; left: 50%; top: 50%; width: 72px; height: 72px;
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.55) 0%, rgba(254, 240, 138, 0.22) 50%, rgba(253, 224, 71, 0) 75%);
+  animation: specialPierGlow 3.2s ease-in-out infinite;
+}
+@keyframes specialPierGlow { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+.special-pier-preview { margin: 8px 0 0; padding: 10px 12px; border: 1px solid #facc15; border-radius: 12px; background: linear-gradient(120deg, #fffbeb, #fef3c7); color: #78350f; font-size: .84rem; line-height: 1.55; }
+
 .marker-core-circle {
   position: relative;
   width: 16px;

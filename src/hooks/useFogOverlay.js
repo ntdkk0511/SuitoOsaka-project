@@ -2,6 +2,19 @@ import { useEffect, useCallback, useRef } from 'react';
 import { SPOTS_DATA } from '../constants/spots';
 import { isNearOsakaRiver } from '../utils/waterRoute';
 
+const renderedWaterStatus = (map, lngLat) => {
+  if (!map?.isStyleLoaded?.()) return 'unknown';
+  try {
+    const features = map.queryRenderedFeatures(map.project(lngLat));
+    for (const feature of features) {
+      const id = String(feature.layer?.id || '').toLowerCase();
+      if (id.includes('bridge') || id.includes('road')) return 'walkable';
+      if (id.includes('water')) return 'water';
+    }
+    return 'land';
+  } catch { return 'unknown'; }
+};
+
 const getPixelRadiusFromMeters = (map, lngLat, meters) => {
   if (!map || !lngLat) return 0;
   const centerPixel = map.project(lngLat);
@@ -107,8 +120,12 @@ export function useFogOverlay({
         radiusMeters: fogRadiiRef.current[spot.id] ?? 90
       }));
 
+    const isWalkingWater = lngLat => {
+      const status = renderedWaterStatus(map, lngLat);
+      return status === 'water' || (status === 'unknown' && isNearOsakaRiver(lngLat, 32));
+    };
     const walkingPoints = (visitedLocations || [])
-      .filter(lngLat => !isNearOsakaRiver(lngLat, 40))
+      .filter(lngLat => !isWalkingWater(lngLat))
       .map(lngLat => ({
       lngLat,
       radiusMeters: 32
@@ -116,11 +133,14 @@ export function useFogOverlay({
 
     const cruisingPoints = (cruisedLocations || []).map(lngLat => ({
       lngLat,
-      radiusMeters: 32
+      radiusMeters: 80,
+      waterBusReveal: true
     }));
 
-    const currentLocPoint = userLocation && (isCruising || !isNearOsakaRiver(userLocation, 40))
-      ? [{ lngLat: userLocation, radiusMeters: 32 }]
+    const currentStatus = userLocation ? renderedWaterStatus(map, userLocation) : 'unknown';
+    const isCurrentWater = userLocation && (currentStatus === 'water' || (currentStatus === 'unknown' && isNearOsakaRiver(userLocation, 32)));
+    const currentLocPoint = userLocation && (isCruising || !isCurrentWater)
+      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 80 : 32, waterBusReveal: isCruising }]
       : [];
 
     const allRevealPoints = [
@@ -128,7 +148,10 @@ export function useFogOverlay({
       ...walkingPoints,
       ...cruisingPoints,
       ...currentLocPoint
-    ].filter(item => isVisible(item.lngLat));
+    ].filter(item => isVisible(item.lngLat)
+      // 歩行・スポットの解除円が河川にかかる場合は円ごと除外する。
+      // 水上バスの記録点だけが河川上の霧を解除できる。
+      && (item.waterBusReveal || !isWalkingWater(item.lngLat)));
 
     // 2. クリア済み・歩行軌跡・現在地の霧を円形グラデーションでくり抜く
     ctx.globalCompositeOperation = 'destination-out';
