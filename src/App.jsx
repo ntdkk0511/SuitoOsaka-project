@@ -364,7 +364,8 @@ export default function App() {
       SPOTS_DATA.forEach(spot => {
         const el = document.createElement('div');
         const isCleared = clearedSpots.includes(spot.id) || Boolean(obtainedCards[spot.id]);
-        el.className = `map-native-marker ${isCleared ? 'cleared' : 'locked'}`;
+        const labelsVisible = mapRef.current.getZoom() >= 16;
+        el.className = `map-native-marker ${isCleared ? 'cleared' : 'locked'} ${labelsVisible ? 'labels-visible' : ''}`;
         el.style.display = spot.testOnly && distanceLimitEnabled ? 'none' : '';
   
         const iconSrc = isCleared ? '/images/spot-cleared.png' : '/images/spot-locked.png';
@@ -373,7 +374,7 @@ export default function App() {
         el.setAttribute('aria-label', isCleared ? spot.name : '未発見のスポット (???)');
         el.innerHTML = `
         <img src="${iconSrc}" class="marker-icon-img" style="width: 36px; height: 36px; object-fit: contain; display: block; margin: 0 auto;" />
-        <div class="marker-core-label">${isCleared ? spot.name : '???'}</div>
+        <div class="marker-core-label">${isCleared ? spot.name : ''}</div>
         `;
         
         el.addEventListener('click', (e) => { 
@@ -385,6 +386,17 @@ export default function App() {
         new mapboxgl.Marker({ element: el, anchor: 'center' }).setLngLat(spot.lngLat).addTo(mapRef.current);
         markersRef.current[spot.id] = { element: el };
       });
+
+      const updateLabelVisibility = () => {
+        const labelsVisible = mapRef.current.getZoom() >= 16;
+        Object.values(markersRef.current).forEach(({ element }) => {
+          if (element?.classList.contains('map-native-marker')) {
+            element.classList.toggle('labels-visible', labelsVisible);
+          }
+        });
+      };
+      updateLabelVisibility();
+      mapRef.current.on('zoom', updateLabelVisibility);
 
       mapRef.current.on('click', () => {
         setIsManuallySelected(false);
@@ -434,11 +446,12 @@ export default function App() {
       const isSelected = id === selectedSpotId;
       if (element) {
         element.style.display = spot?.testOnly && distanceLimitEnabled ? 'none' : '';
-        element.className = `map-native-marker mapboxgl-marker ${isCleared ? 'cleared' : 'locked'} ${isSelected ? 'active' : ''}`;
+        const labelsVisible = mapRef.current?.getZoom() >= 16;
+        element.className = `map-native-marker mapboxgl-marker ${isCleared ? 'cleared' : 'locked'} ${isSelected ? 'active' : ''} ${labelsVisible ? 'labels-visible' : ''}`;
         const labelEl = element.querySelector('.marker-core-label');
         const iconEl = element.querySelector('.marker-icon-img');
         if (iconEl) iconEl.src = isCleared ? '/images/spot-cleared.png' : '/images/spot-locked.png';
-        if (labelEl) labelEl.textContent = isCleared ? spot.name : '???';
+        if (labelEl) labelEl.textContent = isCleared ? spot.name : '';
         if (spot) {
           element.title = isCleared ? spot.name : '???';
           element.setAttribute('aria-label', isCleared ? spot.name : '未発見のスポット (???)');
@@ -713,8 +726,28 @@ export default function App() {
             <CardPackModal
               spot={SPOTS_DATA.find(spot => spot.id === packSpotId) || SPOTS_DATA[0]}
               isBuddyClear={packBuddyClear}
+              onCollect={async () => {
+                const today = new Date();
+                const obtainedAt = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+                const nextCards = {
+                  ...obtainedCards,
+                  [packSpotId]: {
+                    ...(obtainedCards[packSpotId] || {}),
+                    obtainedAt: obtainedCards[packSpotId]?.obtainedAt || obtainedAt,
+                    isBuddyClear: Boolean(obtainedCards[packSpotId]?.isBuddyClear || packBuddyClear),
+                    discovered: true,
+                  },
+                };
+                const nextClearedSpots = clearedSpots.includes(packSpotId) ? clearedSpots : [...clearedSpots, packSpotId];
+                localStorage.setItem('tw_obtained_cards', JSON.stringify(nextCards));
+                localStorage.setItem('tw_cleared_spots', JSON.stringify(nextClearedSpots));
+                setObtainedCards(nextCards);
+                setClearedSpots(nextClearedSpots);
+                if (user?.uid) {
+                  await setDoc(doc(db, 'users', user.uid), sanitizeBuddyData({ uid: user.uid, obtainedCards: nextCards, clearedSpots: nextClearedSpots, lastUpdated: new Date() }), { merge: true });
+                }
+              }}
               onComplete={() => setShowCardPack(false)}
-              onClose={() => setShowCardPack(false)}
             />
           )}
 
