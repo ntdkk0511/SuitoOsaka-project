@@ -104,23 +104,23 @@ export function useFogOverlay({
       .filter(spot => clearedSpots.includes(spot.id))
       .map(spot => ({
         lngLat: spot.lngLat,
-        radiusMeters: fogRadiiRef.current[spot.id] ?? 80
+        radiusMeters: fogRadiiRef.current[spot.id] ?? 90
       }));
 
     const walkingPoints = (visitedLocations || [])
       .filter(lngLat => !isNearOsakaRiver(lngLat, 40))
       .map(lngLat => ({
       lngLat,
-      radiusMeters: isCruising ? 95 : (buddyActive ? 50 : 25)
+      radiusMeters: 32
     }));
 
     const cruisingPoints = (cruisedLocations || []).map(lngLat => ({
       lngLat,
-      radiusMeters: 50
+      radiusMeters: 32
     }));
 
     const currentLocPoint = userLocation && (isCruising || !isNearOsakaRiver(userLocation, 40))
-      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 95 : (buddyActive ? 50 : 25) }]
+      ? [{ lngLat: userLocation, radiusMeters: 32 }]
       : [];
 
     const allRevealPoints = [
@@ -168,7 +168,7 @@ export function useFogOverlay({
         mctx.fillStyle = '#fff';
         for (const point of points || []) {
           const pixel = map.project(point);
-          const radius = getPixelRadiusFromMeters(map, point, 50);
+          const radius = getPixelRadiusFromMeters(map, point, 32);
           if (!pixel || radius < 0.5) continue;
           mctx.beginPath(); mctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2); mctx.fill();
         }

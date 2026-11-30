@@ -175,9 +175,9 @@ export default function App() {
   const { visitedLocations, setVisitedLocations, cruisedLocations } = useVisitedLocations(userLocation, isCruising);
 
   const fogRadiiRef = useRef({
-    'central-hall': clearedSpots.includes('central-hall') ? 80 : 0,
-    'nakanishima-park': clearedSpots.includes('nakanishima-park') ? 80 : 0,
-    'osaka-castle-pier': clearedSpots.includes('osaka-castle-pier') ? 80 : 0
+    'central-hall': clearedSpots.includes('central-hall') ? 90 : 0,
+    'nakanishima-park': clearedSpots.includes('nakanishima-park') ? 90 : 0,
+    'osaka-castle-pier': clearedSpots.includes('osaka-castle-pier') ? 90 : 0
   });
 
   // 霧の表示を更新
@@ -193,7 +193,8 @@ export default function App() {
     cruisedLocations,
     userLocation,
     fogRadiiRef,
-    buddyActive: Boolean(buddy)
+    buddyActive: Boolean(buddy),
+    isCruising
   });
 
   // 水上バスの速度を確認
@@ -220,7 +221,7 @@ export default function App() {
   const currentSpot = SPOTS_DATA.find(s => s.id === selectedSpotId) || SPOTS_DATA[0];
   const isCurrentCleared = clearedSpots.includes(selectedSpotId);
 
-  const challengeRadius = buddy ? 80 : 50;
+  const challengeRadius = 40;
   const currentSpotDistance = isWithinRadius(userLocation, currentSpot.lngLat, challengeRadius);
   const canAttemptMission = !distanceLimitEnabled || currentSpotDistance.isNear;
   const remainingMissionDistance = currentSpotDistance.distance === null ? null : Math.max(0, currentSpotDistance.distance - challengeRadius);
@@ -229,7 +230,7 @@ export default function App() {
   useEffect(() => {
     if (!userLocation) return;
     const nearSpot = SPOTS_DATA.filter(spot => !distanceLimitEnabled || !spot.testOnly).find((spot) => {
-      const { isNear } = isWithinRadius(userLocation, spot.lngLat, buddy ? 80 : 50);
+      const { isNear } = isWithinRadius(userLocation, spot.lngLat, 40);
       return isNear;
     });
 
@@ -351,13 +352,22 @@ export default function App() {
       style: 'mapbox://styles/mapbox/streets-v12',
       center: DEFAULT_CENTER,
       zoom: 17,
-      pitch: 15,
+      pitch: 0,
+      bearing: 0,
+      maxPitch: 0,
+      dragRotate: false,
+      touchPitch: false,
+      pitchWithRotate: false,
       // ズーム範囲と移動範囲を設定し、地図を表示領域内に保つ
       minZoom: 10.5,
       maxBounds: OSAKA_HIRAKATA_BOUNDS
     });
 
     mapRef.current.on('load', () => {
+      mapRef.current.touchZoomRotate.disableRotation();
+      mapRef.current.dragRotate.disable();
+      mapRef.current.setPitch(0);
+      mapRef.current.setBearing(0);
       if (fogOverlayRef.current && mapRef.current.getCanvasContainer()) {
         mapRef.current.getCanvasContainer().appendChild(fogOverlayRef.current);
       }
@@ -422,7 +432,7 @@ export default function App() {
 
     if (!hasCenteredOnUserRef.current) {
       hasCenteredOnUserRef.current = true;
-      mapRef.current.flyTo({ center: userLocation, zoom: 17, pitch: 15, duration: 1200 });
+      mapRef.current.flyTo({ center: userLocation, zoom: 17, pitch: 0, bearing: 0, duration: 1200 });
     }
   }, [userLocation, isAppLoading]);
 
@@ -472,7 +482,7 @@ export default function App() {
   const handleRecenter = () => {
     if (mapRef.current) {
       const target = userLocation || currentSpot.lngLat;
-      mapRef.current.flyTo({ center: target, zoom: 17, pitch: 20 });
+      mapRef.current.flyTo({ center: target, zoom: 17, pitch: 0, bearing: 0 });
     }
   };
 
@@ -487,7 +497,7 @@ export default function App() {
   const animateFogReveal = (spotId) => {
     let currentRad = 0;
     const step = () => {
-      if (currentRad < 80) {
+      if (currentRad < 90) {
         currentRad += 5;
         fogRadiiRef.current[spotId] = currentRad;
         updateFogPosition();
@@ -529,7 +539,7 @@ export default function App() {
         setPackSpotId(spotId);
         setPackBuddyClear(isBuddyClear);
         fogRadiiRef.current[currentSpot.id] = 0;
-        if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 35 });
+        if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 0, bearing: 0 });
         animateFogReveal(currentSpot.id);
         setClearedSpots(prev => Array.from(new Set([...prev, currentSpot.id])));
         setShowQuiz(false);
