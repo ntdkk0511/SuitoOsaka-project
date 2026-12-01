@@ -43,6 +43,7 @@ export function useFogOverlay({
   isCruising = false
 }) {
   const canvasRef = useRef(null);
+  const frameRef = useRef(null);
 
   const updateFogPosition = useCallback(() => {
     if (!mapRef.current || !fogOverlayRef.current) return;
@@ -73,22 +74,26 @@ export function useFogOverlay({
 
     const canvas = canvasRef.current;
     const rect = overlay.getBoundingClientRect();
-    const width = Math.floor(rect.width || map.getCanvas().clientWidth);
-    const height = Math.floor(rect.height || map.getCanvas().clientHeight);
+    const width = rect.width || map.getCanvas().clientWidth;
+    const height = rect.height || map.getCanvas().clientHeight;
 
     if (width === 0 || height === 0) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    const pixelWidth = Math.round(width * dpr);
+    const pixelHeight = Math.round(height * dpr);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
     }
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // 1. 画面全体を水都らしい淡い白霧で塗りつぶす
     ctx.globalCompositeOperation = 'source-over';
@@ -207,13 +212,14 @@ export function useFogOverlay({
         const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
         const maskCtx = mask.getContext('2d'); maskCtx.scale(dpr, dpr); maskCtx.fillStyle = '#fff';
         const pixels = (points || []).map(trailToLngLat).filter(point => point && isVisible(point)).map(point => ({ point, pixel: map.project(point) })).filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
-        maskCtx.lineWidth = (pixels[0] ? getPixelRadiusFromMeters(map, pixels[0].point, 32) * 2 : 0) || 12;
+        const radiusPx = pixels[0] ? getPixelRadiusFromMeters(map, pixels[0].point, 32) : 0;
+        maskCtx.lineWidth = radiusPx * 2;
         maskCtx.lineCap = 'round'; maskCtx.lineJoin = 'round'; maskCtx.strokeStyle = '#fff';
         if (pixels.length > 1) { maskCtx.beginPath(); maskCtx.moveTo(pixels[0].pixel.x, pixels[0].pixel.y); pixels.slice(1).forEach(item => maskCtx.lineTo(item.pixel.x, item.pixel.y)); maskCtx.stroke(); }
         pixels.forEach(({ point, pixel }) => {
-          const radius = getPixelRadiusFromMeters(map, point, 32);
-          if (radius < 0.5) return;
-          maskCtx.beginPath(); maskCtx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2); maskCtx.fill();
+          const radiusPx = getPixelRadiusFromMeters(map, point, 32);
+          if (radiusPx < 0.5) return;
+          maskCtx.beginPath(); maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2); maskCtx.fill();
         });
         return mask;
       });
@@ -243,9 +249,32 @@ export function useFogOverlay({
           overlapCtx.drawImage(masks[0], 0, 0);
           overlapCtx.globalCompositeOperation = 'source-in';
           overlapCtx.drawImage(peerCanvas, 0, 0);
-          const rainbow = overlapCtx.createLinearGradient(0, 0, Math.max(canvas.width, 80 * dpr), Math.max(canvas.height, 80 * dpr));
-          ['#ff7eb3', '#ffbe76', '#fff275', '#7bed9f', '#70a1ff', '#a29bfe']
-            .forEach((color, index, colors) => rainbow.addColorStop(index / (colors.length - 1), color));
+          const anchor = map.project([0, 0]);
+          const axisPoint = map.project([0.00076, 0.00076]);
+          const vx = axisPoint.x - anchor.x;const vy = axisPoint.y - anchor.y;
+          const axisLength = Math.hypot(vx, vy) || 1;
+          const ux = vx / axisLength;
+          const uy = vy / axisLength;
+          const corners = [[0, 0], [width, 0], [0, height], [width, height]];
+          const projections = corners.map(([x, y]) => (x - anchor.x) * ux + (y - anchor.y) * uy);
+          const minProjection = Math.min(...projections);
+          const maxProjection = Math.max(...projections);
+          const cyclePixels = axisLength;
+          const firstCycle = Math.floor(minProjection / cyclePixels) - 1;
+          const lastCycle = Math.ceil(maxProjection / cyclePixels) + 1;
+          const cycleCount = lastCycle - firstCycle + 1;
+          const startDistance = firstCycle * cyclePixels;
+          const endDistance = (lastCycle + 1) * cyclePixels;
+          const rainbow = overlapCtx.createLinearGradient(
+            (anchor.x + ux * startDistance) * dpr, (anchor.y + uy * startDistance) * dpr,
+            (anchor.x + ux * endDistance) * dpr, (anchor.y + uy * endDistance) * dpr
+          );
+          const colors = ['#ff7eb3', '#ffbe76', '#fff275', '#7bed9f', '#70a1ff', '#a29bfe'];
+          for (let cycle = 0; cycle <= cycleCount; cycle++) {
+            colors.forEach((color, index) => rainbow.addColorStop(
+              Math.min(1, (cycle + index / colors.length) / cycleCount), color
+            ));
+          }
           overlapCtx.globalCompositeOperation = 'source-in';
           overlapCtx.globalAlpha = 0.78;
           overlapCtx.fillStyle = rainbow;
@@ -264,13 +293,21 @@ export function useFogOverlay({
     if (!mapRef.current) return;
     const map = mapRef.current;
 
-    map.on('render', updateFogPosition);
-    map.on('resize', updateFogPosition);
-    updateFogPosition();
+    const scheduleDraw = () => {
+      if (frameRef.current !== null) return;
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = null;
+        updateFogPosition();
+      });
+    };
+    const events = ['render', 'resize', 'move', 'zoom', 'pitch', 'rotate'];
+    events.forEach(event => map.on(event, scheduleDraw));
+    scheduleDraw();
 
     return () => {
-      map.off('render', updateFogPosition);
-      map.off('resize', updateFogPosition);
+      events.forEach(event => map.off(event, scheduleDraw));
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
     };
   }, [updateFogPosition, mapRef]);
 
