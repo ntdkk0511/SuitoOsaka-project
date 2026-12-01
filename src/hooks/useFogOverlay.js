@@ -29,6 +29,14 @@ const getPixelRadiusFromMeters = (map, lngLat, meters) => {
   return isNaN(radius) ? 0 : radius;
 };
 
+const haversineMeters = (a, b) => {
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad;
+  const dLng = (b[0] - a[0]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLng / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
+};
+
 export function useFogOverlay({
   mapRef,
   fogOverlayRef,
@@ -43,9 +51,23 @@ export function useFogOverlay({
   isCruising = false
 }) {
   const canvasRef = useRef(null);
+  const composeCanvasRef = useRef(null);
   const frameRef = useRef(null);
+  const drawRef = useRef(null);
+
+  const scheduleDraw = useCallback(() => {
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      drawRef.current?.();
+    });
+  }, []);
 
   const updateFogPosition = useCallback(() => {
+    scheduleDraw();
+  }, [scheduleDraw]);
+
+  const renderFog = useCallback(() => {
     if (!mapRef.current || !fogOverlayRef.current) return;
     const map = mapRef.current;
     const overlay = fogOverlayRef.current;
@@ -89,7 +111,13 @@ export function useFogOverlay({
       canvas.height = pixelHeight;
     }
 
-    const ctx = canvas.getContext('2d');
+    if (!composeCanvasRef.current) composeCanvasRef.current = document.createElement('canvas');
+    const composeCanvas = composeCanvasRef.current;
+    if (composeCanvas.width !== pixelWidth || composeCanvas.height !== pixelHeight) {
+      composeCanvas.width = pixelWidth;
+      composeCanvas.height = pixelHeight;
+    }
+    const ctx = composeCanvas.getContext('2d');
     if (!ctx) return;
 
     ctx.save();
@@ -212,12 +240,15 @@ export function useFogOverlay({
         const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
         const maskCtx = mask.getContext('2d'); maskCtx.scale(dpr, dpr); maskCtx.fillStyle = '#fff';
         const pixels = (points || []).map(trailToLngLat).filter(point => point && isVisible(point)).map(point => ({ point, pixel: map.project(point) })).filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
-        const radiusPx = pixels[0] ? getPixelRadiusFromMeters(map, pixels[0].point, 32) : 0;
-        maskCtx.lineWidth = radiusPx * 2;
         maskCtx.lineCap = 'round'; maskCtx.lineJoin = 'round'; maskCtx.strokeStyle = '#fff';
-        if (pixels.length > 1) { maskCtx.beginPath(); maskCtx.moveTo(pixels[0].pixel.x, pixels[0].pixel.y); pixels.slice(1).forEach(item => maskCtx.lineTo(item.pixel.x, item.pixel.y)); maskCtx.stroke(); }
+        for (let i = 1; i < pixels.length; i++) {
+          const previous = pixels[i - 1], current = pixels[i];
+          if (haversineMeters(previous.point, current.point) >= 80) continue;
+          maskCtx.lineWidth = 2 * getPixelRadiusFromMeters(map, current.point, 28);
+          maskCtx.beginPath(); maskCtx.moveTo(previous.pixel.x, previous.pixel.y); maskCtx.lineTo(current.pixel.x, current.pixel.y); maskCtx.stroke();
+        }
         pixels.forEach(({ point, pixel }) => {
-          const radiusPx = getPixelRadiusFromMeters(map, point, 32);
+          const radiusPx = getPixelRadiusFromMeters(map, point, 28);
           if (radiusPx < 0.5) return;
           maskCtx.beginPath(); maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2); maskCtx.fill();
         });
@@ -287,29 +318,31 @@ export function useFogOverlay({
       }
     }
     ctx.restore();
+    const mainCtx = canvas.getContext('2d');
+    if (mainCtx) {
+      mainCtx.setTransform(1, 0, 0, 1, 0, 0);
+      mainCtx.globalCompositeOperation = 'source-over';
+      mainCtx.clearRect(0, 0, pixelWidth, pixelHeight);
+      mainCtx.drawImage(composeCanvas, 0, 0);
+    }
   }, [clearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
 
   useEffect(() => {
     if (!mapRef.current) return;
     const map = mapRef.current;
 
-    const scheduleDraw = () => {
-      if (frameRef.current !== null) return;
-      frameRef.current = requestAnimationFrame(() => {
-        frameRef.current = null;
-        updateFogPosition();
-      });
-    };
+    drawRef.current = renderFog;
     const events = ['render', 'resize', 'move', 'zoom', 'pitch', 'rotate'];
     events.forEach(event => map.on(event, scheduleDraw));
     scheduleDraw();
 
     return () => {
       events.forEach(event => map.off(event, scheduleDraw));
+      drawRef.current = null;
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     };
-  }, [updateFogPosition, mapRef]);
+  }, [renderFog, scheduleDraw, mapRef]);
 
   return { updateFogPosition };
 }
