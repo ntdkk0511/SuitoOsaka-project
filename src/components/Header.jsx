@@ -1,11 +1,10 @@
 import React from 'react';
 
-export default function Header({ userScore = 0, userName = 'ゲスト', buddyName, onLeaveBuddy }) {
+export default function Header({ userScore = 0, userName = 'ゲスト' }) {
   return (
     <header className="suito-header">
       <div className="suito-brand"><strong>Suito-Time-Walk</strong></div>
       <div className="suito-header-meta">
-        {buddyName && <div className="suito-buddy"><span>{buddyName}さんと探索中</span><button onClick={onLeaveBuddy}>解除</button></div>}
         <div className="suito-score" aria-label={`スコア ${userScore}ポイント`}><span aria-hidden="true">✦</span> {userScore} pt</div>
         <div className="suito-user" title={userName}>{userName}</div>
       </div>

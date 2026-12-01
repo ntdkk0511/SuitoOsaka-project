@@ -20,16 +20,18 @@ service cloud.firestore {
         && validNickname(request.resource.data)
         && validCounters(request.resource.data)
         && request.resource.data.isGuest is bool
+        && (!('activeRoomId' in request.resource.data) || request.resource.data.activeRoomId is string)
         && (!('userId' in request.resource.data)
           || (request.resource.data.userId is string
             && request.resource.data.userId.matches('^[A-Za-z0-9_-]{3,20}$')));
       allow update: if signedInAs(uid)
         && request.resource.data.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['uid', 'nickname', 'userId', 'isGuest', 'score', 'userPoints', 'clearedSpots', 'obtainedCards', 'visitedLocations', 'lastUpdated'])
+          .hasOnly(['uid', 'nickname', 'userId', 'isGuest', 'score', 'userPoints', 'clearedSpots', 'obtainedCards', 'visitedLocations', 'activeRoomId', 'lastUpdated'])
         && validNickname(request.resource.data)
         && validCounters(request.resource.data)
         && request.resource.data.isGuest is bool
+        && (!('activeRoomId' in request.resource.data) || request.resource.data.activeRoomId is string)
         && (!('userId' in request.resource.data)
           || (request.resource.data.userId is string
             && request.resource.data.userId.matches('^[A-Za-z0-9_-]{3,20}$')))

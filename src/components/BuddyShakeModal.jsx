@@ -1,22 +1,195 @@
-import React,{useEffect,useRef,useState} from 'react';
-import {collection,doc,getDocs,onSnapshot,query,runTransaction,where} from 'firebase/firestore';
-import {auth,db} from '../firebase';
-import {normalizeLocation,normalizeLocations,sanitizeBuddyData} from '../utils/buddyData';
-const codegen=()=>Array.from({length:6},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
-const member=x=>sanitizeBuddyData({uid:x.uid,nickname:x.nickname,location:normalizeLocation(x.location),visitedLocations:normalizeLocations(x.visitedLocations)});
-const switchPrompt='\u73fe\u5728\u306e\u30b0\u30eb\u30fc\u30d7\u3092\u9000\u51fa\u3057\u3066\u65b0\u3057\u3044\u30b0\u30eb\u30fc\u30d7\u306b\u53c2\u52a0\u3057\u307e\u3059\u304b\uff1f';
-export default function BuddyShakeModal({isOpen,uid,nickname,location,visitedLocations=[],currentRoomId,groupInfo,onClose,onPaired,onLeave}){
- const [status,setStatus]=useState('グループコードを発行するか、招待コードを入力してください。'),[roomCode,setRoomCode]=useState(''),[myCode,setMyCode]=useState(''),[shake,setShake]=useState(false),[copied,setCopied]=useState('');const handled=useRef(false),inviteHandled=useRef(false),hostRef=useRef(''),timer=useRef(null);
- const join=async target=>{if(currentRoomId&&currentRoomId!==target&&!window.confirm(switchPrompt))throw new Error('Join cancelled.');let result;await runTransaction(db,async tx=>{const ref=doc(db,'buddies',target),snap=await tx.get(ref);if(!snap.exists())throw new Error('Room not found.');const data=snap.data(),ids=data.participants||[];if(!ids.includes(uid)&&ids.length>=3)throw new Error('This room is full (maximum 3 people).');const oldRef=currentRoomId&&currentRoomId!==target?doc(db,'buddies',currentRoomId):null,old=oldRef?await tx.get(oldRef):null;if(old?.exists()){const d=old.data(),left=(d.participants||[]).filter(id=>id!==uid),members={...(d.members||{})};delete members[uid];tx.update(oldRef,{participants:left,members,updatedAt:Date.now(),status:left.length>1?'matched':'waiting'});}const self=member({uid,nickname,location,visitedLocations}),peer=Object.values(data.members||{}).find(m=>m.uid!==uid)||{};if(!ids.includes(uid))tx.update(ref,{participants:[...ids,uid],[`members.${uid}`]:self,status:'matched',updatedAt:Date.now()});result={...peer,roomId:target,participants:[...ids,...(ids.includes(uid)?[]:[uid])],members:{...(data.members||{}),[uid]:self}}});onPaired(result)};
- const create=async mode=>{try{if(currentRoomId&&!window.confirm(switchPrompt))throw new Error('Create cancelled.');let c,ok=false;while(!ok){c=codegen();ok=await runTransaction(db,async tx=>{const ref=doc(db,'buddies',c);if((await tx.get(ref)).exists())return false;const oldRef=currentRoomId?doc(db,'buddies',currentRoomId):null,old=oldRef?await tx.get(oldRef):null;if(old?.exists()){const d=old.data(),left=(d.participants||[]).filter(id=>id!==uid),members={...(d.members||{})};delete members[uid];tx.update(oldRef,{participants:left,members,updatedAt:Date.now(),status:left.length>1?'matched':'waiting'});}tx.set(ref,sanitizeBuddyData({roomId:c,roomCode:c,mode,status:'waiting',hostUid:uid,shakeTimestamp:Date.now(),participants:[uid],members:{[uid]:member({uid,nickname,location,visitedLocations})},createdAt:Date.now(),updatedAt:Date.now()}));return true})}setMyCode(c);setStatus('このコードまたは招待URLを共有してください。');return c}catch(e){setStatus(e.message)}};
- const matchShake=async()=>{if(!uid||handled.current)return;handled.current=true;setStatus('近くのプレイヤーを探しています…');try{const snaps=await getDocs(query(collection(db,'buddies'),where('mode','==','shake'))),room=snaps.docs.find(s=>s.id!==hostRef.current&&['waiting','matched'].includes(s.data().status)&&Date.now()-Number(s.data().shakeTimestamp||0)<15000&&(s.data().participants||[]).length<3&&!(s.data().participants||[]).includes(uid));if(room){await join(room.id);return}const c=await create('shake');hostRef.current=c;timer.current=setTimeout(()=>{setStatus('近くにプレイヤーが見つかりません。招待コードをお試しください。');setShake(false);hostRef.current=''},15000)}catch(e){handled.current=false;setStatus(e.message)}};
- useEffect(()=>{if(!isOpen||!shake)return;const listener=e=>{const a=e.accelerationIncludingGravity;if(a&&Math.hypot(a.x||0,a.y||0,a.z||0)>25)matchShake()};window.addEventListener('devicemotion',listener);return()=>window.removeEventListener('devicemotion',listener)},[isOpen,shake]);
- useEffect(()=>{if(!isOpen||!myCode||!uid||auth.currentUser?.uid!==uid)return;return onSnapshot(doc(db,'buddies',myCode),snap=>{const d=snap.data(),ids=d?.participants||[];if(ids.length>1){clearTimeout(timer.current);setShake(false);onPaired({...Object.values(d.members||{}).find(m=>m.uid!==uid),roomId:myCode,participants:ids,members:d.members})}},error=>{if(error.code!=='permission-denied')console.error('Buddy pairing listener failed',error);})},[isOpen,myCode,uid,onPaired]);
- useEffect(()=>{if(!isOpen)return;const params=new URLSearchParams(window.location.search),code=params.get('group')||params.get('invite');if(code){setRoomCode(code.toUpperCase());if(!inviteHandled.current){inviteHandled.current=true;join(code.toUpperCase()).catch(e=>setStatus(e.message))}}},[isOpen]);
- const inviteUrl=myCode?`${window.location.origin}${window.location.pathname}?group=${encodeURIComponent(myCode)}`:'';
- const copyText=async(kind,value)=>{try{await navigator.clipboard.writeText(value);setCopied(kind);setStatus(kind==='code'?'グループコードをコピーしました。':'招待URLをコピーしました。');setTimeout(()=>setCopied(''),1800)}catch{window.prompt('招待URLをコピーしてください:',value)}};
- const shareLine=()=>{const shareUrl=`https://line.me/R/msg/text/?${encodeURIComponent(`Explore Suito together! ${inviteUrl}`)}`;window.open(shareUrl,'_blank','noopener,noreferrer')};
- if(!isOpen)return null;
- if(currentRoomId){const info=groupInfo||{};const members=(info.participants||[]).map(id=>info.members?.[id]).filter(Boolean);const url=`${window.location.origin}${window.location.pathname}?group=${encodeURIComponent(currentRoomId)}`;return <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:15000,background:'#082f49aa',display:'grid',placeItems:'center',padding:14}}><section className="buddy-modal" style={{width:'min(390px,100%)',maxHeight:'92vh',overflow:'auto',borderRadius:22,padding:22,background:'linear-gradient(150deg,#f0f9ff,#dff3fc)',textAlign:'center',color:'#0c4a6e',boxSizing:'border-box'}}><h2>グループ管理</h2><p>ルームコード：<strong>{info.roomCode||currentRoomId}</strong></p><h3>参加メンバー</h3>{members.map((m,i)=><div key={m.uid||i}>{m.uid===uid?'あなた（自分）':m.nickname||`メンバー${i+1}`}</div>)}<input readOnly aria-label="招待URL" value={url} onFocus={e=>e.target.select()} style={{width:'100%',marginTop:12,padding:10}}/><button onClick={()=>navigator.clipboard?.writeText(url)}>招待URLをコピー</button><button onClick={()=>window.open(`https://line.me/R/msg/text/?${encodeURIComponent(url)}`,'_blank','noopener,noreferrer')}>LINEで共有</button><button style={{display:'block',width:'100%',marginTop:12,color:'#b91c1c'}} onClick={()=>{if(window.confirm('本当にグループを抜けますか？（抜けたら共有マップの色分け表示も終了します）'))onLeave()}}>グループを抜ける</button><button style={{display:'block',width:'100%',marginTop:10}} onClick={onClose}>閉じる</button></section></div>}
- return <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:15000,background:'#082f49aa',display:'grid',placeItems:'center',padding:14}}><style>{`.buddy-modal{width:min(390px,100%);max-height:92vh;overflow:auto;border-radius:22px;padding:22px;background:linear-gradient(150deg,#f0f9ff,#dff3fc);text-align:center;color:#0c4a6e;box-sizing:border-box;box-shadow:0 20px 55px #082f4955}.buddy-modal p{line-height:1.55;color:#475569}.buddy-modal button{min-height:46px;padding:10px 14px;border:1px solid #7dd3fc;border-radius:12px;background:#fff;color:#075985;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}.buddy-modal>button{width:100%;margin-top:10px}.buddy-modal input{min-width:0;min-height:46px;padding:10px 12px;border:1px solid #94a3b8;border-radius:12px;box-sizing:border-box;font-size:16px}.buddy-code-row{display:flex;gap:8px;margin-top:12px}.buddy-code-row input{flex:1;width:1%;text-align:center;letter-spacing:.12em}.buddy-code-row button{min-width:74px;background:#0284c7;color:#fff;border-color:#0284c7}`}</style><section className="buddy-modal"><h2 style={{margin:'2px 0 8px'}}>友達と合流</h2><p>シェイク・招待コード・URLから最大3人で一緒に探索できます。</p><button onClick={()=>{handled.current=false;setShake(true);setStatus('スマホを振ってください…')}}>{shake?'シェイク待機中':'シェイク合流を開始'}</button><div role="status" style={{padding:12,minHeight:25}}>{status}</div>{myCode&&<div style={{margin:'14px 0',padding:14,borderRadius:16,background:'#fff',border:'1px solid #dbeafe'}}><div style={{fontSize:12,color:'#64748b'}}>グループコード</div><strong style={{display:'block',fontSize:28,letterSpacing:4}}>{myCode}</strong><div style={{display:'flex',gap:8,justifyContent:'center',flexWrap:'wrap',marginTop:10}}><button onClick={()=>copyText('code',myCode)}>{copied==='code'?'コピー済み':'コードをコピー'}</button><button onClick={()=>copyText('url',inviteUrl)}>{copied==='url'?'コピー済み':'招待URLをコピー'}</button><button onClick={shareLine}>LINEで共有</button></div><input readOnly aria-label="招待URL" value={inviteUrl} onFocus={e=>e.target.select()} style={{width:'100%',marginTop:10}}/></div>}<div className="buddy-code-row"><input maxLength={6} placeholder="6桁コード" value={roomCode} onChange={e=>setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''))}/><button onClick={()=>join(roomCode).catch(e=>setStatus(e.message))}>参加</button></div><button style={{marginTop:10}} onClick={()=>create('code')}>コードを発行</button><button style={{marginTop:10}} onClick={()=>onClose()}>閉じる</button></section></div>
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { collection, doc, getDocs, onSnapshot, query, runTransaction, where } from 'firebase/firestore';
+import { auth, db } from '../firebase';
+import { normalizeLocation, normalizeLocations, sanitizeBuddyData } from '../utils/buddyData';
+
+const codegen = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+const makeMember = value => sanitizeBuddyData({ uid: value.uid, nickname: value.nickname, location: normalizeLocation(value.location), visitedLocations: normalizeLocations(value.visitedLocations), joinedAt: value.joinedAt || Date.now() });
+const inviteLink = roomId => `${window.location.origin}${window.location.pathname}?joinRoom=${encodeURIComponent(roomId)}`;
+
+export default function BuddyShakeModal({ isOpen, uid, nickname, location, visitedLocations = [], currentRoomId, initialJoinRoom, groupInfo, onClose, onPaired, onLeave }) {
+  const [status, setStatus] = useState('シェイクまたは招待コードで、最大3人のグループを作れます。');
+  const [roomCode, setRoomCode] = useState('');
+  const [myCode, setMyCode] = useState('');
+  const [shake, setShake] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [confirmDissolve, setConfirmDissolve] = useState(false);
+  const shakeTimes = useRef([]);
+  const cooldownUntil = useRef(0);
+  const busy = useRef(false);
+  const onPairedRef = useRef(onPaired);
+  const onLeaveRef = useRef(onLeave);
+  const inviteHandled = useRef(false);
+  onPairedRef.current = onPaired;
+  onLeaveRef.current = onLeave;
+
+  const join = useCallback(async target => {
+    if (!uid || !target) throw new Error('ログイン状態を確認してください。');
+    const roomRef = doc(db, 'buddies', target);
+    let result;
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(roomRef);
+      if (!snap.exists()) throw new Error('グループが見つかりません。');
+      const data = snap.data();
+      const ids = data.participants || [];
+      if (!ids.includes(uid) && ids.length >= 3) throw new Error('このグループは満員です（最大3人）。');
+      const members = data.members || {};
+      const nextIds = ids.includes(uid) ? ids : [...ids, uid];
+      const self = makeMember({ uid, nickname, location, visitedLocations });
+      if (!ids.includes(uid)) tx.update(roomRef, { participants: nextIds, [`members.${uid}`]: { ...self, lastSeen: Date.now() }, shakeTimestamp: Date.now(), status: 'matched', updatedAt: Date.now() });
+      result = { roomId: target, roomCode: data.roomCode || target, hostUid: data.hostUid || ids[0], participants: nextIds, members: { ...members, [uid]: self } };
+    });
+    localStorage.setItem('tw_active_room_id', target);
+    onPairedRef.current(result);
+    return result;
+  }, [uid, nickname, location, visitedLocations]);
+
+  useEffect(() => {
+    if (!isOpen || !initialJoinRoom || inviteHandled.current) return;
+    inviteHandled.current = true;
+    join(initialJoinRoom).catch(error => setStatus(error.message));
+  }, [isOpen, initialJoinRoom, join]);
+
+  const create = useCallback(async mode => {
+    if (!uid) throw new Error('ログイン状態を確認してください。');
+    let roomId;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const candidate = codegen();
+      const created = await runTransaction(db, async tx => {
+        const ref = doc(db, 'buddies', candidate);
+        if ((await tx.get(ref)).exists()) return false;
+        tx.set(ref, sanitizeBuddyData({ roomId: candidate, roomCode: candidate, mode, status: 'waiting', hostUid: uid, shakeTimestamp: Date.now(), participants: [uid], members: { [uid]: makeMember({ uid, nickname, location, visitedLocations }) }, createdAt: Date.now(), updatedAt: Date.now() }));
+        return true;
+      });
+      if (created) { roomId = candidate; break; }
+    }
+    if (!roomId) throw new Error('グループを作成できませんでした。もう一度お試しください。');
+    localStorage.setItem('tw_active_room_id', roomId);
+    setMyCode(roomId);
+    onPairedRef.current({ roomId, roomCode: roomId, hostUid: uid, participants: [uid], members: { [uid]: makeMember({ uid, nickname, location, visitedLocations }) } });
+    return roomId;
+  }, [uid, nickname, location, visitedLocations]);
+
+  const searchNearby = useCallback(async () => {
+    if (!uid || busy.current) return;
+    busy.current = true;
+    setStatus('近くの人を探しています…');
+    try {
+      const now = Date.now();
+      const rooms = await getDocs(query(collection(db, 'buddies'), where('mode', '==', 'shake')));
+      const candidates = rooms.docs.map(snap => ({ id: snap.id, ...snap.data() }))
+        .filter(room => room.id !== currentRoomId && ['waiting', 'matched'].includes(room.status) && now - Number(room.shakeTimestamp || 0) <= 15000 && (room.participants || []).length < 3 && !(room.participants || []).includes(uid))
+        .filter(room => {
+          const point = normalizeLocation(Object.values(room.members || {}).find(m => m.uid === room.hostUid)?.location || Object.values(room.members || {})[0]?.location);
+          const here = normalizeLocation(location);
+          if (!point || !here) return false;
+          const toRad = value => value * Math.PI / 180;
+          const a = Math.sin(toRad(point.lat - here.lat) / 2) ** 2 + Math.cos(toRad(here.lat)) * Math.cos(toRad(point.lat)) * Math.sin(toRad(point.lng - here.lng) / 2) ** 2;
+          return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) <= 100;
+        })
+        .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
+      if (candidates.length) { await join(candidates[0].id); setStatus('近くのグループに参加しました。'); return; }
+      const id = await create('shake');
+      setStatus('近くの人を待っています。招待URLからも参加できます。');
+      setMyCode(id);
+    } catch (error) { setStatus(error.message || '近くの人を検索できませんでした。'); }
+    finally { busy.current = false; }
+  }, [uid, location, currentRoomId, join, create]);
+
+  const requestMotion = useCallback(async () => {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const permission = await DeviceMotionEvent.requestPermission();
+      if (permission !== 'granted') throw new Error('モーションセンサーの利用が許可されていません。');
+    }
+    setShake(true);
+    setStatus('スマートフォンを2回振ってください。');
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen || !shake) return undefined;
+    const listener = event => {
+      const acceleration = event.acceleration;
+      const gravity = event.accelerationIncludingGravity;
+      const magnitude = source => source && [source.x, source.y, source.z].every(Number.isFinite) ? Math.hypot(source.x, source.y, source.z) : 0;
+      const peak = Math.max(magnitude(acceleration), Math.abs(magnitude(gravity) - 9.81));
+      const now = Date.now();
+      if (peak < 14 || now < cooldownUntil.current) return;
+      shakeTimes.current = [...shakeTimes.current.filter(time => now - time < 1200), now];
+      if (shakeTimes.current.length >= 2) { shakeTimes.current = []; cooldownUntil.current = now + 1500; searchNearby(); }
+    };
+    window.addEventListener('devicemotion', listener);
+    return () => window.removeEventListener('devicemotion', listener);
+  }, [isOpen, shake, searchNearby]);
+
+  useEffect(() => {
+    if (!isOpen || !currentRoomId || !uid || auth.currentUser?.uid !== uid) return undefined;
+    return onSnapshot(doc(db, 'buddies', currentRoomId), snapshot => {
+      if (!snapshot.exists()) { onLeaveRef.current({ roomId: currentRoomId, deleteRoom: false }); return; }
+      const data = snapshot.data();
+      if (!(data.participants || []).includes(uid)) { onLeaveRef.current({ roomId: currentRoomId, deleteRoom: false }); return; }
+      if ((data.participants || []).length > 1 && (data.participants || []).some(id => id !== uid)) onPairedRef.current({ ...data, roomId: currentRoomId });
+    }, error => { if (error.code !== 'permission-denied') console.error('Buddy room listener failed', error); });
+  }, [isOpen, currentRoomId, uid]);
+
+  const inviteRoom = currentRoomId || myCode;
+  const shareInvite = async () => {
+    try {
+      const id = inviteRoom || await create('code');
+      const url = inviteLink(id);
+      const message = `友達通信に参加して一緒に探索しよう！\n${url}`;
+      window.open(`https://line.me/R/share?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+    } catch (error) { setStatus(error.message || '招待を共有できませんでした。'); }
+  };
+
+  const leave = async dissolve => {
+    if (!currentRoomId || !uid) return;
+    const roomRef = doc(db, 'buddies', currentRoomId);
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(roomRef);
+      if (!snap.exists()) return;
+      const data = snap.data();
+      const ids = data.participants || [];
+      if (dissolve) { if (data.hostUid !== uid) throw new Error('ホストのみ解散できます。'); tx.delete(roomRef); return; }
+      const remaining = ids.filter(id => id !== uid);
+      const members = { ...(data.members || {}) };
+      delete members[uid];
+      const nextHost = data.hostUid === uid ? remaining.slice().sort((a, b) => Number(members[a]?.joinedAt || 0) - Number(members[b]?.joinedAt || 0))[0] : data.hostUid;
+      if (remaining.length) tx.update(roomRef, { participants: remaining, members, hostUid: nextHost || remaining[0], status: remaining.length > 1 ? 'matched' : 'waiting', updatedAt: Date.now() });
+      else tx.delete(roomRef);
+    });
+    await onLeaveRef.current({ roomId: currentRoomId, deleteRoom: false });
+  };
+
+  if (!isOpen) return null;
+  const members = (groupInfo?.participants || []).map(id => groupInfo?.members?.[id]).filter(Boolean);
+  const isHost = groupInfo?.hostUid === uid;
+  const roomId = currentRoomId || myCode;
+  const copyInvite = async () => {
+    if (!roomId) return;
+    try { await navigator.clipboard.writeText(inviteLink(roomId)); setCopied(true); setStatus('コピーしました！'); setTimeout(() => setCopied(false), 1600); }
+    catch { setStatus('コピーできませんでした。'); }
+  };
+
+  return <div role="dialog" aria-modal="true" aria-label="友達通信モード" style={{ position: 'fixed', inset: 0, zIndex: 15000, background: '#082f49aa', display: 'grid', placeItems: 'center', padding: 14 }}>
+    <style>{`.buddy-modal{width:min(420px,100%);max-height:92vh;overflow:auto;border-radius:22px;padding:22px;background:linear-gradient(150deg,#f0f9ff,#dff3fc);text-align:center;color:#0c4a6e;box-sizing:border-box;box-shadow:0 20px 55px #082f4955}.buddy-modal p{line-height:1.55;color:#475569}.buddy-modal button{min-height:46px;padding:10px 14px;border:1px solid #7dd3fc;border-radius:12px;background:#fff;color:#075985;font-size:14px;font-weight:700;cursor:pointer}.buddy-modal .primary{width:100%;margin-top:10px;background:#0284c7;color:#fff}.buddy-member{display:flex;align-items:center;gap:9px;padding:10px;margin:7px 0;background:#fff;border-radius:12px;text-align:left}`}</style>
+    <section className="buddy-modal">
+      <h2 style={{ margin: '2px 0 8px' }}>{currentRoomId ? '現在の探索グループ' : '友達通信モード'}</h2>
+      {currentRoomId ? <>
+        <p>グループコード：<strong>{groupInfo?.roomCode || currentRoomId}</strong></p>
+        {members.map(member => { const color = member.uid === uid ? '#2563eb' : ['#ef4444', '#22c55e'][members.filter(item => item.uid !== uid).findIndex(item => item.uid === member.uid)] || '#64748b'; return <div className="buddy-member" key={member.uid}><span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color }} /><span>{member.nickname || 'メンバー'}{member.uid === uid ? '（自分）' : ''}{member.uid === groupInfo?.hostUid ? ' ・ホスト' : ''}</span></div>; })}
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? 'コピーしました！' : '招待URLをコピー'}</button><button style={{ flex: 1 }} onClick={shareInvite}>LINEで共有</button></div>
+        {isHost ? confirmDissolve ? <><p>全員の通信を終了してグループを削除しますか？</p><button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(true).catch(e => setStatus(e.message))}>解散を確定</button></> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => setConfirmDissolve(true)}>グループを解散する</button> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(false).catch(e => setStatus(e.message))}>自分がグループから抜ける</button>}
+      </> : myCode ? <>
+        <p>グループコード：<strong>{myCode}</strong></p>
+        <p>招待方法を選んでください。</p>
+        <div style={{ display: 'flex', gap: 8 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? 'コピーしました！' : '招待URLをコピー'}</button><button style={{ flex: 1 }} onClick={shareInvite}>LINEで共有</button></div>
+      </> : <>
+        <button className="primary" onClick={() => requestMotion().catch(e => setStatus(e.message))}>{shake ? 'シェイク待機中' : 'シェイクで通信する'}</button>
+        <button className="primary" onClick={() => create('code').catch(e => setStatus(e.message))}>グループコードを発行</button>
+        <div style={{ display: 'flex', gap: 8, marginTop: 18 }}><input maxLength={6} placeholder="6桁コード" value={roomCode} onChange={event => setRoomCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} style={{ minWidth: 0, flex: 1, textAlign: 'center', fontSize: 16, padding: 10, borderRadius: 10, border: '1px solid #94a3b8' }} /><button onClick={() => join(roomCode).catch(e => setStatus(e.message))}>参加</button></div>
+      </>}
+      <div role="status" style={{ padding: 8, minHeight: 20 }}>{status}</div>
+      <button className="primary" style={{ background: '#fff', color: '#075985' }} onClick={onClose}>閉じる</button>
+    </section>
+  </div>;
 }

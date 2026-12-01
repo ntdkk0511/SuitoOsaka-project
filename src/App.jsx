@@ -14,7 +14,7 @@ import {
   signInWithEmailAndPassword,
   signOut
 } from 'firebase/auth';
-import { doc, setDoc, updateDoc, getDoc, collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, collection, query, orderBy, limit, onSnapshot, runTransaction } from 'firebase/firestore';
 
 import { SPOTS_DATA } from './constants/spots';
 import { isWithinRadius } from './utils/geo';
@@ -153,6 +153,7 @@ export default function App() {
   const [buddy, setBuddy] = useState(null);
   const [buddyTrail, setBuddyTrail] = useState([]);
   const [buddyMemberTrails, setBuddyMemberTrails] = useState([]);
+  const [initialJoinRoom, setInitialJoinRoom] = useState('');
   const lastBuddySyncRef = useRef({ location: null, at: 0 });
 
   const isAppLoading = showSplash || showLiquidLoader;
@@ -266,14 +267,50 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const joinRoom = params.get('joinRoom');
+    if (!joinRoom) return;
+    params.delete('joinRoom');
+    const queryString = params.toString();
+    window.history.replaceState({}, '', window.location.pathname + (queryString ? `?${queryString}` : '') + window.location.hash);
+    sessionStorage.setItem('tw_pending_join_room', joinRoom);
+  }, []);
+
+  useEffect(() => {
+    if (!profileLoaded || !user?.uid) return;
+    const pending = sessionStorage.getItem('tw_pending_join_room');
+    if (!pending) return;
+    sessionStorage.removeItem('tw_pending_join_room');
+    setInitialJoinRoom(pending);
+    setShowBuddyModal(true);
+  }, [profileLoaded, user?.uid]);
+
+  useEffect(() => {
     if (!buddy?.roomId || !user?.uid || auth.currentUser?.uid !== user.uid) { setBuddyTrail([]); setBuddyMemberTrails([]); return undefined; }
     const roomRef = doc(db, 'buddies', buddy.roomId);
     const unsubscribe = onSnapshot(roomRef, snapshot => {
-      if (!snapshot.exists()) { setBuddy(null); setBuddyTrail([]); return; }
+      if (!snapshot.exists()) { localStorage.removeItem('tw_active_room_id'); setBuddy(null); setBuddyTrail([]); return; }
       const data = snapshot.data();
       const peers = (data.participants || []).filter(id => id !== user?.uid).map(id => data.members?.[id]).filter(Boolean);
+      const host = data.members?.[data.hostUid];
+      if (data.hostUid && data.hostUid !== user.uid && Date.now() - Number(host?.lastSeen || data.updatedAt || 0) > 15000) {
+        runTransaction(db, async tx => {
+          const latest = await tx.get(roomRef);
+          if (!latest.exists()) return;
+          const room = latest.data();
+          const currentHost = room.members?.[room.hostUid];
+          if (!room.hostUid || Date.now() - Number(currentHost?.lastSeen || room.updatedAt || 0) <= 15000) return;
+          const nextHost = (room.participants || []).filter(id => id !== room.hostUid).sort((a, b) => Number(room.members?.[a]?.joinedAt || 0) - Number(room.members?.[b]?.joinedAt || 0))[0];
+          if (nextHost) tx.update(roomRef, { hostUid: nextHost, updatedAt: Date.now() });
+        }).catch(error => console.error('Buddy host failover failed', error));
+      }
+      if (!snapshot.exists() || !(data.participants || []).includes(user.uid)) {
+        localStorage.removeItem('tw_active_room_id');
+        setBuddy(null); setBuddyTrail([]); setBuddyMemberTrails([]);
+        return;
+      }
       const peer = peers[0];
-      if (peer) setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...peer, peers, participants: data.participants || [], members: data.members || {}, roomCode: data.roomCode || buddy.roomId, location: locationForMap(peer.location), roomId: buddy.roomId } : current);
+      setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...(peer || {}), hostUid: data.hostUid || data.participants?.[0], peers, participants: data.participants || [], members: data.members || {}, roomCode: data.roomCode || buddy.roomId, location: locationForMap(peer?.location), roomId: buddy.roomId } : current);
       const sharedPoints = peers.flatMap(member => normalizeLocations(member.visitedLocations)).concat(normalizeLocations(data.visitedLocations));
       setBuddyTrail([...new Map(sharedPoints.map(point => [`${point.lng}:${point.lat}`, [point.lng, point.lat]])).values()]);
       setBuddyMemberTrails(peers.map(member => normalizeLocations(member.visitedLocations).map(point => [point.lng, point.lat])));
@@ -282,6 +319,36 @@ export default function App() {
     });
     return unsubscribe;
   }, [buddy?.roomId, user?.uid]);
+
+  useEffect(() => {
+    if (!buddy?.roomId || !user?.uid) return undefined;
+    const roomRef = doc(db, 'buddies', buddy.roomId);
+    const heartbeat = setInterval(() => updateDoc(roomRef, { [`members.${user.uid}.lastSeen`]: Date.now() }).catch(() => {}), 5000);
+    return () => clearInterval(heartbeat);
+  }, [buddy?.roomId, user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid || !profileLoaded) return;
+    const savedRoomId = localStorage.getItem('tw_active_room_id');
+    if (!savedRoomId) return;
+    getDoc(doc(db, 'buddies', savedRoomId)).then(snapshot => {
+      if (!snapshot.exists() || !(snapshot.data().participants || []).includes(user.uid)) {
+        localStorage.removeItem('tw_active_room_id');
+        updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(() => {});
+        return;
+      }
+      const data = snapshot.data();
+      setBuddy({ roomId: savedRoomId, roomCode: data.roomCode || savedRoomId, hostUid: data.hostUid || data.participants[0], participants: data.participants || [], members: data.members || {} });
+    }).catch(error => console.error('Buddy room restore failed', error));
+  }, [user?.uid, profileLoaded]);
+
+  useEffect(() => {
+    if (!user?.uid || !profileLoaded) return;
+    const activeRoomId = buddy?.roomId || '';
+    if (activeRoomId) localStorage.setItem('tw_active_room_id', activeRoomId);
+    else localStorage.removeItem('tw_active_room_id');
+    updateDoc(doc(db, 'users', user.uid), { activeRoomId }).catch(() => {});
+  }, [buddy?.roomId, user?.uid, profileLoaded]);
 
   useEffect(() => {
     if (!buddy?.roomId || !user?.uid || !userLocation) return;
@@ -328,6 +395,7 @@ export default function App() {
         if (!active || auth.currentUser?.uid !== currentUser.uid) return;
         if (userDoc.exists()) {
           const data = userDoc.data();
+          if (data.activeRoomId) localStorage.setItem('tw_active_room_id', data.activeRoomId);
           setUser({ ...currentUser, userId: data.userId || '' });
           if (data.isGuest !== currentUser.isAnonymous) {
             await setDoc(userDocRef, { isGuest: currentUser.isAnonymous, lastUpdated: new Date() }, { merge: true });
@@ -608,19 +676,32 @@ export default function App() {
   const handleStartBuddy = () => {
     setShowBuddyModal(true);
   };
-  const handleBuddyPaired = peer => { setBuddy({ ...peer, location: locationForMap(peer.location) }); setShowBuddyModal(false); };
-  const handleLeaveBuddy = async () => {
-    const roomId = buddy?.roomId;
+  const handleBuddyPaired = info => {
+    const peer = info.peers?.[0] || Object.values(info.members || {}).find(member => member.uid !== user?.uid) || null;
+    setBuddy({ ...info, ...(peer || {}), location: locationForMap(peer?.location), roomId: info.roomId });
+    localStorage.setItem('tw_active_room_id', info.roomId);
+  };
+  const handleLeaveBuddy = async ({ roomId: requestedRoomId, deleteRoom = false } = {}) => {
+    const roomId = requestedRoomId || buddy?.roomId;
     setBuddy(null);
     if (roomId && user?.uid) {
       const roomRef = doc(db, 'buddies', roomId);
-      const room = await getDoc(roomRef).catch(() => null);
-      const roomData = room?.data() || {};
-      const participants = (roomData.participants || []).filter(id => id !== user.uid);
-      const members = { ...(roomData.members || {}) };
-      delete members[user.uid];
-      await setDoc(roomRef, { participants, members, status: participants.length > 1 ? 'matched' : 'waiting', updatedAt: Date.now() }, { merge: true }).catch(error => console.error('Buddy room cleanup failed', error));
+      try {
+        await runTransaction(db, async tx => {
+          const room = await tx.get(roomRef);
+          if (!room.exists()) return;
+          const data = room.data();
+          if (deleteRoom) { if (data.hostUid !== user.uid) throw new Error('Only host can dissolve this room'); tx.delete(roomRef); return; }
+          const participants = (data.participants || []).filter(id => id !== user.uid);
+          const members = { ...(data.members || {}) }; delete members[user.uid];
+          const hostUid = data.hostUid === user.uid ? participants.slice().sort((a, b) => Number(members[a]?.joinedAt || 0) - Number(members[b]?.joinedAt || 0))[0] : data.hostUid;
+          if (participants.length) tx.update(roomRef, { participants, members, hostUid: hostUid || participants[0], status: participants.length > 1 ? 'matched' : 'waiting', updatedAt: Date.now() });
+          else tx.delete(roomRef);
+        });
+      } catch (error) { console.error('Buddy room cleanup failed', error); }
     }
+    localStorage.removeItem('tw_active_room_id');
+    if (user?.uid) updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(() => {});
     setShowBuddyModal(false);
     if (markersRef.current.buddy) { markersRef.current.buddy.remove(); delete markersRef.current.buddy; }
   };
@@ -702,7 +783,7 @@ export default function App() {
 
       {!isAppLoading && (
         <>
-          <Header userScore={score} userName={nickname} buddyName={buddy?.nickname} onLeaveBuddy={() => setShowBuddyModal(true)} />
+          <Header userScore={score} userName={nickname} />
 
           <div style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto' }}>
             
@@ -718,7 +799,7 @@ export default function App() {
               />
 
               <div style={{ position: 'absolute', top: '72px', right: '14px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 20 }}>
-                <button onClick={handleStartBuddy} aria-label={buddy ? 'グループ管理' : '友達合流'} title={buddy ? 'グループ管理' : '友達合流'} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+                <button onClick={handleStartBuddy} aria-label="友達通信モード" title="友達通信モード" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.3-4.5 5.5-4.5s5.1 1.5 5.5 4.5M16 5.5a3 3 0 0 1 0 5.8M17 14.7c2.2.4 3.4 1.8 3.7 4.3"/></svg>
                   {buddy && <span aria-label="オンライン" style={{ position: 'absolute', top: '0px', right: '0px', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#22c55e', border: '2px solid #ffffff' }} />}
                 </button>
@@ -855,7 +936,7 @@ export default function App() {
             onStartCruise={startCruise}
           />
 
-          <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
+          <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} initialJoinRoom={initialJoinRoom} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
 
           {activeTab === 'rewards' && showCouponHistory && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3>使用済み・有効なクーポン</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>再表示：{coupon.title}</button>)}<button onClick={()=>setShowCouponHistory(false)}>閉じる</button></div></div>}
           {showQuiz && (
