@@ -152,7 +152,6 @@ export default function App() {
   const [showBuddyModal, setShowBuddyModal] = useState(false);
   const [buddy, setBuddy] = useState(null);
   const [buddyTrail, setBuddyTrail] = useState([]);
-  const [buddyMemberTrails, setBuddyMemberTrails] = useState([]);
   const [initialJoinRoom, setInitialJoinRoom] = useState('');
 
   const isAppLoading = showSplash || showLiquidLoader;
@@ -199,8 +198,13 @@ export default function App() {
     clearedSpots,
     visitedLocations: sharedTrail,
     ownVisitedLocations: visitedLocations,
-    buddyVisitedLocations: buddyTrail,
-    participantTrails: buddyMemberTrails,
+    peerTrails: buddy?.peers?.map((peer, index) => ({
+      uid: peer.uid,
+      color: index % 2 === 0 ? 'red' : 'green',
+      points: normalizeLocations(peer.visitedLocations).length
+        ? normalizeLocations(peer.visitedLocations)
+        : (normalizeLocation(peer.location) ? [normalizeLocation(peer.location)] : [])
+    })) || [],
     cruisedLocations,
     userLocation,
     fogRadiiRef,
@@ -287,7 +291,7 @@ export default function App() {
   }, [profileLoaded, user?.uid]);
 
   useEffect(() => {
-    if (!buddy?.roomId || !user?.uid || auth.currentUser?.uid !== user.uid) { setBuddyTrail([]); setBuddyMemberTrails([]); return undefined; }
+    if (!buddy?.roomId || !user?.uid || auth.currentUser?.uid !== user.uid) { setBuddyTrail([]); return undefined; }
     const roomRef = doc(db, 'buddies', buddy.roomId);
     const unsubscribe = onSnapshot(roomRef, snapshot => {
       if (!snapshot.exists()) { localStorage.removeItem('tw_active_room_id'); setBuddy(null); setBuddyTrail([]); return; }
@@ -327,14 +331,14 @@ export default function App() {
       }
       if (!snapshot.exists() || !(data.participants || []).includes(user.uid)) {
         localStorage.removeItem('tw_active_room_id');
-        setBuddy(null); setBuddyTrail([]); setBuddyMemberTrails([]);
+        setBuddy(null); setBuddyTrail([]);
         return;
       }
       const peer = peers[0];
+      peers.forEach(peer => console.log('[BuddyTrail]', peer.nickname, peer.visitedLocations?.length));
       setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...(peer || {}), hostUid: data.hostUid || data.participants?.[0], peers, participants: data.participants || [], members: data.members || {}, roomCode: data.roomCode || buddy.roomId, location: locationForMap(peer?.location), roomId: buddy.roomId } : current);
       const sharedPoints = peers.flatMap(member => normalizeLocations(member.visitedLocations)).concat(normalizeLocations(data.visitedLocations));
       setBuddyTrail([...new Map(sharedPoints.map(point => [`${point.lng}:${point.lat}`, [point.lng, point.lat]])).values()]);
-      setBuddyMemberTrails(peers.map(member => normalizeLocations(member.visitedLocations).map(point => [point.lng, point.lat])));
     }, error => {
       if (error.code !== 'permission-denied') console.error('Buddy room listener failed', error);
     });
@@ -374,7 +378,7 @@ export default function App() {
   useEffect(() => {
     if (!buddy?.roomId || !user?.uid) return;
     const now = Date.now();
-    const trail = normalizeLocations(visitedLocations).slice(-400).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) }));
+    const trail = normalizeLocations(visitedLocations).slice(-300).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) }));
     updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(normalizeLocation(userLocation) ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: trail, updatedAt: now }))
       .catch(error => console.error('Buddy trail sync failed', error));
   }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations]);

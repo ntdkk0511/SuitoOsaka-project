@@ -35,8 +35,7 @@ export function useFogOverlay({
   clearedSpots,
   visitedLocations,
   ownVisitedLocations = [],
-  buddyVisitedLocations = [],
-  participantTrails = [],
+  peerTrails = [],
   cruisedLocations,
   userLocation,
   fogRadiiRef,
@@ -182,9 +181,14 @@ export function useFogOverlay({
     }
 
     if (buddyActive) {
-      const trails = [ownVisitedLocations, ...(participantTrails.length ? participantTrails : (buddyVisitedLocations.length ? [buddyVisitedLocations] : []))].slice(0, 3);
-      const colors = ['rgba(59,130,246,0.28)', 'rgba(239,68,68,0.34)', 'rgba(34,197,94,0.34)'];
-      const masks = trails.map(points => {
+      const trails = [
+        { points: ownVisitedLocations, color: 'rgba(59,130,246,0.28)' },
+        ...peerTrails.map(peer => ({
+          points: peer.points,
+          color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)'
+        }))
+      ].slice(0, 3);
+      const masks = trails.map(({ points }) => {
         const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
         const maskCtx = mask.getContext('2d'); maskCtx.scale(dpr, dpr); maskCtx.fillStyle = '#fff';
         const pixels = (points || []).filter(isVisible).map(point => ({ point, pixel: map.project(point) })).filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
@@ -205,7 +209,7 @@ export function useFogOverlay({
         subtractMasks.forEach(other => { layerCtx.globalCompositeOperation = 'destination-out'; layerCtx.drawImage(other, 0, 0); });
         ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(layer, 0, 0, width, height); ctx.restore();
       };
-      masks.forEach((mask, index) => paint(mask, colors[index], masks.filter((_, otherIndex) => otherIndex !== index)));
+      masks.forEach((mask, index) => paint(mask, trails[index].color, masks.filter((_, otherIndex) => otherIndex !== index)));
 
       if (masks.length > 1) {
         const overlap = document.createElement('canvas'); overlap.width = canvas.width; overlap.height = canvas.height;
@@ -225,7 +229,7 @@ export function useFogOverlay({
       }
     }
     ctx.restore();
-  }, [clearedSpots, visitedLocations, ownVisitedLocations, buddyVisitedLocations, participantTrails, cruisedLocations, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
+  }, [clearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
 
   useEffect(() => {
     if (!mapRef.current) return;

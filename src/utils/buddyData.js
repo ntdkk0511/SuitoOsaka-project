@@ -14,6 +14,11 @@ export const normalizeLocation = value => {
 export const normalizeLocations = list => {
   const points = [];
   const visit = value => {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const point = normalizeLocation(value);
+      if (point) points.push(point);
+      return;
+    }
     if (!Array.isArray(value)) return;
     // A coordinate pair, including one wrapped by accidental extra arrays.
     if (value.length >= 2 && !Array.isArray(value[0]) && !Array.isArray(value[1])
