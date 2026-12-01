@@ -30,7 +30,18 @@ export const normalizeLocations = list => {
 
 export const locationForMap = value => {
   const point = normalizeLocation(value);
-  return point ? [point.lng, point.lat] : null;
+  return point && isUsableCoordinate(point.lat, point.lng) ? [point.lng, point.lat] : null;
+};
+
+export const isUsableCoordinate = (lat, lng) =>
+  typeof lat === 'number' && Number.isFinite(lat)
+  && typeof lng === 'number' && Number.isFinite(lng)
+  && !(lat === 0 && lng === 0);
+
+export const mapCoordinate = value => {
+  if (!Array.isArray(value) || value.length < 2) return null;
+  const [lng, lat] = value;
+  return isUsableCoordinate(lat, lng) ? [lng, lat] : null;
 };
 
 // Removes undefined recursively and guarantees that nested arrays cannot reach Firestore.

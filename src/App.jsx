@@ -24,7 +24,7 @@ import { useFogOverlay } from './hooks/useFogOverlay';
 import { useStepCounter } from './hooks/useStepCounter';
 import { canClaimSpotPoints, recordSpotClaim } from './utils/cooldown';
 import { calculateSpeedKmH, isValidWaterBusSpeed } from './utils/waterRoute';
-import { locationForMap, normalizeLocation, normalizeLocations, sanitizeBuddyData } from './utils/buddyData';
+import { isUsableCoordinate, locationForMap, mapCoordinate, normalizeLocation, normalizeLocations, sanitizeBuddyData } from './utils/buddyData';
 
 const isWaterBusPier = (spot) => Boolean(spot && (
   spot.id === 'osaka-castle-pier' ||
@@ -325,7 +325,7 @@ export default function App() {
   useEffect(() => {
     if (!buddy?.roomId || !user?.uid) return undefined;
     const roomRef = doc(db, 'buddies', buddy.roomId);
-    const heartbeat = setInterval(() => updateDoc(roomRef, { [`members.${user.uid}.lastSeen`]: Date.now() }).catch(() => {}), 5000);
+    const heartbeat = setInterval(() => updateDoc(roomRef, { [`members.${user.uid}.lastSeen`]: Date.now() }).catch(error => console.warn('Buddy heartbeat failed', error)), 5000);
     return () => clearInterval(heartbeat);
   }, [buddy?.roomId, user?.uid]);
 
@@ -336,7 +336,7 @@ export default function App() {
     getDoc(doc(db, 'buddies', savedRoomId)).then(snapshot => {
       if (!snapshot.exists() || !(snapshot.data().participants || []).includes(user.uid)) {
         localStorage.removeItem('tw_active_room_id');
-        updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(() => {});
+        updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(error => console.warn('Active room cleanup failed', error));
         return;
       }
       const data = snapshot.data();
@@ -349,7 +349,7 @@ export default function App() {
     const activeRoomId = buddy?.roomId || '';
     if (activeRoomId) localStorage.setItem('tw_active_room_id', activeRoomId);
     else localStorage.removeItem('tw_active_room_id');
-    updateDoc(doc(db, 'users', user.uid), { activeRoomId }).catch(() => {});
+    updateDoc(doc(db, 'users', user.uid), { activeRoomId }).catch(error => console.warn('Active room sync failed', error));
   }, [buddy?.roomId, user?.uid, profileLoaded]);
 
   useEffect(() => {
@@ -359,7 +359,8 @@ export default function App() {
     const movedEnough = userLocation && (!previous.location || isWithinRadius(userLocation, previous.location, 5).isNear === false);
     if (!movedEnough && now - previous.at < 4000) return;
     lastBuddySyncRef.current = { location: userLocation, at: now };
-    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(userLocation ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: normalizeLocations(visitedLocations.slice(-150)), updatedAt: now }))
+    const trail = normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) }));
+    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(normalizeLocation(userLocation) ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: trail, updatedAt: now }))
       .catch(error => console.error('Buddy trail sync failed', error));
   }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations]);
 
@@ -400,7 +401,8 @@ export default function App() {
           if (data.activeRoomId) localStorage.setItem('tw_active_room_id', data.activeRoomId);
           setUser({ ...currentUser, userId: data.userId || '' });
           if (data.isGuest !== currentUser.isAnonymous) {
-            await setDoc(userDocRef, { isGuest: currentUser.isAnonymous, lastUpdated: new Date() }, { merge: true });
+            try { await setDoc(userDocRef, { isGuest: currentUser.isAnonymous, lastUpdated: new Date() }, { merge: true }); }
+            catch (error) { console.warn('User guest status sync failed', error); }
           }
           if (data.score > score) setScore(data.score);
           if (Number.isFinite(data.userPoints)) setUserPoints(data.userPoints);
@@ -414,7 +416,8 @@ export default function App() {
           }
         } else {
           setUser(currentUser);
-          await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, isGuest: currentUser.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations, lastUpdated: new Date() }));
+          try { await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, isGuest: currentUser.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), lastUpdated: new Date() })); }
+          catch (error) { console.warn('User profile creation failed', error); }
         }
         setProfileLoaded(true);
       } else {
@@ -439,7 +442,7 @@ export default function App() {
 
   useEffect(() => {
     if (user && profileLoaded) {
-      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, isGuest: user.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: visitedLocations.slice(-150), lastUpdated: new Date() }), { merge: true })
+      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, isGuest: user.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), lastUpdated: new Date() }), { merge: true })
         .catch(error => console.error('User profile save failed', error));
     }
   }, [score, userPoints, clearedSpots, obtainedCards, nickname, visitedLocations, user, profileLoaded]);
@@ -494,7 +497,8 @@ export default function App() {
           setIsManuallySelected(true);
         });
 
-        new mapboxgl.Marker({ element: el, anchor: 'center' }).setLngLat(spot.lngLat).addTo(mapRef.current);
+        const spotLngLat = mapCoordinate(spot.lngLat);
+        if (spotLngLat) new mapboxgl.Marker({ element: el, anchor: 'center' }).setLngLat(spotLngLat).addTo(mapRef.current);
         markersRef.current[spot.id] = { element: el };
       });
 
@@ -525,22 +529,23 @@ export default function App() {
   }, [isAppLoading, obtainedCards, clearedSpots, distanceLimitEnabled]);
 
   useEffect(() => {
-    if (isAppLoading || !userLocation || !mapRef.current) return;
+    const validUserLocation = mapCoordinate(userLocation);
+    if (isAppLoading || !validUserLocation || !mapRef.current) return;
 
     if (!userMarkerRef.current) {
       const el = document.createElement('div');
       el.innerHTML = `<img src="/images/user-pin.png" style="width: 32px; height: 32px; object-fit: contain;" />`;
 
       userMarkerRef.current = new mapboxgl.Marker({ element: el })
-      .setLngLat(userLocation)
+      .setLngLat(validUserLocation)
       .addTo(mapRef.current);
     } else {
-      userMarkerRef.current.setLngLat(userLocation);
+      userMarkerRef.current.setLngLat(validUserLocation);
     }
 
     if (!hasCenteredOnUserRef.current) {
       hasCenteredOnUserRef.current = true;
-      mapRef.current.flyTo({ center: userLocation, zoom: 17, pitch: 0, bearing: 0, duration: 1200 });
+      mapRef.current.flyTo({ center: validUserLocation, zoom: 17, pitch: 0, bearing: 0, duration: 1200 });
     }
   }, [userLocation, isAppLoading]);
 
@@ -550,7 +555,7 @@ export default function App() {
     const activeIds = new Set();
     peers.forEach((peer, index) => {
       const location = locationForMap(peer.location);
-      if (!location || !map) return;
+      if (!location || !map || !isUsableCoordinate(location[1], location[0])) return;
       const id = `buddy-${peer.uid}`;
       activeIds.add(id);
       let marker = markersRef.current[id];
@@ -561,7 +566,7 @@ export default function App() {
         element.innerHTML = `<img src="/user-pin2.png" alt="" style="width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 4px #0f172a88);border:2px solid ${color};border-radius:50%;background:#fff"/><span style="font:600 11px sans-serif;color:#0f172a;background:#ffffffdd;border-radius:8px;padding:1px 5px;white-space:nowrap;box-shadow:0 1px 4px #0003"></span>`;
         element.setAttribute('aria-label', `${peer.nickname || 'メンバー'}の現在地`);
         element.querySelector('span').textContent = peer.nickname || 'メンバー';
-        marker = new mapboxgl.Marker({ element, anchor: 'bottom' }).addTo(map);
+        marker = new mapboxgl.Marker({ element, anchor: 'bottom' }).setLngLat(location).addTo(map);
         markersRef.current[id] = marker;
       }
       const markerElement = marker.getElement();
@@ -725,7 +730,7 @@ export default function App() {
       } catch (error) { console.error('Buddy room cleanup failed', error); }
     }
     localStorage.removeItem('tw_active_room_id');
-    if (user?.uid) updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(() => {});
+    if (user?.uid) updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(error => console.warn('Active room cleanup failed', error));
     setShowBuddyModal(false);
     Object.keys(markersRef.current).filter(id => id.startsWith('buddy-')).forEach(id => { markersRef.current[id].remove(); delete markersRef.current[id]; });
   };
@@ -939,7 +944,8 @@ export default function App() {
                 setObtainedCards(nextCards);
                 setClearedSpots(nextClearedSpots);
                 if (user?.uid) {
-                  await setDoc(doc(db, 'users', user.uid), sanitizeBuddyData({ uid: user.uid, obtainedCards: nextCards, clearedSpots: nextClearedSpots, lastUpdated: new Date() }), { merge: true });
+                  try { await setDoc(doc(db, 'users', user.uid), sanitizeBuddyData({ uid: user.uid, obtainedCards: nextCards, clearedSpots: nextClearedSpots, lastUpdated: new Date() }), { merge: true }); }
+                  catch (error) { console.warn('Card progress save failed', error); }
                 }
               }}
               onComplete={() => setShowCardPack(false)}
