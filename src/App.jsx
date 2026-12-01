@@ -295,16 +295,36 @@ export default function App() {
       const data = snapshot.data();
       const peers = (data.participants || []).filter(id => id !== user?.uid).map(id => data.members?.[id]).filter(Boolean);
       const host = data.members?.[data.hostUid];
-      if (data.hostUid && data.hostUid !== user.uid && Date.now() - Number(host?.lastSeen || data.updatedAt || 0) > 15000) {
+      const participants = data.participants || [];
+      const hostIsActiveMember = Boolean(data.hostUid && participants.includes(data.hostUid) && host?.uid === data.hostUid && Date.now() - Number(host.lastSeen || data.updatedAt || 0) <= 15000);
+      const nextHost = participants
+        .filter(id => id !== data.hostUid && data.members?.[id]?.uid === id)
+        .sort((a, b) => Number(data.members?.[a]?.joinedAt || 0) - Number(data.members?.[b]?.joinedAt || 0) || a.localeCompare(b))[0];
+      if (!hostIsActiveMember && nextHost === user.uid) {
         runTransaction(db, async tx => {
           const latest = await tx.get(roomRef);
           if (!latest.exists()) return;
           const room = latest.data();
+          const roomParticipants = room.participants || [];
           const currentHost = room.members?.[room.hostUid];
-          if (!room.hostUid || Date.now() - Number(currentHost?.lastSeen || room.updatedAt || 0) <= 15000) return;
-          const nextHost = (room.participants || []).filter(id => id !== room.hostUid).sort((a, b) => Number(room.members?.[a]?.joinedAt || 0) - Number(room.members?.[b]?.joinedAt || 0))[0];
-          if (nextHost) tx.update(roomRef, { hostUid: nextHost, updatedAt: Date.now() });
-        }).catch(error => console.error('Buddy host failover failed', error));
+          const roomHostIsActiveMember = Boolean(room.hostUid && roomParticipants.includes(room.hostUid) && currentHost?.uid === room.hostUid && Date.now() - Number(currentHost.lastSeen || room.updatedAt || 0) <= 15000);
+          if (roomHostIsActiveMember) return;
+          const electedHost = roomParticipants
+            .filter(id => id !== room.hostUid && room.members?.[id]?.uid === id)
+            .sort((a, b) => Number(room.members?.[a]?.joinedAt || 0) - Number(room.members?.[b]?.joinedAt || 0) || a.localeCompare(b))[0];
+          if (electedHost === user.uid) tx.update(roomRef, { hostUid: user.uid, updatedAt: Date.now() });
+        }).catch(async error => {
+          if (error.code === 'failed-precondition') {
+            try {
+              const latest = await getDoc(roomRef);
+              if (!latest.exists() || latest.data().hostUid !== data.hostUid) return;
+            } catch (readError) {
+              console.error('Buddy host failover verification failed', readError);
+              return;
+            }
+          }
+          console.error('Buddy host failover failed', error);
+        });
       }
       if (!snapshot.exists() || !(data.participants || []).includes(user.uid)) {
         localStorage.removeItem('tw_active_room_id');
