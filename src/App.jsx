@@ -335,7 +335,6 @@ export default function App() {
         return;
       }
       const peer = peers[0];
-      peers.forEach(peer => console.log('[BuddyTrail]', peer.nickname, peer.visitedLocations?.length));
       setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...(peer || {}), hostUid: data.hostUid || data.participants?.[0], peers, participants: data.participants || [], members: data.members || {}, roomCode: data.roomCode || buddy.roomId, location: locationForMap(peer?.location), roomId: buddy.roomId } : current);
       const sharedPoints = peers.flatMap(member => normalizeLocations(member.visitedLocations)).concat(normalizeLocations(data.visitedLocations));
       setBuddyTrail([...new Map(sharedPoints.map(point => [`${point.lng}:${point.lat}`, [point.lng, point.lat]])).values()]);
@@ -732,22 +731,6 @@ export default function App() {
   const handleLeaveBuddy = async ({ roomId: requestedRoomId, deleteRoom = false } = {}) => {
     const roomId = requestedRoomId || buddy?.roomId;
     setBuddy(null);
-    if (roomId && user?.uid) {
-      const roomRef = doc(db, 'buddies', roomId);
-      try {
-        await runTransaction(db, async tx => {
-          const room = await tx.get(roomRef);
-          if (!room.exists()) return;
-          const data = room.data();
-          if (deleteRoom) { if (data.hostUid !== user.uid) throw new Error('Only host can dissolve this room'); tx.delete(roomRef); return; }
-          const participants = (data.participants || []).filter(id => id !== user.uid);
-          const members = { ...(data.members || {}) }; delete members[user.uid];
-          const hostUid = data.hostUid === user.uid ? participants.slice().sort((a, b) => Number(members[a]?.joinedAt || 0) - Number(members[b]?.joinedAt || 0))[0] : data.hostUid;
-          if (participants.length) tx.update(roomRef, { participants, members, hostUid: hostUid || participants[0], status: participants.length > 1 ? 'matched' : 'waiting', updatedAt: Date.now() });
-          else tx.delete(roomRef);
-        });
-      } catch (error) { console.error('Buddy room cleanup failed', error); }
-    }
     localStorage.removeItem('tw_active_room_id');
     if (user?.uid) updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(error => console.warn('Active room cleanup failed', error));
     setShowBuddyModal(false);

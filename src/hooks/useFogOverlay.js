@@ -123,6 +123,19 @@ export function useFogOverlay({
       const status = renderedWaterStatus(map, lngLat);
       return status === 'water' || (status === 'unknown' && isNearOsakaRiver(lngLat, 32));
     };
+    const trailToLngLat = point => Array.isArray(point)
+      ? point
+      : point && Number.isFinite(Number(point.lng)) && Number.isFinite(Number(point.lat))
+        ? [Number(point.lng), Number(point.lat)]
+        : null;
+    const buddyTrailRevealPoints = buddyActive
+      ? [
+          ...(ownVisitedLocations || []),
+          ...peerTrails.flatMap(peer => peer.points || [])
+        ].map(trailToLngLat)
+          .filter(lngLat => lngLat && isVisible(lngLat) && !isWalkingWater(lngLat))
+          .map(lngLat => ({ lngLat, radiusMeters: 32 }))
+      : [];
     const walkingPoints = (visitedLocations || [])
       .filter(lngLat => !isWalkingWater(lngLat))
       .map(lngLat => ({
@@ -145,6 +158,7 @@ export function useFogOverlay({
     const allRevealPoints = [
       ...clearedSpotsData,
       ...walkingPoints,
+      ...buddyTrailRevealPoints,
       ...cruisingPoints,
       ...currentLocPoint
     ].filter(item => isVisible(item.lngLat)
@@ -182,16 +196,16 @@ export function useFogOverlay({
 
     if (buddyActive) {
       const trails = [
-        { points: ownVisitedLocations, color: 'rgba(59,130,246,0.28)' },
+        { points: ownVisitedLocations, color: 'rgba(59, 130, 246, 0.28)' },
         ...peerTrails.map(peer => ({
           points: peer.points,
-          color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)'
+          color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.36)' : 'rgba(239, 68, 68, 0.36)'
         }))
-      ].slice(0, 3);
+      ];
       const masks = trails.map(({ points }) => {
         const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
         const maskCtx = mask.getContext('2d'); maskCtx.scale(dpr, dpr); maskCtx.fillStyle = '#fff';
-        const pixels = (points || []).filter(isVisible).map(point => ({ point, pixel: map.project(point) })).filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
+        const pixels = (points || []).map(trailToLngLat).filter(point => point && isVisible(point)).map(point => ({ point, pixel: map.project(point) })).filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
         maskCtx.lineWidth = (pixels[0] ? getPixelRadiusFromMeters(map, pixels[0].point, 32) * 2 : 0) || 12;
         maskCtx.lineCap = 'round'; maskCtx.lineJoin = 'round'; maskCtx.strokeStyle = '#fff';
         if (pixels.length > 1) { maskCtx.beginPath(); maskCtx.moveTo(pixels[0].pixel.x, pixels[0].pixel.y); pixels.slice(1).forEach(item => maskCtx.lineTo(item.pixel.x, item.pixel.y)); maskCtx.stroke(); }
@@ -223,9 +237,9 @@ export function useFogOverlay({
         const rainbowLayer = document.createElement('canvas'); rainbowLayer.width = canvas.width; rainbowLayer.height = canvas.height;
         const rainbowCtx = rainbowLayer.getContext('2d'); rainbowCtx.scale(dpr, dpr);
         const rainbow = rainbowCtx.createLinearGradient(0, 0, width, height);
-        ['#ff9aa2', '#ffb7b2', '#ffdac1', '#e2f0cb', '#b5ead7', '#c7ceea'].forEach((color, index, list) => rainbow.addColorStop(index / (list.length - 1), color));
+        ['#ff9aa2', '#ffdac1', '#e2f0cb', '#b5ead7', '#c7ceea'].forEach((color, index, list) => rainbow.addColorStop(index / (list.length - 1), color));
         rainbowCtx.fillStyle = rainbow; rainbowCtx.fillRect(0, 0, width, height); rainbowCtx.globalCompositeOperation = 'destination-in'; rainbowCtx.drawImage(overlap, 0, 0);
-        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.65; ctx.drawImage(rainbowLayer, 0, 0, width, height); ctx.restore();
+        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.68; ctx.drawImage(rainbowLayer, 0, 0, width, height); ctx.restore();
       }
     }
     ctx.restore();

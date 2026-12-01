@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { collection, doc, getDocs, onSnapshot, query, runTransaction, where } from 'firebase/firestore';
+import { arrayRemove, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { normalizeLocation, normalizeLocations, sanitizeBuddyData } from '../utils/buddyData';
 
@@ -55,13 +55,15 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
     let roomId;
     for (let attempt = 0; attempt < 8; attempt += 1) {
       const candidate = codegen();
-      const created = await runTransaction(db, async tx => {
-        const ref = doc(db, 'buddies', candidate);
-        if ((await tx.get(ref)).exists()) return false;
-        tx.set(ref, sanitizeBuddyData({ roomId: candidate, roomCode: candidate, mode, status: 'waiting', hostUid: uid, shakeTimestamp: Date.now(), participants: [uid], members: { [uid]: makeMember({ uid, nickname, location, visitedLocations }) }, createdAt: Date.now(), updatedAt: Date.now() }));
-        return true;
-      });
-      if (created) { roomId = candidate; break; }
+      const ref = doc(db, 'buddies', candidate);
+      if ((await getDoc(ref)).exists()) continue;
+      try {
+        await setDoc(ref, sanitizeBuddyData({ roomId: candidate, roomCode: candidate, mode, status: 'waiting', hostUid: uid, shakeTimestamp: Date.now(), participants: [uid], members: { [uid]: makeMember({ uid, nickname, location, visitedLocations }) }, createdAt: Date.now(), updatedAt: Date.now() }));
+        roomId = candidate;
+        break;
+      } catch (error) {
+        if (error.code !== 'already-exists') throw error;
+      }
     }
     if (!roomId) throw new Error('グループを作成できませんでした。もう一度お試しください。');
     localStorage.setItem('tw_active_room_id', roomId);
@@ -144,12 +146,23 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
   const leave = async dissolve => {
     if (!currentRoomId || !uid) return;
     const roomRef = doc(db, 'buddies', currentRoomId);
+    if (dissolve) {
+      if (groupInfo?.hostUid !== uid) throw new Error('Only host can dissolve this room');
+      await deleteDoc(roomRef);
+      await onLeaveRef.current({ roomId: currentRoomId, deleteRoom: false });
+      return;
+    }
+    const room = groupInfo;
+    if (room?.hostUid !== uid) {
+      await updateDoc(roomRef, { participants: arrayRemove(uid), [`members.${uid}`]: deleteField(), updatedAt: Date.now() });
+      await onLeaveRef.current({ roomId: currentRoomId, deleteRoom: false });
+      return;
+    }
     await runTransaction(db, async tx => {
       const snap = await tx.get(roomRef);
       if (!snap.exists()) return;
       const data = snap.data();
       const ids = data.participants || [];
-      if (dissolve) { if (data.hostUid !== uid) throw new Error('ホストのみ解散できます。'); tx.delete(roomRef); return; }
       const remaining = ids.filter(id => id !== uid);
       const members = { ...(data.members || {}) };
       delete members[uid];
