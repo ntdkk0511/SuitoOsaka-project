@@ -4,7 +4,7 @@ import { auth, db } from '../firebase';
 import { normalizeLocation, normalizeLocations, sanitizeBuddyData } from '../utils/buddyData';
 
 const codegen = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
-const makeMember = value => sanitizeBuddyData({ uid: value.uid, nickname: value.nickname, location: normalizeLocation(value.location), visitedLocations: normalizeLocations(value.visitedLocations), joinedAt: value.joinedAt || Date.now() });
+const makeMember = value => sanitizeBuddyData({ uid: value.uid, nickname: value.nickname, location: normalizeLocation(value.location), visitedLocations: normalizeLocations(value.visitedLocations).slice(-400).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), joinedAt: value.joinedAt || Date.now() });
 const inviteLink = roomId => `${window.location.origin}${window.location.pathname}?joinRoom=${encodeURIComponent(roomId)}`;
 
 export default function BuddyShakeModal({ isOpen, uid, nickname, location, visitedLocations = [], currentRoomId, initialJoinRoom, groupInfo, onClose, onPaired, onLeave }) {

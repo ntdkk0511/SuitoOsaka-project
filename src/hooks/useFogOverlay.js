@@ -183,7 +183,7 @@ export function useFogOverlay({
 
     if (buddyActive) {
       const trails = [ownVisitedLocations, ...(participantTrails.length ? participantTrails : (buddyVisitedLocations.length ? [buddyVisitedLocations] : []))].slice(0, 3);
-      const colors = ['rgba(59,130,246,0.28)', 'rgba(239,68,68,0.30)', 'rgba(34,197,94,0.30)'];
+      const colors = ['rgba(59,130,246,0.28)', 'rgba(239,68,68,0.34)', 'rgba(34,197,94,0.34)'];
       const masks = trails.map(points => {
         const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
         const maskCtx = mask.getContext('2d'); maskCtx.scale(dpr, dpr); maskCtx.fillStyle = '#fff';
@@ -219,9 +219,9 @@ export function useFogOverlay({
         const rainbowLayer = document.createElement('canvas'); rainbowLayer.width = canvas.width; rainbowLayer.height = canvas.height;
         const rainbowCtx = rainbowLayer.getContext('2d'); rainbowCtx.scale(dpr, dpr);
         const rainbow = rainbowCtx.createLinearGradient(0, 0, width, height);
-        ['#ffb3ba', '#ffdfba', '#ffffba', '#baffc9', '#bae1ff', '#e2baff'].forEach((color, index, list) => rainbow.addColorStop(index / (list.length - 1), color));
+        ['#ff9aa2', '#ffb7b2', '#ffdac1', '#e2f0cb', '#b5ead7', '#c7ceea'].forEach((color, index, list) => rainbow.addColorStop(index / (list.length - 1), color));
         rainbowCtx.fillStyle = rainbow; rainbowCtx.fillRect(0, 0, width, height); rainbowCtx.globalCompositeOperation = 'destination-in'; rainbowCtx.drawImage(overlap, 0, 0);
-        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.55; ctx.drawImage(rainbowLayer, 0, 0, width, height); ctx.restore();
+        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.65; ctx.drawImage(rainbowLayer, 0, 0, width, height); ctx.restore();
       }
     }
     ctx.restore();

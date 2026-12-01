@@ -154,7 +154,6 @@ export default function App() {
   const [buddyTrail, setBuddyTrail] = useState([]);
   const [buddyMemberTrails, setBuddyMemberTrails] = useState([]);
   const [initialJoinRoom, setInitialJoinRoom] = useState('');
-  const lastBuddySyncRef = useRef({ location: null, at: 0 });
 
   const isAppLoading = showSplash || showLiquidLoader;
 
@@ -375,11 +374,7 @@ export default function App() {
   useEffect(() => {
     if (!buddy?.roomId || !user?.uid) return;
     const now = Date.now();
-    const previous = lastBuddySyncRef.current;
-    const movedEnough = userLocation && (!previous.location || isWithinRadius(userLocation, previous.location, 5).isNear === false);
-    if (!movedEnough && now - previous.at < 4000) return;
-    lastBuddySyncRef.current = { location: userLocation, at: now };
-    const trail = normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) }));
+    const trail = normalizeLocations(visitedLocations).slice(-400).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) }));
     updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(normalizeLocation(userLocation) ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: trail, updatedAt: now }))
       .catch(error => console.error('Buddy trail sync failed', error));
   }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations]);

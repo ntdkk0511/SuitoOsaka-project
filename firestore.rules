@@ -5,7 +5,7 @@ service cloud.firestore {
     function owns(uid) { return signedIn() && request.auth.uid == uid; }
     function validTrail(data) {
       return !('visitedLocations' in data)
-        || (data.visitedLocations is list && data.visitedLocations.size() <= 500);
+        || (data.visitedLocations is list && data.visitedLocations.size() <= 400);
     }
 
     match /users/{uid} {
