@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import mapboxgl from 'mapbox-gl';
+import * as mapboxgl from 'mapbox-gl/esm';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 import { auth, db, googleProvider } from './firebase';
@@ -8,7 +8,11 @@ import {
   onAuthStateChanged, 
   linkWithPopup, 
   EmailAuthProvider, 
-  linkWithCredential 
+  linkWithCredential,
+  unlink,
+  reload,
+  signInWithEmailAndPassword,
+  signOut
 } from 'firebase/auth';
 import { doc, setDoc, updateDoc, getDoc, collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 
@@ -20,6 +24,12 @@ import { useFogOverlay } from './hooks/useFogOverlay';
 import { useStepCounter } from './hooks/useStepCounter';
 import { canClaimSpotPoints, recordSpotClaim } from './utils/cooldown';
 import { calculateSpeedKmH, isValidWaterBusSpeed } from './utils/waterRoute';
+import { locationForMap, normalizeLocation, normalizeLocations, sanitizeBuddyData } from './utils/buddyData';
+
+const isWaterBusPier = (spot) => Boolean(spot && (
+  spot.id === 'osaka-castle-pier' ||
+  spot.name === '\u5927\u962a\u57ce\u6e2f\uff08\u6c34\u4e0a\u30d0\u30b9\u4e57\u308a\u5834\uff09'
+));
 
 import Splash from './components/Splash';
 import Header from './components/Header';
@@ -33,16 +43,18 @@ import { EncyclopediaModal } from './components/EncyclopediaModal';
 import CouponUseModal from './components/CouponUseModal';
 import WaterBusCruiseEffect from './components/WaterBusCruiseEffect';
 import WaterBusQRModal from './components/WaterBusQRModal';
+import { CruiseCameraModal, CruiseGiftModal, CRUISE_SPOTS } from './components/CruiseExperience';
+import { getDistanceMeters } from './utils/waterRoute';
 import CardPackModal from './components/CardPackModal';
 import BuddyShakeModal from './components/BuddyShakeModal';
 
-mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN;
+mapboxgl.setAccessToken(import.meta.env.VITE_MAPBOX_TOKEN);
 
 const DEFAULT_CENTER = [135.5036, 34.6932];
 
 // 大阪市から枚方市までをカバーする表示領域を設定
 const OSAKA_HIRAKATA_BOUNDS = [
-  [135.35, 34.55], // 大阪市南西部
+  [135.42, 34.50], // 堺市南西部
   [135.78, 34.87]  // 枚方市・京都市東部
 ];
 
@@ -64,7 +76,9 @@ export default function App() {
   const isFirstRenderRef = useRef(true);
 
   // GPSで現在地を取得
-  const { location: userLocation } = useGeolocation();
+  const { location: gpsLocation } = useGeolocation();
+  const [testLocation, setTestLocation] = useState(null);
+  const userLocation = testLocation || gpsLocation;
 
   // 歩数を計測
   const { steps } = useStepCounter(userLocation);
@@ -91,6 +105,12 @@ export default function App() {
   const [isCruising, setIsCruising] = useState(false);
   const [currentSpeed, setCurrentSpeed] = useState(0);
   const [showWaterBusQR, setShowWaterBusQR] = useState(false);
+  const [cruiseStartedAt,setCruiseStartedAt]=useState(null);
+  const [cruiseMemories,setCruiseMemories]=useState([]);
+  const [activeCruiseSpot,setActiveCruiseSpot]=useState(null);
+  const [showCruiseCamera,setShowCruiseCamera]=useState(false);
+  const [showCruiseGift,setShowCruiseGift]=useState(false);
+  const [visitedCruiseSpots,setVisitedCruiseSpots]=useState([]);
   const prevLocationRef = useRef(null);
   const prevTimeRef = useRef(Date.now());
 
@@ -105,6 +125,10 @@ export default function App() {
   const [selectedSpotId, setSelectedSpotId] = useState('central-hall');
   const [isManuallySelected, setIsManuallySelected] = useState(false);
   const [showQuiz, setShowQuiz] = useState(false);
+  const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
+  const answerLockRef = useRef(false);
+  const [feedbackCorrect, setFeedbackCorrect] = useState(false);
+  const [dockDismissed, setDockDismissed] = useState(false);
   const [distanceLimitEnabled, setDistanceLimitEnabled] = useState(true);
   const [packSpotId, setPackSpotId] = useState(null);
   const [packBuddyClear, setPackBuddyClear] = useState(false);
@@ -119,13 +143,16 @@ export default function App() {
   // クーポン選択モーダルの状態
   const [selectedCoupon, setSelectedCoupon] = useState(null);
   const [pendingCoupon, setPendingCoupon] = useState(null);
+  const [showCouponHistory, setShowCouponHistory] = useState(false);
 
   // Firebase
   const [user, setUser] = useState(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [ranking, setRanking] = useState([]);
   const [showBuddyModal, setShowBuddyModal] = useState(false);
   const [buddy, setBuddy] = useState(null);
   const [buddyTrail, setBuddyTrail] = useState([]);
+  const [buddyMemberTrails, setBuddyMemberTrails] = useState([]);
   const lastBuddySyncRef = useRef({ location: null, at: 0 });
 
   const isAppLoading = showSplash || showLiquidLoader;
@@ -154,12 +181,12 @@ export default function App() {
     }
   }, [steps]);
 
-  const { visitedLocations, cruisedLocations } = useVisitedLocations(userLocation, isCruising);
+  const { visitedLocations, setVisitedLocations, cruisedLocations } = useVisitedLocations(userLocation, isCruising, mapRef);
 
   const fogRadiiRef = useRef({
-    'central-hall': clearedSpots.includes('central-hall') ? 80 : 0,
-    'nakanishima-park': clearedSpots.includes('nakanishima-park') ? 80 : 0,
-    'osaka-castle-pier': clearedSpots.includes('osaka-castle-pier') ? 80 : 0
+    'central-hall': clearedSpots.includes('central-hall') ? 90 : 0,
+    'nakanishima-park': clearedSpots.includes('nakanishima-park') ? 90 : 0,
+    'osaka-castle-pier': clearedSpots.includes('osaka-castle-pier') ? 90 : 0
   });
 
   // 霧の表示を更新
@@ -171,10 +198,12 @@ export default function App() {
     visitedLocations: sharedTrail,
     ownVisitedLocations: visitedLocations,
     buddyVisitedLocations: buddyTrail,
+    participantTrails: buddyMemberTrails,
     cruisedLocations,
     userLocation,
     fogRadiiRef,
-    buddyActive: Boolean(buddy)
+    buddyActive: Boolean(buddy),
+    isCruising
   });
 
   // 水上バスの速度を確認
@@ -193,10 +222,16 @@ export default function App() {
     prevTimeRef.current = now;
   }, [userLocation, isCruising]);
 
+  const startCruise=()=>{setCruiseMemories([]);setVisitedCruiseSpots([]);setCruiseStartedAt(Date.now());setCurrentSpeed(0);prevLocationRef.current=userLocation;prevTimeRef.current=Date.now();setIsCruising(true);};
+  const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);};
+  const finishCruise=()=>{setIsCruising(false);resetCruiseSpotState();setCurrentSpeed(0);const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));setShowCruiseGift(true);};
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get('mode')==='cruise'){startCruise();params.delete('mode');const q=params.toString();window.history.replaceState({},'',window.location.pathname+(q?'?'+q:'')+window.location.hash);}},[]);
+  useEffect(()=>{if(!isCruising){resetCruiseSpotState();return;}if(!userLocation)return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);setActiveCruiseSpot(near||null);},[userLocation,isCruising,visitedCruiseSpots]);
+
   const currentSpot = SPOTS_DATA.find(s => s.id === selectedSpotId) || SPOTS_DATA[0];
   const isCurrentCleared = clearedSpots.includes(selectedSpotId);
 
-  const challengeRadius = buddy ? 80 : 50;
+  const challengeRadius = 40;
   const currentSpotDistance = isWithinRadius(userLocation, currentSpot.lngLat, challengeRadius);
   const canAttemptMission = !distanceLimitEnabled || currentSpotDistance.isNear;
   const remainingMissionDistance = currentSpotDistance.distance === null ? null : Math.max(0, currentSpotDistance.distance - challengeRadius);
@@ -204,17 +239,17 @@ export default function App() {
 
   useEffect(() => {
     if (!userLocation) return;
-    const nearSpot = SPOTS_DATA.find((spot) => {
-      const { isNear } = isWithinRadius(userLocation, spot.lngLat, buddy ? 80 : 50);
+    const nearSpot = SPOTS_DATA.filter(spot => !distanceLimitEnabled || !spot.testOnly).find((spot) => {
+      const { isNear } = isWithinRadius(userLocation, spot.lngLat, 40);
       return isNear;
     });
 
     if (nearSpot) {
       setSelectedSpotId(nearSpot.id);
     }
-  }, [userLocation, buddy]);
+  }, [userLocation, buddy, distanceLimitEnabled]);
 
-  const shouldShowDock = isManuallySelected || isNearCurrentSpot;
+  const shouldShowDock = (isManuallySelected || isNearCurrentSpot) && !dockDismissed;
 
   useEffect(() => localStorage.setItem('tw_score', score.toString()), [score]);
   useEffect(() => localStorage.setItem('tw_cleared_spots', JSON.stringify(clearedSpots)), [clearedSpots]);
@@ -231,15 +266,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!buddy?.roomId) { setBuddyTrail([]); return undefined; }
+    if (!buddy?.roomId || !user?.uid || auth.currentUser?.uid !== user.uid) { setBuddyTrail([]); setBuddyMemberTrails([]); return undefined; }
     const roomRef = doc(db, 'buddies', buddy.roomId);
     const unsubscribe = onSnapshot(roomRef, snapshot => {
       if (!snapshot.exists()) { setBuddy(null); setBuddyTrail([]); return; }
       const data = snapshot.data();
-      const peerId = data.participants?.find(id => id !== user?.uid);
-      const peer = peerId && data.members?.[peerId];
-      if (peer) setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...peer, roomId: buddy.roomId } : current);
-      setBuddyTrail(Array.isArray(peer?.visitedLocations) ? peer.visitedLocations : (Array.isArray(data.visitedLocations) ? data.visitedLocations : []));
+      const peers = (data.participants || []).filter(id => id !== user?.uid).map(id => data.members?.[id]).filter(Boolean);
+      const peer = peers[0];
+      if (peer) setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...peer, peers, participants: data.participants || [], members: data.members || {}, roomCode: data.roomCode || buddy.roomId, location: locationForMap(peer.location), roomId: buddy.roomId } : current);
+      const sharedPoints = peers.flatMap(member => normalizeLocations(member.visitedLocations)).concat(normalizeLocations(data.visitedLocations));
+      setBuddyTrail([...new Map(sharedPoints.map(point => [`${point.lng}:${point.lat}`, [point.lng, point.lat]])).values()]);
+      setBuddyMemberTrails(peers.map(member => normalizeLocations(member.visitedLocations).map(point => [point.lng, point.lat])));
+    }, error => {
+      if (error.code !== 'permission-denied') console.error('Buddy room listener failed', error);
     });
     return unsubscribe;
   }, [buddy?.roomId, user?.uid]);
@@ -251,9 +290,9 @@ export default function App() {
     const movedEnough = !previous.location || isWithinRadius(userLocation, previous.location, 5).isNear === false;
     if (!movedEnough && now - previous.at < 4000) return;
     lastBuddySyncRef.current = { location: userLocation, at: now };
-    updateDoc(doc(db, 'buddies', buddy.roomId), { [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, [`members.${user.uid}.location`]: userLocation, [`members.${user.uid}.visitedLocations`]: visitedLocations.slice(-150), updatedAt: now })
+    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, [`members.${user.uid}.location`]: normalizeLocation(userLocation), [`members.${user.uid}.visitedLocations`]: normalizeLocations(visitedLocations.slice(-150)), updatedAt: now }))
       .catch(error => console.error('Buddy trail sync failed', error));
-  }, [buddy?.roomId, user?.uid, userLocation, nickname]);
+  }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations]);
 
   useEffect(() => {
     if (!showLiquidLoader) return;
@@ -273,38 +312,67 @@ export default function App() {
   }, [showLiquidLoader]);
 
   useEffect(() => {
-    signInAnonymously(auth).catch((err) => console.error(err));
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(null);
+      setProfileLoaded(false);
       if (currentUser) {
-        setUser(currentUser);
         const userDocRef = doc(db, "users", currentUser.uid);
-        const userDoc = await getDoc(userDocRef);
+        let userDoc;
+        try { userDoc = await getDoc(userDocRef); }
+        catch (error) {
+          if (error.code !== 'permission-denied') console.error('User profile load failed', error);
+          if (active && auth.currentUser?.uid === currentUser.uid) { setUser(currentUser); setProfileLoaded(true); }
+          return;
+        }
+        if (!active || auth.currentUser?.uid !== currentUser.uid) return;
         if (userDoc.exists()) {
           const data = userDoc.data();
+          setUser({ ...currentUser, userId: data.userId || '' });
+          if (data.isGuest !== currentUser.isAnonymous) {
+            await setDoc(userDocRef, { isGuest: currentUser.isAnonymous, lastUpdated: new Date() }, { merge: true });
+          }
           if (data.score > score) setScore(data.score);
           if (Number.isFinite(data.userPoints)) setUserPoints(data.userPoints);
           if (data.clearedSpots && data.clearedSpots.length > clearedSpots.length) setClearedSpots(data.clearedSpots);
           if (data.obtainedCards) setObtainedCards(previous => ({ ...previous, ...data.obtainedCards }));
           if (data.nickname) setNickname(data.nickname);
+          if (Array.isArray(data.visitedLocations) && data.visitedLocations.length) {
+            const cloudTrail = normalizeLocations(data.visitedLocations).map(point => [point.lng, point.lat]);
+            localStorage.setItem('tw_cloud_visited_locations', JSON.stringify(cloudTrail));
+            setVisitedLocations(previous => [...new Map([...cloudTrail, ...normalizeLocations(previous).map(point => [point.lng, point.lat])].map(point => [`${point[0]}:${point[1]}`, point])).values()]);
+          }
         } else {
-          await setDoc(userDocRef, { uid: currentUser.uid, nickname, score, clearedSpots, lastUpdated: new Date() });
+          setUser(currentUser);
+          await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, isGuest: currentUser.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations, lastUpdated: new Date() }));
         }
+        setProfileLoaded(true);
+      } else {
+        setUser(null);
+        setProfileLoaded(false);
+        signInAnonymously(auth).catch((err) => console.error(err));
       }
     });
 
-    const rankingQuery = query(collection(db, "users"), orderBy("score", "desc"), limit(10));
-    const unsubscribeRanking = onSnapshot(rankingQuery, (snapshot) => {
-      setRanking(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
-
-    return () => { unsubscribe(); unsubscribeRanking(); };
+    return () => { active = false; unsubscribe(); };
   }, []);
 
   useEffect(() => {
-    if (user) {
-      setDoc(doc(db, "users", user.uid), { nickname, score, userPoints, clearedSpots, obtainedCards, lastUpdated: new Date() }, { merge: true });
+    if (!user?.uid || auth.currentUser?.uid !== user.uid) { setRanking([]); return undefined; }
+    const rankingQuery = query(collection(db, "users"), orderBy("score", "desc"), limit(10));
+    return onSnapshot(rankingQuery, snapshot => {
+      setRanking(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
+    }, error => {
+      if (error.code !== 'permission-denied') console.error('Ranking listener failed', error);
+    });
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (user && profileLoaded) {
+      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, isGuest: user.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: visitedLocations.slice(-150), lastUpdated: new Date() }), { merge: true })
+        .catch(error => console.error('User profile save failed', error));
     }
-  }, [score, userPoints, clearedSpots, obtainedCards, nickname, user]);
+  }, [score, userPoints, clearedSpots, obtainedCards, nickname, visitedLocations, user, profileLoaded]);
 
   useEffect(() => {
     if (isAppLoading || mapRef.current || !mapContainerRef.current) return;
@@ -314,28 +382,40 @@ export default function App() {
       style: 'mapbox://styles/mapbox/streets-v12',
       center: DEFAULT_CENTER,
       zoom: 17,
-      pitch: 15,
+      pitch: 0,
+      bearing: 0,
+      maxPitch: 0,
+      dragRotate: false,
+      touchPitch: false,
+      pitchWithRotate: false,
       // ズーム範囲と移動範囲を設定し、地図を表示領域内に保つ
       minZoom: 10.5,
       maxBounds: OSAKA_HIRAKATA_BOUNDS
     });
 
     mapRef.current.on('load', () => {
+      mapRef.current.touchZoomRotate.disableRotation();
+      mapRef.current.dragRotate.disable();
+      mapRef.current.setPitch(0);
+      mapRef.current.setBearing(0);
       if (fogOverlayRef.current && mapRef.current.getCanvasContainer()) {
         mapRef.current.getCanvasContainer().appendChild(fogOverlayRef.current);
       }
       SPOTS_DATA.forEach(spot => {
         const el = document.createElement('div');
         const isCleared = clearedSpots.includes(spot.id) || Boolean(obtainedCards[spot.id]);
-        el.className = `map-native-marker ${isCleared ? 'cleared' : 'locked'}`;
+        const isSpecialPier = isWaterBusPier(spot) && !isCleared;
+        const labelsVisible = mapRef.current.getZoom() >= 16;
+        el.className = `map-native-marker ${isCleared ? 'cleared' : 'locked'} ${isSpecialPier ? 'special-pier' : ''} ${labelsVisible ? 'labels-visible' : ''}`;
+        el.style.display = spot.testOnly && distanceLimitEnabled ? 'none' : '';
   
         const iconSrc = isCleared ? '/images/spot-cleared.png' : '/images/spot-locked.png';
 
         el.title = isCleared ? spot.name : '???';
         el.setAttribute('aria-label', isCleared ? spot.name : '未発見のスポット (???)');
-        el.innerHTML = `
+        el.innerHTML = `${isSpecialPier ? '<span class="special-pier-aura" aria-hidden="true"></span>' : ''}
         <img src="${iconSrc}" class="marker-icon-img" style="width: 36px; height: 36px; object-fit: contain; display: block; margin: 0 auto;" />
-        <div class="marker-core-label">${isCleared ? spot.name : '???'}</div>
+        <div class="marker-core-label">${isCleared ? spot.name : ''}</div>
         `;
         
         el.addEventListener('click', (e) => { 
@@ -348,13 +428,31 @@ export default function App() {
         markersRef.current[spot.id] = { element: el };
       });
 
+      const updateLabelVisibility = () => {
+        const labelsVisible = mapRef.current.getZoom() >= 16;
+        Object.values(markersRef.current).forEach(({ element }) => {
+          if (element?.classList.contains('map-native-marker')) {
+            element.classList.toggle('labels-visible', labelsVisible);
+          }
+        });
+      };
+      updateLabelVisibility();
+      mapRef.current.on('zoom', updateLabelVisibility);
+
       mapRef.current.on('click', () => {
         setIsManuallySelected(false);
       });
 
+      mapRef.current.on('click', (event) => {
+        if (distanceLimitEnabled || !event.originalEvent?.shiftKey) return;
+        const location = [event.lngLat.lng, event.lngLat.lat];
+        setTestLocation(location);
+        mapRef.current.jumpTo({ center: location });
+      });
+
       setTimeout(updateFogPosition, 200);
     });
-  }, [isAppLoading, obtainedCards, clearedSpots]);
+  }, [isAppLoading, obtainedCards, clearedSpots, distanceLimitEnabled]);
 
   useEffect(() => {
     if (isAppLoading || !userLocation || !mapRef.current) return;
@@ -372,7 +470,7 @@ export default function App() {
 
     if (!hasCenteredOnUserRef.current) {
       hasCenteredOnUserRef.current = true;
-      mapRef.current.flyTo({ center: userLocation, zoom: 17, pitch: 15, duration: 1200 });
+      mapRef.current.flyTo({ center: userLocation, zoom: 17, pitch: 0, bearing: 0, duration: 1200 });
     }
   }, [userLocation, isAppLoading]);
 
@@ -393,11 +491,21 @@ export default function App() {
       const { element } = markersRef.current[id];
       const spot = SPOTS_DATA.find(s => s.id === id);
       const isCleared = clearedSpots.includes(id) || Boolean(obtainedCards[id]);
+      const isSpecialPier = isWaterBusPier(spot) && !isCleared;
       const isSelected = id === selectedSpotId;
       if (element) {
-        element.className = `map-native-marker mapboxgl-marker ${isCleared ? 'cleared' : 'locked'} ${isSelected ? 'active' : ''}`;
+        element.style.display = spot?.testOnly && distanceLimitEnabled ? 'none' : '';
+        const labelsVisible = mapRef.current?.getZoom() >= 16;
+        element.className = `map-native-marker mapboxgl-marker ${isCleared ? 'cleared' : 'locked'} ${isSpecialPier ? 'special-pier' : ''} ${isSelected ? 'active' : ''} ${labelsVisible ? 'labels-visible' : ''}`;
         const labelEl = element.querySelector('.marker-core-label');
-        if (labelEl) labelEl.textContent = isCleared ? spot.name : '???';
+        const iconEl = element.querySelector('.marker-icon-img');
+        if (iconEl) iconEl.src = isCleared ? '/images/spot-cleared.png' : '/images/spot-locked.png';
+        let aura = element.querySelector('.special-pier-aura');
+        if (isSpecialPier && !aura) {
+          aura = document.createElement('span'); aura.className = 'special-pier-aura'; aura.setAttribute('aria-hidden', 'true');
+          element.prepend(aura);
+        } else if (!isSpecialPier) { aura?.remove(); }
+        if (labelEl) labelEl.textContent = isCleared ? spot.name : '';
         if (spot) {
           element.title = isCleared ? spot.name : '???';
           element.setAttribute('aria-label', isCleared ? spot.name : '未発見のスポット (???)');
@@ -413,19 +521,27 @@ export default function App() {
       }
       setTimeout(updateFogPosition, 650);
     }
-  }, [selectedSpotId, clearedSpots, obtainedCards, isAppLoading]);
+  }, [selectedSpotId, clearedSpots, obtainedCards, isAppLoading, distanceLimitEnabled]);
 
   const handleRecenter = () => {
     if (mapRef.current) {
       const target = userLocation || currentSpot.lngLat;
-      mapRef.current.flyTo({ center: target, zoom: 17, pitch: 20 });
+      mapRef.current.flyTo({ center: target, zoom: 17, pitch: 0, bearing: 0 });
     }
+  };
+
+  const toggleTestMode = () => {
+    if (!distanceLimitEnabled && currentSpot.testOnly) {
+      setSelectedSpotId(SPOTS_DATA.find(spot => !spot.testOnly)?.id || 'central-hall');
+      setIsManuallySelected(false);
+    }
+    setDistanceLimitEnabled(enabled => !enabled);
   };
 
   const animateFogReveal = (spotId) => {
     let currentRad = 0;
     const step = () => {
-      if (currentRad < 80) {
+      if (currentRad < 90) {
         currentRad += 5;
         fogRadiiRef.current[spotId] = currentRad;
         updateFogPosition();
@@ -436,12 +552,16 @@ export default function App() {
   };
 
   const handleAnswerSubmit = (selectedIdx) => {
+    if (answerLockRef.current || clearedSpots.includes(currentSpot.id)) return;
     if (!canAttemptMission) {
       setShowQuiz(false);
       setQuizFeedback('チェックポイントに近づくとミッションに挑戦できます。');
       return;
     }
     if (selectedIdx === currentSpot.quiz.ans) {
+      answerLockRef.current = true;
+      setFeedbackCorrect(true);
+      setIsSubmittingAnswer(true);
       const canClaim = canClaimSpotPoints(currentSpot.id);
 
       if (canClaim) {
@@ -463,20 +583,24 @@ export default function App() {
         setPackSpotId(spotId);
         setPackBuddyClear(isBuddyClear);
         fogRadiiRef.current[currentSpot.id] = 0;
-        if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 35 });
+        if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 0, bearing: 0 });
         animateFogReveal(currentSpot.id);
         setClearedSpots(prev => Array.from(new Set([...prev, currentSpot.id])));
         setShowQuiz(false);
         setQuizSelected(null);
         setQuizFeedback('');
-        setIsEncyclopediaOpen(true);
+        setIsSubmittingAnswer(false);
         setShowCardPack(true);
       }, 1500);
     } else {
+      setFeedbackCorrect(false);
+      answerLockRef.current = true;
       setQuizFeedback('不正解。もう一度考えてみましょう。');
       setTimeout(() => {
         setQuizSelected(null);
         setQuizFeedback('');
+        setIsSubmittingAnswer(false);
+        answerLockRef.current = false;
       }, 2000);
     }
   };
@@ -484,50 +608,88 @@ export default function App() {
   const handleStartBuddy = () => {
     setShowBuddyModal(true);
   };
-  const handleBuddyPaired = peer => { setBuddy(peer); setShowBuddyModal(false); };
+  const handleBuddyPaired = peer => { setBuddy({ ...peer, location: locationForMap(peer.location) }); setShowBuddyModal(false); };
   const handleLeaveBuddy = async () => {
     const roomId = buddy?.roomId;
     setBuddy(null);
     if (roomId && user?.uid) {
       const roomRef = doc(db, 'buddies', roomId);
       const room = await getDoc(roomRef).catch(() => null);
-      await setDoc(roomRef, { participants: (room?.data()?.participants || []).filter(id => id !== user.uid), updatedAt: Date.now() }, { merge: true }).catch(error => console.error('Buddy room cleanup failed', error));
+      const roomData = room?.data() || {};
+      const participants = (roomData.participants || []).filter(id => id !== user.uid);
+      const members = { ...(roomData.members || {}) };
+      delete members[user.uid];
+      await setDoc(roomRef, { participants, members, status: participants.length > 1 ? 'matched' : 'waiting', updatedAt: Date.now() }, { merge: true }).catch(error => console.error('Buddy room cleanup failed', error));
     }
+    setShowBuddyModal(false);
     if (markersRef.current.buddy) { markersRef.current.buddy.remove(); delete markersRef.current.buddy; }
   };
 
   const handleARShutter = () => {
     setIsFlash(true);
-    setTimeout(() => { setIsFlash(false); setShowARSuccess(true); setScore(prev => prev + 100); }, 200);
+    setTimeout(() => { setIsFlash(false); setShowARSuccess(true); }, 200);
   };
 
   const handleLinkGoogle = async () => {
     try {
       if (!auth.currentUser) return alert('ログイン状態を確認できません。');
-      await linkWithPopup(auth.currentUser, googleProvider);
-      alert('Googleアカウントとの連携に成功しました。');
-    } catch (error) {
-      alert('連携エラー: ' + error.message);
-    }
+      const result = await linkWithPopup(auth.currentUser, googleProvider);
+      setUser(result.user);
+      alert('Googleアカウントと連携しました。');
+    } catch (error) { alert(`Google連携に失敗しました: ${error.message}`); }
   };
-
-  const handleLinkEmail = async (email, password) => {
+  const handleUnlinkProvider = async providerId => {
+    try { const current=auth.currentUser; if (!current) return; await unlink(current, providerId); await reload(current); setUser({ ...current }); alert('連携を解除しました。'); }
+    catch (error) { alert(`連携解除に失敗しました: ${error.message}`); }
+  };
+  const [authMessage, setAuthMessage] = useState('');
+  const authErrorMessage = error => {
+    if (['auth/email-already-in-use', 'auth/credential-already-in-use'].includes(error.code)) return 'このユーザーIDはすでに他の人に使われています。別のIDを入力してください。';
+    if (error.code === 'auth/weak-password') return 'パスワードは6文字以上で設定してください。';
+    if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-email'].includes(error.code)) return 'ユーザーIDまたはパスワードが正しくありません。';
+    if (error.code === 'auth/network-request-failed') return '通信エラーが発生しました。電波の良い場所で再度お試しください。';
+    return '処理に失敗しました。入力内容と通信環境をご確認ください。';
+  };
+  const handleLinkEmail = async ({ nickname: nextNickname, userId, password }) => {
     try {
-      if (!auth.currentUser) return alert('ログイン状態を確認できません。');
-      const credential = EmailAuthProvider.credential(email, password);
-      await linkWithCredential(auth.currentUser, credential);
-      alert('メールアドレスでのアカウント連携に成功しました。');
-    } catch (error) {
-      if (error.code === 'auth/email-already-in-use') {
-        alert('このメールアドレスは既に別のアカウントで使用されています。');
-      } else if (error.code === 'auth/weak-password') {
-        alert('パスワードは6文字以上で入力してください。');
-      } else {
-        alert('連携エラー: ' + error.message);
-      }
-    }
+      setAuthMessage('');
+      const normalizedId = userId.trim().toLowerCase();
+      if (!/^[a-z0-9_-]{3,20}$/.test(normalizedId)) { setAuthMessage('ユーザーIDは半角英数字・_・-の3〜20文字で入力してください。'); return; }
+      if (nextNickname.trim().length < 2 || nextNickname.trim().length > 15 || /[<>&"'\u0000-\u001f\u007f]/.test(nextNickname.trim()) || /\s{2,}/.test(nextNickname.trim())) { setAuthMessage('ユーザー名は2〜15文字で、記号や連続した空白を含めず入力してください。'); return; }
+      if (password.length < 6) { setAuthMessage('パスワードは6文字以上で設定してください。'); return; }
+      if (!auth.currentUser?.isAnonymous) { setAuthMessage('ゲスト状態を確認できません。画面を再読み込みしてください。'); return; }
+      const credential = EmailAuthProvider.credential(`${normalizedId}@suito-app.local`, password);
+      const result = await linkWithCredential(auth.currentUser, credential);
+      const cleanName = nextNickname.trim();
+      await updateDoc(doc(db, 'users', result.user.uid), { userId: normalizedId, nickname: cleanName, isGuest: false, lastUpdated: new Date() });
+      setNickname(cleanName);
+      setUser({ ...result.user, userId: normalizedId });
+    } catch (error) { setAuthMessage(authErrorMessage(error)); }
   };
-
+  const handleLogin = async (userId, password) => {
+    try {
+      setAuthMessage('');
+      const normalizedId = userId.trim().toLowerCase();
+      if (!/^[a-z0-9_-]{3,20}$/.test(normalizedId)) { setAuthMessage('ユーザーIDは半角英数字・_・-の3〜20文字で入力してください。'); return; }
+      const result = await signInWithEmailAndPassword(auth, `${normalizedId}@suito-app.local`, password);
+      const profile = await getDoc(doc(db, 'users', result.user.uid));
+      const data = profile.data() || {};
+      setUser({ ...result.user, userId: data.userId || normalizedId });
+      if (data.nickname) setNickname(data.nickname);
+      setActiveTab('map');
+    } catch (error) { setAuthMessage(authErrorMessage(error)); }
+  };
+  const handleLogout = async () => {
+    await signOut(auth);
+    setActiveTab('map');
+  };
+  const handleNicknameSave = async nextNickname => {
+    const cleanName = String(nextNickname).trim();
+    if (cleanName.length < 2 || cleanName.length > 15 || /[<>&"'\u0000-\u001f\u007f]/.test(cleanName) || /\s{2,}/.test(cleanName)) throw new Error('Invalid nickname');
+    if (!auth.currentUser || auth.currentUser.uid !== user?.uid) throw new Error('Authentication required');
+    await updateDoc(doc(db, 'users', auth.currentUser.uid), { nickname: cleanName, lastUpdated: new Date() });
+    setNickname(cleanName);
+  };
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden', backgroundColor: '#f9fafb' }}>
       {showSplash && <Splash />}
@@ -540,7 +702,7 @@ export default function App() {
 
       {!isAppLoading && (
         <>
-          <Header userScore={score} userName={nickname} buddyName={buddy?.nickname} onLeaveBuddy={handleLeaveBuddy} />
+          <Header userScore={score} userName={nickname} buddyName={buddy?.nickname} onLeaveBuddy={() => setShowBuddyModal(true)} />
 
           <div style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto' }}>
             
@@ -550,11 +712,13 @@ export default function App() {
               <WaterBusCruiseEffect
                 isActive={isCruising}
                 speed={currentSpeed}
-                onEndCruise={() => setIsCruising(false)}
+                startedAt={cruiseStartedAt}
+                memoryCount={cruiseMemories.length}
+                onEndCruise={finishCruise}
               />
 
               <div style={{ position: 'absolute', top: '72px', right: '14px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 20 }}>
-                <button onClick={buddy ? handleLeaveBuddy : handleStartBuddy} aria-label={buddy ? '合流を解除する' : '友達合流'} title={buddy ? '合流を解除する' : '友達合流'} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+                <button onClick={handleStartBuddy} aria-label={buddy ? 'グループ管理' : '友達合流'} title={buddy ? 'グループ管理' : '友達合流'} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.3-4.5 5.5-4.5s5.1 1.5 5.5 4.5M16 5.5a3 3 0 0 1 0 5.8M17 14.7c2.2.4 3.4 1.8 3.7 4.3"/></svg>
                   {buddy && <span aria-label="オンライン" style={{ position: 'absolute', top: '0px', right: '0px', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#22c55e', border: '2px solid #ffffff' }} />}
                 </button>
@@ -571,7 +735,7 @@ export default function App() {
               <button
                 type="button"
                 aria-pressed={!distanceLimitEnabled}
-                onClick={() => setDistanceLimitEnabled(enabled => !enabled)}
+                onClick={toggleTestMode}
                 style={{ position: 'absolute', top: '58px', left: '12px', zIndex: 25, border: '1px solid #bae6fd', borderRadius: 999, padding: '7px 10px', background: distanceLimitEnabled ? 'rgba(255,255,255,.94)' : '#fef3c7', color: distanceLimitEnabled ? '#075985' : '#92400e', boxShadow: '0 3px 10px #07598522', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
               >
                 {distanceLimitEnabled ? '距離制限: ON' : '距離制限: OFF (テスト用)'}
@@ -586,14 +750,17 @@ export default function App() {
                 <BottomDock
                   currentSpot={currentSpot}
                   isCurrentCleared={isCurrentCleared}
+                  isSpecialPier={isWaterBusPier(currentSpot) && !isCurrentCleared}
                   isNearSpot={canAttemptMission}
                   distanceLimitEnabled={distanceLimitEnabled}
                   remainingDistance={remainingMissionDistance}
                   onRecenter={handleRecenter}
-                  onOpenQuiz={() => { if (canAttemptMission) { setQuizFeedback(''); setShowQuiz(true); } }}
+                  onOpenQuiz={() => { if (!isCruising && canAttemptMission) { setQuizFeedback(''); setShowQuiz(true); } }}
                   onOpenAR={() => setShowAR(true)}
+                  onClose={() => { setDockDismissed(true); setIsManuallySelected(false); }}
                 />
               )}
+              {!shouldShowDock && (isNearCurrentSpot || isManuallySelected) && <button type="button" aria-label="スポット情報を再表示" onClick={() => setDockDismissed(false)} style={{position:'fixed',right:14,bottom:'calc(88px + env(safe-area-inset-bottom))',zIndex:31,border:'1px solid #bae6fd',borderRadius:999,padding:'8px 12px',background:'#fff',color:'#075985',boxShadow:'0 4px 14px #07598533'}}>スポット情報</button>}
             </div>
 
             {/* 特典・クーポンタブ */}
@@ -604,6 +771,7 @@ export default function App() {
                 <div className="points-card"><p style={{fontSize:13,margin:0,fontWeight:600,opacity:.9}}>現在のポイント残高</p><p style={{fontSize:34,fontWeight:800,margin:'6px 0 2px'}}>{userPoints} <span style={{fontSize:15,fontWeight:500}}>pt</span></p><span style={{fontSize:11,letterSpacing:'.12em',opacity:.85}}>SUITO MEMBER</span></div>
                 <div style={{display:'flex',flexDirection:'column',gap:12}}><h3 style={{fontSize:16,fontWeight:800,color:'#075985',margin:0}}>利用できるクーポン</h3>
                   {COUPONS_DATA.map(coupon=><div key={coupon.id} className="coupon-ticket"><div style={{display:'flex',gap:12,alignItems:'center'}}><span aria-hidden="true" style={{fontSize:27,background:'#e0f2fe',borderRadius:12,padding:8}}>{coupon.icon}</span><div><p style={{fontWeight:800,fontSize:15,margin:0,color:'#0c4a6e'}}>{coupon.title}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>{coupon.description}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>必要ポイント <b style={{color:'#0284c7'}}>{coupon.price} pt</b></p></div></div><button disabled={userPoints < coupon.price} onClick={()=>setPendingCoupon(coupon)} style={{background:userPoints < coupon.price ? '#94a3b8' : '#0284c7',color:'#fff',border:0,padding:'9px 14px',borderRadius:10,fontSize:12,fontWeight:800,cursor:userPoints < coupon.price?'not-allowed':'pointer',flexShrink:0}}>{userPoints < coupon.price ? `あと${coupon.price-userPoints}pt` : '使う'}</button></div>)}
+                  {COUPONS_DATA.some(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()) && <button type="button" onClick={() => setShowCouponHistory(true)} style={{alignSelf:'flex-start',border:'1px solid #7dd3fc',borderRadius:12,padding:'11px 14px',background:'#fff',color:'#075985',fontWeight:700,cursor:'pointer'}}>使用中のクーポンを再表示</button>}
                 </div>
               </div>
             )}
@@ -619,16 +787,22 @@ export default function App() {
             {activeTab === 'mypage' && (
               <MyPageView
                 userName={nickname}
-                setUserName={setNickname}
+                setUserName={handleNicknameSave}
                 userScore={score}
                 userPoints={userPoints}
                 steps={steps}
-                onGoogleLogin={handleLinkGoogle}
-                onEmailLogin={handleLinkEmail}
+                onLinkAccount={handleLinkEmail}
+                onLogin={handleLogin}
+                onLogout={handleLogout}
+                authMessage={authMessage}
                 user={user}
               />
             )}
           </div>
+
+          {isCruising && activeCruiseSpot && <button className="cruise-spot-approach-banner" onClick={()=>setShowCruiseCamera(true)}>絶景スポット接近！思い出を撮影しよう</button>}
+          {isCruising && showCruiseCamera && activeCruiseSpot && <CruiseCameraModal spot={activeCruiseSpot} onClose={()=>setShowCruiseCamera(false)} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>[...items,activeCruiseSpot.id]);setShowCruiseCamera(false);setActiveCruiseSpot(null);}} />}
+          {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onClose={()=>setShowCruiseGift(false)} />}
 
           <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />
 
@@ -642,8 +816,28 @@ export default function App() {
             <CardPackModal
               spot={SPOTS_DATA.find(spot => spot.id === packSpotId) || SPOTS_DATA[0]}
               isBuddyClear={packBuddyClear}
+              onCollect={async () => {
+                const today = new Date();
+                const obtainedAt = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+                const nextCards = {
+                  ...obtainedCards,
+                  [packSpotId]: {
+                    ...(obtainedCards[packSpotId] || {}),
+                    obtainedAt: obtainedCards[packSpotId]?.obtainedAt || obtainedAt,
+                    isBuddyClear: Boolean(obtainedCards[packSpotId]?.isBuddyClear || packBuddyClear),
+                    discovered: true,
+                  },
+                };
+                const nextClearedSpots = clearedSpots.includes(packSpotId) ? clearedSpots : [...clearedSpots, packSpotId];
+                localStorage.setItem('tw_obtained_cards', JSON.stringify(nextCards));
+                localStorage.setItem('tw_cleared_spots', JSON.stringify(nextClearedSpots));
+                setObtainedCards(nextCards);
+                setClearedSpots(nextClearedSpots);
+                if (user?.uid) {
+                  await setDoc(doc(db, 'users', user.uid), sanitizeBuddyData({ uid: user.uid, obtainedCards: nextCards, clearedSpots: nextClearedSpots, lastUpdated: new Date() }), { merge: true });
+                }
+              }}
               onComplete={() => setShowCardPack(false)}
-              onClose={() => setShowCardPack(false)}
             />
           )}
 
@@ -653,16 +847,17 @@ export default function App() {
             coupon={selectedCoupon}
           />
 
-          {pendingCoupon && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12000,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'white',padding:24,borderRadius:20,maxWidth:360,textAlign:'center'}}><h3>{pendingCoupon.title}を使用しますか？</h3><p>{pendingCoupon.price}ptを消費します。現在の保有ポイントは{userPoints}ptです。</p><button onClick={()=>{if(userPoints < pendingCoupon.price)return;const now=Date.now();localStorage.setItem(`tw_coupon_used_${pendingCoupon.id}`,String(now+5*60*1000));localStorage.setItem(`tw_coupon_used_at_${pendingCoupon.id}`,new Date(now).toISOString());setUserPoints(points=>points-pendingCoupon.price);setSelectedCoupon(pendingCoupon);setPendingCoupon(null);}}>確認して使う</button><button style={{marginLeft:10}} onClick={()=>setPendingCoupon(null)}>キャンセル</button></div></div>}
+          {pendingCoupon && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12000,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'white',padding:24,borderRadius:20,maxWidth:360,width:'100%',boxSizing:'border-box',textAlign:'center',boxShadow:'0 18px 48px #082f4940'}}><h3>{pendingCoupon.title}を使用しますか？</h3><p>{pendingCoupon.price}ptを消費します。現在の保有ポイントは{userPoints}ptです。</p><div style={{display:'flex',gap:10,marginTop:20}}><button style={{flex:1,minHeight:48,padding:'12px 14px',border:0,borderRadius:12,background:'#0284c7',color:'#fff',fontSize:15,fontWeight:800,cursor:'pointer',boxShadow:'0 4px 12px #0284c744'}} onClick={()=>{if(userPoints < pendingCoupon.price)return;const now=Date.now();localStorage.setItem(`tw_coupon_used_${pendingCoupon.id}`,String(now+5*60*1000));localStorage.setItem(`tw_coupon_used_at_${pendingCoupon.id}`,new Date(now).toISOString());setUserPoints(points=>points-pendingCoupon.price);setSelectedCoupon(pendingCoupon);setPendingCoupon(null);}}>確認して使う</button><button style={{flex:1,minHeight:48,padding:'12px 14px',border:'1px solid #94a3b8',borderRadius:12,background:'#fff',color:'#334155',fontSize:15,fontWeight:700,cursor:'pointer'}} onClick={()=>setPendingCoupon(null)}>キャンセル</button></div></div></div>}
 
           <WaterBusQRModal
             isOpen={showWaterBusQR}
             onClose={() => setShowWaterBusQR(false)}
-            onStartCruise={() => setIsCruising(true)}
+            onStartCruise={startCruise}
           />
 
-          <BuddyShakeModal isOpen={showBuddyModal} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} />
+          <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
 
+          {activeTab === 'rewards' && showCouponHistory && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3>使用済み・有効なクーポン</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>再表示：{coupon.title}</button>)}<button onClick={()=>setShowCouponHistory(false)}>閉じる</button></div></div>}
           {showQuiz && (
             <QuizModal
               currentSpot={currentSpot}
@@ -670,7 +865,9 @@ export default function App() {
               quizSelected={quizSelected}
               setQuizSelected={setQuizSelected}
               quizFeedback={quizFeedback}
-              onClose={() => { setShowQuiz(false); setQuizSelected(null); setQuizFeedback(''); }}
+              feedbackCorrect={feedbackCorrect}
+              isSubmitting={isSubmittingAnswer}
+              onClose={() => { setShowQuiz(false); setQuizSelected(null); setQuizFeedback(''); setIsSubmittingAnswer(false); answerLockRef.current = false; }}
               onSubmit={handleAnswerSubmit}
             />
           )}

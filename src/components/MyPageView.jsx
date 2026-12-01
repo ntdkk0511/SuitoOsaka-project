@@ -1,40 +1,62 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
-const styles = `
-.mypage{max-width:520px;margin:0 auto;padding:20px 16px 30px;display:flex;flex-direction:column;gap:16px;color:#0c4a6e}.mypage .mp-title{letter-spacing:.02em}.mypage .mp-card{background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(240,249,255,.58));border:1px solid rgba(255,255,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 30px rgba(3,105,161,.12),inset 0 1px 0 rgba(255,255,255,.95);transition:box-shadow .2s,transform .2s}.mypage .mp-card:hover{box-shadow:0 16px 34px rgba(3,105,161,.16),inset 0 1px 0 #fff}.mypage .mp-stat{background:linear-gradient(145deg,rgba(255,255,255,.84),rgba(224,242,254,.65));border-color:rgba(255,255,255,.95);backdrop-filter:blur(14px);box-shadow:0 7px 18px rgba(3,105,161,.08),inset 0 1px 0 #fff}.mypage .mp-status{background:linear-gradient(130deg,rgba(224,242,254,.95),rgba(186,230,253,.7));box-shadow:inset 0 1px 0 #fff}.mypage .mp-btn{background:linear-gradient(135deg,#0284c7,#0ea5e9)}.mypage .mp-btn.secondary{background:rgba(224,242,254,.88);border:1px solid rgba(125,211,252,.72)}.mypage .mp-input{background:rgba(255,255,255,.88);border-color:rgba(125,211,252,.75)}.mypage .mp-form{background:rgba(240,249,255,.72);backdrop-filter:blur(14px)}
-.mypage *{box-sizing:border-box}.mp-title{margin:0;color:#075985;font-size:22px}.mp-card{padding:18px;border:1px solid #bae6fd;border-radius:20px;background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(240,249,255,.94));box-shadow:0 10px 28px #0369a112}
-.mp-label{font-size:12px;font-weight:700;color:#64748b}.mp-name-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.mp-name{font-size:20px;font-weight:800;color:#0c4a6e}.mp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.mp-stat{padding:13px 7px;border:1px solid #dbeafe;border-radius:15px;background:linear-gradient(145deg,#fff,#f0f9ff);text-align:center}.mp-stat strong{display:block;margin-top:6px;color:#0284c7;font-size:18px}.mp-stat small{font-size:10px;color:#64748b}.mp-btn{border:0;border-radius:12px;padding:10px 14px;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s;box-shadow:0 4px 12px #0284c733}.mp-btn:hover{background:#0369a1;transform:translateY(-1px)}.mp-btn:active{transform:scale(.97)}.mp-btn.secondary{background:#e0f2fe;color:#0369a1;box-shadow:none}.mp-input{width:100%;padding:11px 12px;margin-top:5px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;font-size:14px;outline:none;transition:border-color .18s,box-shadow .18s}.mp-input:focus{border-color:#0ea5e9;box-shadow:0 0 0 4px #0ea5e933}.mp-form{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:15px;background:#f0f9ff;border:1px solid #dbeafe}.mp-status{padding:13px;border-radius:13px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;font-size:13px;font-weight:700}.mp-muted{margin:0 0 14px;color:#64748b;font-size:13px;line-height:1.65}
-`;
+const buttonStyle = { minHeight: 46, padding: '11px 14px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
+const inputStyle = { width: '100%', boxSizing: 'border-box', minHeight: 46, padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 10, fontSize: 16 };
+const cleanName = value => value.trim();
+const validName = value => { const v = cleanName(value); return v.length >= 2 && v.length <= 15 && !/[<>&"'\u0000-\u001f\u007f]/.test(v) && !/\s{2,}/.test(v); };
+const validId = value => /^[A-Za-z0-9_-]{3,20}$/.test(value.trim());
 
-export default function MyPageView({ userName, setUserName, userScore, userPoints, steps, onGoogleLogin, onEmailLogin, user }) {
-  const [isEditingName, setIsEditingName] = useState(false);
-  const [tempName, setTempName] = useState(userName || '');
-  const [showEmailForm, setShowEmailForm] = useState(false);
-  const [email, setEmail] = useState('');
+export default function MyPageView({ userName, setUserName, userScore, userPoints, steps, user, onLinkAccount, onLogin, onLogout, authMessage }) {
+  const [showLink, setShowLink] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [nickname, setNickname] = useState(userName || '');
+  const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
-  const isLinked = user && !user.isAnonymous;
-  const linkedProvider = user?.providerData?.[0]?.providerId;
-  const handleSubmitEmail = e => { e.preventDefault(); if (email && password) onEmailLogin(email, password); };
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+  const linked = Boolean(user && !user.isAnonymous);
+  useEffect(() => setNickname(userName || ''), [userName]);
+  useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 2600); return () => clearTimeout(timer); }, [notice]);
+  const submitLink = event => { event.preventDefault(); if (!validName(nickname) || !validId(userId)) return; onLinkAccount({ nickname: cleanName(nickname), userId: userId.trim(), password }); };
+  const submitLogin = event => { event.preventDefault(); if (!validId(userId)) return; onLogin(userId.trim(), password); };
+  const saveNickname = async event => {
+    event.preventDefault();
+    if (isSaving || !validName(nickname) || cleanName(nickname) === userName) return;
+    setIsSaving(true);
+    try { await setUserName(cleanName(nickname)); setEditing(false); setNotice('ユーザー名を更新しました'); }
+    catch { setNotice('更新に失敗しました。時間をおいて再度お試しください'); }
+    finally { setIsSaving(false); }
+  };
 
-  return <><style>{styles}</style><section className="mypage">
-    <h2 className="mp-title">マイページ</h2>
-    <div className="mp-card">
-      <div className="mp-label">プレイヤー名</div>
-      {isEditingName ? <div style={{display:'flex',gap:8,marginTop:8}}><input className="mp-input" style={{flex:1,minWidth:0}} value={tempName} onChange={e=>setTempName(e.target.value)} aria-label="ニックネーム"/><button className="mp-btn" style={{whiteSpace:'nowrap',flexShrink:0,padding:'10px 18px'}} onClick={()=>{if(tempName.trim()){setUserName(tempName.trim());setIsEditingName(false)}}}>保存</button></div> : <div className="mp-name-row"><span className="mp-name">{userName || 'プレイヤー'}</span><button className="mp-btn secondary" onClick={()=>{setTempName(userName||'');setIsEditingName(true)}}>編集</button></div>}
+  return <section style={{ maxWidth: 520, margin: '0 auto', padding: '20px 16px 100px', color: '#0c4a6e', boxSizing: 'border-box' }}>
+    <h2 style={{ margin: '0 0 8px', fontSize: 22, color: '#075985' }}>マイページ</h2>
+    <p style={{ margin: '0 0 16px', color: '#475569', fontWeight: 600 }}>{userName}</p>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 18 }}>
+      {[["スコア", userScore, 'pt'], ['ポイント', userPoints, 'pt'], ['歩数', steps, '歩']].map(([label, value, unit]) => <div key={label} style={{ minWidth: 0, padding: '13px 8px', background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', borderRadius: 14, textAlign: 'center' }}><div style={{ color: '#64748b', fontSize: 11, fontWeight: 700 }}>{label}</div><div style={{ marginTop: 4, color: '#075985', fontSize: 20, fontWeight: 800 }}>{value}<small> {unit}</small></div></div>)}
     </div>
-    <div className="mp-stats">
-      <div className="mp-stat"><span className="mp-label">総スコア</span><strong>{userScore}<small> pt</small></strong></div>
-      <div className="mp-stat"><span className="mp-label">保有ポイント</span><strong>{userPoints}<small> pt</small></strong></div>
-      <div className="mp-stat"><span className="mp-label">今日の歩数</span><strong>{steps}<small> 歩</small></strong></div>
-    </div>
-    <div className="mp-card">
-      <h3 style={{margin:'0 0 8px',fontSize:17,color:'#075985'}}>アカウント連携</h3>
-      <p className="mp-muted">アカウントを連携すると、機種変更後もプレイデータを引き継げます。</p>
-      {isLinked ? <div className="mp-status">✓ {linkedProvider === 'google.com' ? 'Google' : 'メールアドレス'}で連携済み</div> : <div style={{display:'flex',flexDirection:'column',gap:10}}>
-        <button className="mp-btn" onClick={onGoogleLogin}>Googleアカウントで連携</button>
-        <button className="mp-btn secondary" onClick={()=>setShowEmailForm(v=>!v)}>{showEmailForm?'メール登録を閉じる':'メールアドレスで登録・連携'}</button>
-        {showEmailForm&&<form className="mp-form" onSubmit={handleSubmitEmail}><label className="mp-label">メールアドレス<input className="mp-input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="example@email.com" required/></label><label className="mp-label">パスワード（6文字以上）<input className="mp-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={6} required/></label><button className="mp-btn" type="submit">登録してデータを保存</button></form>}
-      </div>}
-    </div>
-  </section></>;
+    {user?.isAnonymous ? <div style={{ padding: 18, background: '#effaff', border: '1px solid #7dd3fc', borderRadius: 18, marginBottom: 16 }}>
+      <strong style={{ color: '#075985', lineHeight: 1.7 }}>ゲストプレイ中：IDとパスワードを設定してデータを引き継ぎましょう</strong>
+      <p style={{ color: '#475569', fontSize: 13, lineHeight: 1.6 }}>今のデータをそのまま残して、いつでも続きから遊べます。</p>
+      <button style={{ ...buttonStyle, width: '100%' }} onClick={() => { setNickname(userName || ''); setShowLink(value => !value); setShowLogin(false); }}>ID・パスワードを設定する</button>
+      {showLink && <form onSubmit={submitLink} style={{ display: 'grid', gap: 12, marginTop: 16 }}>
+        <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>ユーザー名（2〜15文字）<input style={inputStyle} value={nickname} onChange={e => setNickname(e.target.value)} maxLength={30} required /></label>
+        <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>ログイン用ユーザーID（半角英数字・_・-、3〜20文字）<input style={inputStyle} value={userId} onChange={e => setUserId(e.target.value)} maxLength={30} pattern="[A-Za-z0-9_-]{3,20}" autoCapitalize="none" required /></label>
+        {(!validName(nickname) || (userId && !validId(userId))) && <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: 13 }}>ユーザー名またはユーザーIDの形式を確認してください。</p>}
+        <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>パスワード（6文字以上）<span style={{ display: 'flex', gap: 6 }}><input style={inputStyle} type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} minLength={6} required /><button type="button" aria-label="パスワード表示切り替え" onClick={() => setShowPassword(v => !v)}>{showPassword ? '隠す' : '表示'}</button></span></label>
+        {authMessage && <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: 13 }}>{authMessage}</p>}
+        <button type="submit" disabled={!validName(nickname) || !validId(userId) || password.length < 6} style={{ ...buttonStyle, opacity: !validName(nickname) || !validId(userId) || password.length < 6 ? .5 : 1 }}>このデータを引き継いで連携</button>
+      </form>}
+      {!showLink && <button type="button" onClick={() => { setShowLogin(true); setShowLink(false); }} style={{ marginTop: 14, border: 0, background: 'none', color: '#0369a1', textDecoration: 'underline', cursor: 'pointer' }}>すでにIDをお持ちの方はこちら（ログイン）</button>}
+      {showLogin && <form onSubmit={submitLogin} style={{ display: 'grid', gap: 12, marginTop: 14 }}><label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>ユーザーID<input style={inputStyle} value={userId} onChange={e => setUserId(e.target.value)} required /></label><label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>パスワード<input style={inputStyle} type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label>{authMessage && <p role="alert" style={{ color: '#b91c1c' }}>{authMessage}</p>}<button disabled={!validId(userId)} style={{ ...buttonStyle, opacity: validId(userId) ? 1 : .5 }}>ログイン</button></form>}
+    </div> : <div style={{ padding: 18, background: '#fff', border: '1px solid #dbeafe', borderRadius: 18 }}>
+      <h3 style={{ margin: '0 0 8px', color: '#075985' }}>アカウント</h3>
+      {!editing ? <><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><p style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#0c4a6e' }}>{userName}</p><button type="button" aria-label="ユーザー名を編集" title="編集" onClick={() => { setNickname(userName); setEditing(true); }} style={{ border: '1px solid #dbeafe', borderRadius: 9, background: '#f8fafc', color: '#0369a1', padding: '7px 10px', cursor: 'pointer' }}>✎ 編集</button></div><p style={{ color: '#047857', fontWeight: 700 }}>連携済み（ID: {user?.userId || '設定済み'}）</p></> : <form onSubmit={saveNickname} style={{ display: 'grid', gap: 10 }}><label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>ユーザー名（2〜15文字）<input autoFocus style={inputStyle} value={nickname} onChange={e => setNickname(e.target.value)} maxLength={30} /></label>{nickname && !validName(nickname) && <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: 13 }}>2〜15文字で入力してください。記号、制御文字、連続した空白は使用できません。</p>}<div style={{ display: 'flex', gap: 8 }}><button type="submit" disabled={isSaving || !validName(nickname) || cleanName(nickname) === userName} style={{ ...buttonStyle, opacity: isSaving || !validName(nickname) || cleanName(nickname) === userName ? .5 : 1 }}>{isSaving ? '保存中…' : '保存'}</button><button type="button" disabled={isSaving} onClick={() => { setNickname(userName); setEditing(false); }} style={{ ...buttonStyle, background: '#e2e8f0', color: '#334155' }}>キャンセル</button></div></form>}
+      {notice && <p role="status" style={{ margin: '12px 0 0', color: notice.includes('失敗') ? '#b91c1c' : '#047857', fontSize: 13, fontWeight: 700 }}>{notice}</p>}
+      <button type="button" style={{ ...buttonStyle, width: '100%', marginTop: 14, background: '#fff', color: '#b91c1c', border: '1px solid #fecaca' }} onClick={() => setShowLogoutConfirm(true)}>ログアウト</button>
+    </div>}
+    {showLogoutConfirm && <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setShowLogoutConfirm(false); }} style={{ position: 'fixed', inset: 0, zIndex: 20000, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(15,23,42,.55)' }}><section role="alertdialog" aria-modal="true" aria-labelledby="logout-title" style={{ width: 'min(400px,100%)', boxSizing: 'border-box', padding: 24, borderRadius: 20, background: '#fff', boxShadow: '0 20px 60px #0f172a40' }}><h3 id="logout-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 20 }}>ログアウトしますか？</h3><p style={{ margin: '0 0 20px', color: '#475569', fontSize: 14, lineHeight: 1.7 }}>設定したユーザーID（{user?.userId || 'test'} など）とパスワードを控えていない場合、再ログインできなくなります。</p><div style={{ display: 'flex', gap: 10 }}><button type="button" onClick={() => setShowLogoutConfirm(false)} style={{ ...buttonStyle, flex: 1, background: '#e2e8f0', color: '#334155' }}>キャンセル</button><button type="button" onClick={async () => { setShowLogoutConfirm(false); await onLogout(); }} style={{ ...buttonStyle, flex: 1, background: '#dc2626' }}>ログアウトする</button></div></section></div>}
+  </section>;
 }

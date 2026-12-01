@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react';
 import { isWithinRadius } from '../utils/geo';
+import { normalizeLocations } from '../utils/buddyData';
+import { isNearOsakaRiver } from '../utils/waterRoute';
 
 /**
  * GPS現在地を監視し、移動に応じて徒歩/水上バスの軌跡を記録・保存するフック
  */
-export function useVisitedLocations(userLocation, isCruising) {
+export function useVisitedLocations(userLocation, isCruising, mapRef) {
   // 🚶 徒歩の軌跡
   const [visitedLocations, setVisitedLocations] = useState(() => {
-    return JSON.parse(localStorage.getItem('tw_visited_locations') || '[]');
+    const localTrail = normalizeLocations(JSON.parse(localStorage.getItem('tw_visited_locations') || '[]')).map(point => [point.lng, point.lat]);
+    const cloudTrail = normalizeLocations(JSON.parse(localStorage.getItem('tw_cloud_visited_locations') || '[]')).map(point => [point.lng, point.lat]);
+    return [...new Map([...cloudTrail, ...localTrail].map(point => [`${point[0]}:${point[1]}`, point])).values()];
   });
 
   // 🚢 水上バスの軌跡 (新たに追加)
@@ -41,6 +45,16 @@ export function useVisitedLocations(userLocation, isCruising) {
       });
     } else {
       // 🚶 徒歩中: visitedLocations に記録 (10m移動ごと)
+      const map = mapRef?.current;
+      if (map?.isStyleLoaded?.()) {
+        const point = map.project(userLocation);
+        const features = map.queryRenderedFeatures(point);
+        for (const feature of features) {
+          const id = String(feature.layer?.id || '').toLowerCase();
+          if (id.includes('bridge') || id.includes('road')) break;
+          if (id.includes('water')) return;
+        }
+      } else if (isNearOsakaRiver(userLocation)) return;
       setVisitedLocations(prev => {
         if (prev.length === 0) return [userLocation];
         const lastLoc = prev[prev.length - 1];
@@ -51,7 +65,7 @@ export function useVisitedLocations(userLocation, isCruising) {
         return prev;
       });
     }
-  }, [userLocation, isCruising]);
+  }, [userLocation, isCruising, mapRef]);
 
-  return { visitedLocations, cruisedLocations };
+  return { visitedLocations, setVisitedLocations, cruisedLocations };
 }

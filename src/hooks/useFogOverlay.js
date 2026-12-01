@@ -1,5 +1,19 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { SPOTS_DATA } from '../constants/spots';
+import { isNearOsakaRiver } from '../utils/waterRoute';
+
+const renderedWaterStatus = (map, lngLat) => {
+  if (!map?.isStyleLoaded?.()) return 'unknown';
+  try {
+    const features = map.queryRenderedFeatures(map.project(lngLat));
+    for (const feature of features) {
+      const id = String(feature.layer?.id || '').toLowerCase();
+      if (id.includes('bridge') || id.includes('road')) return 'walkable';
+      if (id.includes('water')) return 'water';
+    }
+    return 'land';
+  } catch { return 'unknown'; }
+};
 
 const getPixelRadiusFromMeters = (map, lngLat, meters) => {
   if (!map || !lngLat) return 0;
@@ -22,10 +36,12 @@ export function useFogOverlay({
   visitedLocations,
   ownVisitedLocations = [],
   buddyVisitedLocations = [],
+  participantTrails = [],
   cruisedLocations,
   userLocation,
   fogRadiiRef,
-  buddyActive = false
+  buddyActive = false,
+  isCruising = false
 }) {
   const canvasRef = useRef(null);
 
@@ -101,21 +117,30 @@ export function useFogOverlay({
       .filter(spot => clearedSpots.includes(spot.id))
       .map(spot => ({
         lngLat: spot.lngLat,
-        radiusMeters: fogRadiiRef.current[spot.id] ?? 80
+        radiusMeters: fogRadiiRef.current[spot.id] ?? 90
       }));
 
-    const walkingPoints = (visitedLocations || []).map(lngLat => ({
+    const isWalkingWater = lngLat => {
+      const status = renderedWaterStatus(map, lngLat);
+      return status === 'water' || (status === 'unknown' && isNearOsakaRiver(lngLat, 32));
+    };
+    const walkingPoints = (visitedLocations || [])
+      .filter(lngLat => !isWalkingWater(lngLat))
+      .map(lngLat => ({
       lngLat,
-      radiusMeters: buddyActive ? 50 : 25
+      radiusMeters: 32
     }));
 
     const cruisingPoints = (cruisedLocations || []).map(lngLat => ({
       lngLat,
-      radiusMeters: 50
+      radiusMeters: 80,
+      waterBusReveal: true
     }));
 
-    const currentLocPoint = userLocation
-      ? [{ lngLat: userLocation, radiusMeters: buddyActive ? 50 : 25 }]
+    const currentStatus = userLocation ? renderedWaterStatus(map, userLocation) : 'unknown';
+    const isCurrentWater = userLocation && (currentStatus === 'water' || (currentStatus === 'unknown' && isNearOsakaRiver(userLocation, 32)));
+    const currentLocPoint = userLocation && (isCruising || !isCurrentWater)
+      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 80 : 32, waterBusReveal: isCruising }]
       : [];
 
     const allRevealPoints = [
@@ -123,7 +148,10 @@ export function useFogOverlay({
       ...walkingPoints,
       ...cruisingPoints,
       ...currentLocPoint
-    ].filter(item => isVisible(item.lngLat));
+    ].filter(item => isVisible(item.lngLat)
+      // 歩行・スポットの解除円が河川にかかる場合は円ごと除外する。
+      // 水上バスの記録点だけが河川上の霧を解除できる。
+      && (item.waterBusReveal || !isWalkingWater(item.lngLat)));
 
     // 2. クリア済み・歩行軌跡・現在地の霧を円形グラデーションでくり抜く
     ctx.globalCompositeOperation = 'destination-out';
@@ -163,7 +191,7 @@ export function useFogOverlay({
         mctx.fillStyle = '#fff';
         for (const point of points || []) {
           const pixel = map.project(point);
-          const radius = getPixelRadiusFromMeters(map, point, 50);
+          const radius = getPixelRadiusFromMeters(map, point, 32);
           if (!pixel || radius < 0.5) continue;
           mctx.beginPath(); mctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2); mctx.fill();
         }
@@ -171,28 +199,35 @@ export function useFogOverlay({
       const drawMasked = (points, color) => {
         paintFootprints(points);
         const layer = document.createElement('canvas'); layer.width = canvas.width; layer.height = canvas.height;
-        const layerCtx = layer.getContext('2d'); layerCtx.fillStyle = color; layerCtx.fillRect(0, 0, width * dpr, height * dpr);
+        const layerCtx = layer.getContext('2d');
+        layerCtx.fillStyle = color; layerCtx.fillRect(0, 0, width * dpr, height * dpr);
         layerCtx.globalCompositeOperation = 'destination-in'; layerCtx.drawImage(mask, 0, 0);
         ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(layer, 0, 0, width, height); ctx.restore();
       };
-      // Own and partner territory receive separate translucent color washes.
-      drawMasked(ownVisitedLocations, 'rgba(56,189,248,0.30)');
-      drawMasked(buddyVisitedLocations, 'rgba(251,113,133,0.30)');
-      // Intersect both footprint masks, then paint their shared area with a soft pastel spectrum.
-      paintFootprints(ownVisitedLocations);
-      const ownMask = document.createElement('canvas'); ownMask.width = canvas.width; ownMask.height = canvas.height;
-      ownMask.getContext('2d').drawImage(mask, 0, 0);
-      paintFootprints(buddyVisitedLocations);
-      mctx.globalCompositeOperation = 'destination-in'; mctx.drawImage(ownMask, 0, 0);
-      const rainbow = ctx.createLinearGradient(0, 0, width, height);
-      rainbow.addColorStop(0, 'rgba(249,168,212,0.42)'); rainbow.addColorStop(.25, 'rgba(253,230,138,0.42)'); rainbow.addColorStop(.5, 'rgba(167,243,208,0.42)'); rainbow.addColorStop(.75, 'rgba(147,197,253,0.42)'); rainbow.addColorStop(1, 'rgba(196,181,253,0.42)');
-      const rainbowLayer = document.createElement('canvas'); rainbowLayer.width = canvas.width; rainbowLayer.height = canvas.height;
-      const rainbowCtx = rainbowLayer.getContext('2d'); rainbowCtx.scale(dpr, dpr); rainbowCtx.fillStyle = rainbow; rainbowCtx.fillRect(0, 0, width, height); rainbowCtx.globalCompositeOperation = 'destination-in'; rainbowCtx.drawImage(mask, 0, 0);
-      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(rainbowLayer, 0, 0, width, height); ctx.restore();
-    }
+      const trails = (participantTrails.length ? participantTrails : (buddyVisitedLocations.length ? [buddyVisitedLocations] : [])).slice(0, 2);
+      const colors = ['rgba(239,68,68,0.32)', 'rgba(34,197,94,0.32)'];
+      drawMasked(ownVisitedLocations, 'rgba(59,130,246,0.34)');
+      trails.forEach((trail, index) => drawMasked(trail, colors[index]));
 
+      if (trails.length > 0) {
+        paintFootprints(ownVisitedLocations);
+        const intersection = document.createElement('canvas'); intersection.width = canvas.width; intersection.height = canvas.height;
+        const intersectionCtx = intersection.getContext('2d');
+        intersectionCtx.drawImage(mask, 0, 0);
+        trails.forEach(trail => {
+          paintFootprints(trail);
+          intersectionCtx.globalCompositeOperation = 'destination-in';
+          intersectionCtx.drawImage(mask, 0, 0);
+        });
+        const rainbow = ctx.createLinearGradient(0, 0, width, height);
+        rainbow.addColorStop(0, 'rgba(249,168,212,0.48)'); rainbow.addColorStop(.25, 'rgba(253,230,138,0.48)'); rainbow.addColorStop(.5, 'rgba(167,243,208,0.48)'); rainbow.addColorStop(.75, 'rgba(147,197,253,0.48)'); rainbow.addColorStop(1, 'rgba(196,181,253,0.48)');
+        const rainbowLayer = document.createElement('canvas'); rainbowLayer.width = canvas.width; rainbowLayer.height = canvas.height;
+        const rainbowCtx = rainbowLayer.getContext('2d'); rainbowCtx.scale(dpr, dpr); rainbowCtx.fillStyle = rainbow; rainbowCtx.fillRect(0, 0, width, height); rainbowCtx.globalCompositeOperation = 'destination-in'; rainbowCtx.drawImage(intersection, 0, 0);
+        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(rainbowLayer, 0, 0, width, height); ctx.restore();
+      }
+    }
     ctx.restore();
-  }, [clearedSpots, visitedLocations, ownVisitedLocations, buddyVisitedLocations, cruisedLocations, userLocation, fogRadiiRef, buddyActive, mapRef, fogOverlayRef]);
+  }, [clearedSpots, visitedLocations, ownVisitedLocations, buddyVisitedLocations, participantTrails, cruisedLocations, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
 
   useEffect(() => {
     if (!mapRef.current) return;

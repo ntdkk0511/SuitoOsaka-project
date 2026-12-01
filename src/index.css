@@ -70,7 +70,30 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 .card-desc { color: #52727a !important; }
 .core-trigger { background: linear-gradient(145deg,#287f9b,#80cfe3); box-shadow: 0 6px 18px rgba(40,127,155,.28); }
 .ready-ar { background: linear-gradient(145deg,#287f9b,#80cfe3); }
-.map-native-marker.active .marker-core-label { background: #287f9b; }
+
+/* Keep the map visible while making every dock easy to dismiss. */
+.integrated-bottom-dock { padding: 8px 12px 9px; gap: 6px; }
+.embedded-story-card { padding: 9px 12px; }
+.embedded-story-card .card-desc { margin: 5px 0; line-height: 1.35; }
+.compass-navigation-zone { min-height: 44px; }
+.bottom-tab-bar { height: 58px; }
+.bottom-tab { height: 48px; }
+
+/* Final map label treatment overrides legacy marker styles above. */
+.map-native-marker.locked .marker-core-label { display: none; }
+.map-native-marker .marker-core-label {
+  background: rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+.map-native-marker.active .marker-core-label {
+  background: rgba(255, 255, 255, 0.55) !important;
+  color: #0f172a !important;
+}
 
 @media (max-width: 480px) {
   .integrated-bottom-dock { padding: 12px 14px calc(18px + env(safe-area-inset-bottom)); gap: 10px; }
@@ -166,8 +189,33 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 .tab-pill { position: absolute; inset: 1px 3px; z-index: 0; border-radius: 16px; background: linear-gradient(135deg, rgba(56, 189, 248, .25), rgba(255,255,255,.8)); border: 1px solid rgba(14, 165, 233, .22); box-shadow: inset 0 1px 0 rgba(255,255,255,.85); }
 .tab-ripple { position: absolute; z-index: 0; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(14, 165, 233, .42); pointer-events: none; }
 
-.map-native-marker.active .marker-core-label { background: rgba(3, 105, 161, .92); }
-.marker-core-label { border: 1px solid rgba(255,255,255,.8); box-shadow: 0 5px 16px rgba(20,55,62,.18); border-radius: 12px; }
+.map-native-marker.locked .marker-core-label { display: none; }
+.marker-core-label {
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+  border-radius: 12px;
+  color: #0f172a;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+.map-native-marker.active .marker-core-label {
+  background: rgba(255, 255, 255, 0.55);
+  color: #0f172a;
+}
+
+/* Final map label treatment overrides legacy marker styles above. */
+.map-native-marker.locked .marker-core-label { display: none; }
+.map-native-marker .marker-core-label {
+  background: rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+}
 
 @media (max-width: 380px) {
   .bottom-tab-bar { left: 8px; right: 8px; }
@@ -231,6 +279,16 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
   cursor: pointer;
   /* 最外枠の display: flex は Mapbox の位置計算を破壊するため除去 */
 }
+
+.map-native-marker.special-pier { isolation: isolate; }
+.special-pier-aura {
+  position: absolute; z-index: -1; left: 50%; top: 50%; width: 72px; height: 72px;
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.55) 0%, rgba(254, 240, 138, 0.22) 50%, rgba(253, 224, 71, 0) 75%);
+  animation: specialPierGlow 3.2s ease-in-out infinite;
+}
+@keyframes specialPierGlow { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+.special-pier-preview { margin: 8px 0 0; padding: 10px 12px; border: 1px solid #facc15; border-radius: 12px; background: linear-gradient(120deg, #fffbeb, #fef3c7); color: #78350f; font-size: .84rem; line-height: 1.55; }
 
 .marker-core-circle {
   position: relative;
@@ -298,6 +356,17 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
   color: #ffffff;
   transform: translateX(-50%) translateY(2px);
 }
+.map-native-marker .marker-core-label {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 180ms ease, visibility 0s linear 180ms;
+}
+.map-native-marker.labels-visible.cleared .marker-core-label {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 180ms ease, visibility 0s;
+}
 /* 📱 一体型ボトムドック */
 .integrated-bottom-dock { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, rgba(225,245,254,0.98) 85%, rgba(255,255,255,0.85) 100%); border-top: 1px solid var(--glass-border); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 16px 16px 28px; display: flex; flex-direction: column; gap: 16px; z-index: 110; box-shadow: 0 -10px 30px rgba(62, 39, 35, 0.05); }
 .embedded-story-card { background: rgba(255,255,255,0.4); padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(62, 39, 35, 0.06); }
@@ -332,6 +401,37 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 @keyframes modalPop { from { transform: scale(0.9) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
 .modal-badge { font-size: 0.65rem; font-weight: 700; background: var(--brand-purple); padding: 2px 10px; border-radius: 12px; color: #512da8 !important;}
 .aquatic-modal-content h3 { margin: 12px 0 8px; font-size: 1.1rem; font-weight: 700; }
+.cruise-spot-approach-banner {
+  position: fixed;
+  top: calc(max(62px, env(safe-area-inset-top)) + 108px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1002;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  border: 1px solid rgba(255,255,255,.75);
+  border-radius: 14px;
+  padding: 11px 16px;
+  background: rgba(7,89,133,.98);
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(2,6,23,.32);
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (max-width: 600px) {
+  .cruise-spot-approach-banner {
+    top: calc(max(62px, env(safe-area-inset-top)) + 188px);
+    width: calc(100vw - 24px);
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
 
 /* クイズ */
 .quiz-q { font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px; text-align: left; color: var(--text-brown-medium) !important; }
@@ -422,3 +522,10 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 .holo-score-up { font-size: 2rem; font-weight: 700; color: var(--cyber-blue) !important; text-shadow: 0 0 12px var(--cyber-blue); margin-bottom: 20px; }
 .holo-close-btn { background: var(--cyber-blue); border: none; padding: 12px 24px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; width: 100%; box-shadow: 0 0 15px rgba(0, 191, 255, 0.4); color: #ffffff !important; }
 .holo-close-btn:active { transform: scale(0.98); opacity: 0.9; }
+
+.integrated-bottom-dock { padding: 8px 12px 9px; gap: 6px; }
+.embedded-story-card { padding: 9px 12px; }
+.embedded-story-card .card-desc { margin: 5px 0; line-height: 1.35; }
+.compass-navigation-zone { min-height: 44px; }
+.bottom-tab-bar { height: 58px; }
+.bottom-tab { height: 48px; }

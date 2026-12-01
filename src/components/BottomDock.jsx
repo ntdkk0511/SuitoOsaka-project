@@ -1,9 +1,10 @@
 import React from 'react';
 
-export default function BottomDock({ currentSpot, isCurrentCleared, isNearSpot, distanceLimitEnabled = true, remainingDistance, onRecenter, onOpenQuiz, onOpenAR }) {
+export default function BottomDock({ currentSpot, isCurrentCleared, isSpecialPier = false, isNearSpot, distanceLimitEnabled = true, remainingDistance, onRecenter, onOpenQuiz, onOpenAR, onClose }) {
   return (
     <footer className="integrated-bottom-dock" style={{ bottom: 'calc(78px + env(safe-area-inset-bottom, 0px))', position: 'fixed', left: 0, right: 0, zIndex: 30 }}>
-      <div className="embedded-story-card">
+      <div className="embedded-story-card" style={{position:'relative',paddingRight:52}}>
+        <button type="button" onClick={onClose} aria-label="スポット情報を閉じる" style={{position:'absolute',right:12,top:10,width:32,height:32,border:0,borderRadius:'50%',background:'#e0f2fe',color:'#075985',fontSize:20,fontWeight:800,zIndex:2}}>×</button>
         <div className="card-meta">
           <span className="badge-purple">{isCurrentCleared ? currentSpot.englishName : '???'}</span>
           <span className={`badge-status ${isCurrentCleared ? 'cleared-text' : 'locked-text'}`}>
@@ -14,6 +15,7 @@ export default function BottomDock({ currentSpot, isCurrentCleared, isNearSpot, 
           {!isCurrentCleared && !distanceLimitEnabled && <span className="badge-purple" style={{ background: '#fef3c7', color: '#92400e' }}>テスト許可中</span>}
         </div>
         <h2 className="card-title">{isCurrentCleared ? currentSpot.name : '???'}</h2>
+        {isSpecialPier && <p className="special-pier-preview"><strong>✨ 特別スポット（水上バス乗り場）</strong><br />ここから水上バスに乗船すると、川ルートの開拓や限定記念カードが手に入ります！</p>}
         <p className="card-desc">
           {isCurrentCleared
             ? 'このスポットの記憶をコレクションに登録しました。水辺を歩いて、次の景色を探しましょう。'
