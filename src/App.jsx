@@ -191,7 +191,9 @@ export default function App() {
   });
 
   // 霧の表示を更新
-  const sharedTrail = [...new Map([...visitedLocations, ...buddyTrail].map(point => [`${point[0]}:${point[1]}`, point])).values()];
+  const sharedTrail = buddy?.roomId
+    ? [...new Map([...visitedLocations, ...buddyTrail].map(point => [`${point[0]}:${point[1]}`, point])).values()]
+    : visitedLocations;
   const { updateFogPosition } = useFogOverlay({
     mapRef,
     fogOverlayRef,
@@ -351,13 +353,13 @@ export default function App() {
   }, [buddy?.roomId, user?.uid, profileLoaded]);
 
   useEffect(() => {
-    if (!buddy?.roomId || !user?.uid || !userLocation) return;
+    if (!buddy?.roomId || !user?.uid) return;
     const now = Date.now();
     const previous = lastBuddySyncRef.current;
-    const movedEnough = !previous.location || isWithinRadius(userLocation, previous.location, 5).isNear === false;
+    const movedEnough = userLocation && (!previous.location || isWithinRadius(userLocation, previous.location, 5).isNear === false);
     if (!movedEnough && now - previous.at < 4000) return;
     lastBuddySyncRef.current = { location: userLocation, at: now };
-    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, [`members.${user.uid}.location`]: normalizeLocation(userLocation), [`members.${user.uid}.visitedLocations`]: normalizeLocations(visitedLocations.slice(-150)), updatedAt: now }))
+    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(userLocation ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: normalizeLocations(visitedLocations.slice(-150)), updatedAt: now }))
       .catch(error => console.error('Buddy trail sync failed', error));
   }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations]);
 
@@ -543,14 +545,36 @@ export default function App() {
   }, [userLocation, isAppLoading]);
 
   useEffect(() => {
-    if (!mapRef.current || !buddy?.location) return;
-    if (!markersRef.current.buddy) {
-      const element = document.createElement('div');
-      element.setAttribute('aria-label', `${buddy.nickname || 'パートナー'}の現在地`);
-      element.innerHTML = '<div style="width:30px;height:30px;border-radius:50%;background:#fb7185;border:3px solid white;box-shadow:0 2px 10px #0f172a55;display:grid;place-items:center;color:white;font-weight:800">B</div>';
-      markersRef.current.buddy = new mapboxgl.Marker({ element, anchor: 'center' }).setLngLat(buddy.location).addTo(mapRef.current);
-    } else markersRef.current.buddy.setLngLat(buddy.location);
-  }, [buddy?.location, buddy?.nickname, isAppLoading]);
+    const map = mapRef.current;
+    const peers = buddy?.roomId ? (buddy.peers || []).slice(0, 2) : [];
+    const activeIds = new Set();
+    peers.forEach((peer, index) => {
+      const location = locationForMap(peer.location);
+      if (!location || !map) return;
+      const id = `buddy-${peer.uid}`;
+      activeIds.add(id);
+      let marker = markersRef.current[id];
+      if (!marker) {
+        const color = index === 0 ? '#ef4444' : '#22c55e';
+        const element = document.createElement('div');
+        element.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none;';
+        element.innerHTML = `<img src="/user-pin2.png" alt="" style="width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 4px #0f172a88);border:2px solid ${color};border-radius:50%;background:#fff"/><span style="font:600 11px sans-serif;color:#0f172a;background:#ffffffdd;border-radius:8px;padding:1px 5px;white-space:nowrap;box-shadow:0 1px 4px #0003"></span>`;
+        element.setAttribute('aria-label', `${peer.nickname || 'メンバー'}の現在地`);
+        element.querySelector('span').textContent = peer.nickname || 'メンバー';
+        marker = new mapboxgl.Marker({ element, anchor: 'bottom' }).addTo(map);
+        markersRef.current[id] = marker;
+      }
+      const markerElement = marker.getElement();
+      markerElement.setAttribute('aria-label', `${peer.nickname || 'メンバー'}の現在地`);
+      const label = markerElement.querySelector('span');
+      if (label) label.textContent = peer.nickname || 'メンバー';
+      marker.setLngLat(location);
+    });
+    Object.keys(markersRef.current).filter(id => id.startsWith('buddy-') && !activeIds.has(id)).forEach(id => {
+      markersRef.current[id].remove();
+      delete markersRef.current[id];
+    });
+  }, [buddy, isAppLoading]);
 
   useEffect(() => {
     if (isAppLoading) return;
@@ -703,7 +727,7 @@ export default function App() {
     localStorage.removeItem('tw_active_room_id');
     if (user?.uid) updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(() => {});
     setShowBuddyModal(false);
-    if (markersRef.current.buddy) { markersRef.current.buddy.remove(); delete markersRef.current.buddy; }
+    Object.keys(markersRef.current).filter(id => id.startsWith('buddy-')).forEach(id => { markersRef.current[id].remove(); delete markersRef.current[id]; });
   };
 
   const handleARShutter = () => {

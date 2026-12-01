@@ -182,48 +182,46 @@ export function useFogOverlay({
     }
 
     if (buddyActive) {
-      const mask = document.createElement('canvas');
-      mask.width = canvas.width; mask.height = canvas.height;
-      const mctx = mask.getContext('2d');
-      mctx.scale(dpr, dpr);
-      const paintFootprints = points => {
-        mctx.clearRect(0, 0, width, height);
-        mctx.fillStyle = '#fff';
-        for (const point of points || []) {
-          const pixel = map.project(point);
+      const trails = [ownVisitedLocations, ...(participantTrails.length ? participantTrails : (buddyVisitedLocations.length ? [buddyVisitedLocations] : []))].slice(0, 3);
+      const colors = ['rgba(59,130,246,0.28)', 'rgba(239,68,68,0.30)', 'rgba(34,197,94,0.30)'];
+      const masks = trails.map(points => {
+        const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
+        const maskCtx = mask.getContext('2d'); maskCtx.scale(dpr, dpr); maskCtx.fillStyle = '#fff';
+        const pixels = (points || []).filter(isVisible).map(point => ({ point, pixel: map.project(point) })).filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
+        maskCtx.lineWidth = (pixels[0] ? getPixelRadiusFromMeters(map, pixels[0].point, 32) * 2 : 0) || 12;
+        maskCtx.lineCap = 'round'; maskCtx.lineJoin = 'round'; maskCtx.strokeStyle = '#fff';
+        if (pixels.length > 1) { maskCtx.beginPath(); maskCtx.moveTo(pixels[0].pixel.x, pixels[0].pixel.y); pixels.slice(1).forEach(item => maskCtx.lineTo(item.pixel.x, item.pixel.y)); maskCtx.stroke(); }
+        pixels.forEach(({ point, pixel }) => {
           const radius = getPixelRadiusFromMeters(map, point, 32);
-          if (!pixel || radius < 0.5) continue;
-          mctx.beginPath(); mctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2); mctx.fill();
-        }
-      };
-      const drawMasked = (points, color) => {
-        paintFootprints(points);
+          if (radius < 0.5) return;
+          maskCtx.beginPath(); maskCtx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2); maskCtx.fill();
+        });
+        return mask;
+      });
+      const paint = (mask, color, subtractMasks = []) => {
         const layer = document.createElement('canvas'); layer.width = canvas.width; layer.height = canvas.height;
-        const layerCtx = layer.getContext('2d');
-        layerCtx.fillStyle = color; layerCtx.fillRect(0, 0, width * dpr, height * dpr);
+        const layerCtx = layer.getContext('2d'); layerCtx.fillStyle = color; layerCtx.fillRect(0, 0, layer.width, layer.height);
         layerCtx.globalCompositeOperation = 'destination-in'; layerCtx.drawImage(mask, 0, 0);
+        subtractMasks.forEach(other => { layerCtx.globalCompositeOperation = 'destination-out'; layerCtx.drawImage(other, 0, 0); });
         ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(layer, 0, 0, width, height); ctx.restore();
       };
-      const trails = (participantTrails.length ? participantTrails : (buddyVisitedLocations.length ? [buddyVisitedLocations] : [])).slice(0, 2);
-      const colors = ['rgba(239,68,68,0.32)', 'rgba(34,197,94,0.32)'];
-      drawMasked(ownVisitedLocations, 'rgba(59,130,246,0.34)');
-      trails.forEach((trail, index) => drawMasked(trail, colors[index]));
+      masks.forEach((mask, index) => paint(mask, colors[index], masks.filter((_, otherIndex) => otherIndex !== index)));
 
-      if (trails.length > 0) {
-        paintFootprints(ownVisitedLocations);
-        const intersection = document.createElement('canvas'); intersection.width = canvas.width; intersection.height = canvas.height;
-        const intersectionCtx = intersection.getContext('2d');
-        intersectionCtx.drawImage(mask, 0, 0);
-        trails.forEach(trail => {
-          paintFootprints(trail);
-          intersectionCtx.globalCompositeOperation = 'destination-in';
-          intersectionCtx.drawImage(mask, 0, 0);
-        });
-        const rainbow = ctx.createLinearGradient(0, 0, width, height);
-        rainbow.addColorStop(0, 'rgba(249,168,212,0.48)'); rainbow.addColorStop(.25, 'rgba(253,230,138,0.48)'); rainbow.addColorStop(.5, 'rgba(167,243,208,0.48)'); rainbow.addColorStop(.75, 'rgba(147,197,253,0.48)'); rainbow.addColorStop(1, 'rgba(196,181,253,0.48)');
+      if (masks.length > 1) {
+        const overlap = document.createElement('canvas'); overlap.width = canvas.width; overlap.height = canvas.height;
+        const overlapCtx = overlap.getContext('2d');
+        for (let first = 0; first < masks.length; first += 1) for (let second = first + 1; second < masks.length; second += 1) {
+          const intersection = document.createElement('canvas'); intersection.width = canvas.width; intersection.height = canvas.height;
+          const intersectionCtx = intersection.getContext('2d'); intersectionCtx.drawImage(masks[first], 0, 0);
+          intersectionCtx.globalCompositeOperation = 'destination-in'; intersectionCtx.drawImage(masks[second], 0, 0);
+          overlapCtx.globalCompositeOperation = 'source-over'; overlapCtx.drawImage(intersection, 0, 0);
+        }
         const rainbowLayer = document.createElement('canvas'); rainbowLayer.width = canvas.width; rainbowLayer.height = canvas.height;
-        const rainbowCtx = rainbowLayer.getContext('2d'); rainbowCtx.scale(dpr, dpr); rainbowCtx.fillStyle = rainbow; rainbowCtx.fillRect(0, 0, width, height); rainbowCtx.globalCompositeOperation = 'destination-in'; rainbowCtx.drawImage(intersection, 0, 0);
-        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(rainbowLayer, 0, 0, width, height); ctx.restore();
+        const rainbowCtx = rainbowLayer.getContext('2d'); rainbowCtx.scale(dpr, dpr);
+        const rainbow = rainbowCtx.createLinearGradient(0, 0, width, height);
+        ['#ffb3ba', '#ffdfba', '#ffffba', '#baffc9', '#bae1ff', '#e2baff'].forEach((color, index, list) => rainbow.addColorStop(index / (list.length - 1), color));
+        rainbowCtx.fillStyle = rainbow; rainbowCtx.fillRect(0, 0, width, height); rainbowCtx.globalCompositeOperation = 'destination-in'; rainbowCtx.drawImage(overlap, 0, 0);
+        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.55; ctx.drawImage(rainbowLayer, 0, 0, width, height); ctx.restore();
       }
     }
     ctx.restore();
