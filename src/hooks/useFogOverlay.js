@@ -167,13 +167,13 @@ export function useFogOverlay({
           ...peerTrails.flatMap(peer => peer.points || [])
         ].map(trailToLngLat)
           .filter(lngLat => lngLat && isVisible(lngLat) && !isWalkingWater(lngLat))
-          .map(lngLat => ({ lngLat, radiusMeters: 32 }))
+          .map(lngLat => ({ lngLat, radiusMeters: 28 }))
       : [];
     const walkingPoints = (visitedLocations || [])
       .filter(lngLat => !isWalkingWater(lngLat))
       .map(lngLat => ({
       lngLat,
-      radiusMeters: 32
+      radiusMeters: 28
     }));
 
     const cruisingPoints = (cruisedLocations || []).map(lngLat => ({
@@ -230,118 +230,161 @@ export function useFogOverlay({
     ctx.globalCompositeOperation = 'source-over';
     if (buddyActive) {
       const trails = [
-        { points: ownVisitedLocations, spots: clearedSpotsData, color: 'rgba(59, 130, 246, 0.14)', edge: 'rgba(59, 130, 246, 0.42)' },
+        { points: ownVisitedLocations, clearedIds: clearedSpots || [], color: 'rgba(59, 130, 246, 0.16)' },
         ...peerTrails.map(peer => ({
           points: peer.points,
-          spots: SPOTS_DATA.filter(spot => (peer.clearedSpotIds || []).includes(spot.id)).map(spot => ({ lngLat: spot.lngLat, radiusMeters: 90 })),
-          color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.16)',
-          edge: peer.color === 'green' ? 'rgba(34, 197, 94, 0.45)' : 'rgba(239, 68, 68, 0.45)'
+          clearedIds: peer.clearedSpotIds || [],
+          color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.18)' : 'rgba(239, 68, 68, 0.18)'
         }))
       ];
-      const masks = trails.map(({ points, spots = [] }) => {
-        const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
-        const maskCtx = mask.getContext('2d'); maskCtx.scale(dpr, dpr); maskCtx.fillStyle = '#fff';
-        const pixels = (points || []).map(trailToLngLat).filter(point => point && isVisible(point)).map(point => ({ point, pixel: map.project(point) })).filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
-        maskCtx.lineCap = 'round'; maskCtx.lineJoin = 'round'; maskCtx.strokeStyle = '#fff';
+      const trailLayerCanvas = document.createElement('canvas');
+      trailLayerCanvas.width = canvas.width;
+      trailLayerCanvas.height = canvas.height;
+      const trailCtx = trailLayerCanvas.getContext('2d');
+      const masks = trails.map(({ points }) => {
+        const mask = document.createElement('canvas');
+        mask.width = canvas.width;
+        mask.height = canvas.height;
+        const maskCtx = mask.getContext('2d');
+        if (!maskCtx) return mask;
+        maskCtx.scale(dpr, dpr);
+        maskCtx.fillStyle = '#fff';
+        const pixels = (points || []).map(trailToLngLat).filter(point => point && isVisible(point))
+          .map(point => ({ point, pixel: map.project(point) }))
+          .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
+        maskCtx.lineCap = 'round';
+        maskCtx.lineJoin = 'round';
+        maskCtx.strokeStyle = '#fff';
         for (let i = 1; i < pixels.length; i++) {
           const previous = pixels[i - 1], current = pixels[i];
           if (haversineMeters(previous.point, current.point) >= 80) continue;
           maskCtx.lineWidth = 2 * getPixelRadiusFromMeters(map, current.point, 28);
-          maskCtx.beginPath(); maskCtx.moveTo(previous.pixel.x, previous.pixel.y); maskCtx.lineTo(current.pixel.x, current.pixel.y); maskCtx.stroke();
+          maskCtx.beginPath();
+          maskCtx.moveTo(previous.pixel.x, previous.pixel.y);
+          maskCtx.lineTo(current.pixel.x, current.pixel.y);
+          maskCtx.stroke();
         }
         pixels.forEach(({ point, pixel }) => {
           const radiusPx = getPixelRadiusFromMeters(map, point, 28);
           if (radiusPx < 0.5) return;
-          maskCtx.beginPath(); maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2); maskCtx.fill();
-        });
-        spots.filter(item => isVisible(item.lngLat)).forEach(item => {
-          const pixel = map.project(item.lngLat);
-          const radiusPx = getPixelRadiusFromMeters(map, item.lngLat, item.radiusMeters);
-          if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
-          maskCtx.beginPath(); maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2); maskCtx.fill();
+          maskCtx.beginPath();
+          maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2);
+          maskCtx.fill();
         });
         return mask;
       });
-      const paint = (mask, color, edge, subtractMasks = []) => {
-        const layer = document.createElement('canvas'); layer.width = canvas.width; layer.height = canvas.height;
-        const layerCtx = layer.getContext('2d'); layerCtx.fillStyle = color; layerCtx.fillRect(0, 0, layer.width, layer.height);
-        layerCtx.globalCompositeOperation = 'destination-in'; layerCtx.drawImage(mask, 0, 0);
-        subtractMasks.forEach(other => { layerCtx.globalCompositeOperation = 'destination-out'; layerCtx.drawImage(other, 0, 0); });
-        layerCtx.globalCompositeOperation = 'source-over';
-        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(layer, 0, 0, width, height); ctx.restore();
-        const edgeCanvas = document.createElement('canvas'); edgeCanvas.width = canvas.width; edgeCanvas.height = canvas.height;
-        const edgeCtx = edgeCanvas.getContext('2d');
-        if (edgeCtx) {
-          edgeCtx.filter = 'blur(1px)'; edgeCtx.drawImage(mask, 0, 0); edgeCtx.filter = 'none';
-          edgeCtx.globalCompositeOperation = 'destination-out'; edgeCtx.drawImage(mask, 0, 0);
-          edgeCtx.globalCompositeOperation = 'source-in'; edgeCtx.fillStyle = edge; edgeCtx.fillRect(0, 0, edgeCanvas.width, edgeCanvas.height);
-          ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(edgeCanvas, 0, 0, width, height); ctx.restore();
-        }
-      };
-      masks.forEach((mask, index) => paint(mask, trails[index].color, trails[index].edge, masks.filter((_, otherIndex) => otherIndex !== index)));
 
-      if (masks.length > 1) {
-        const overlapCanvas = document.createElement('canvas');
-        overlapCanvas.width = canvas.width;
-        overlapCanvas.height = canvas.height;
-        const overlapCtx = overlapCanvas.getContext('2d');
-        const peerCanvas = document.createElement('canvas');
-        peerCanvas.width = canvas.width;
-        peerCanvas.height = canvas.height;
-        const peerCtx = peerCanvas.getContext('2d');
-        if (overlapCtx && peerCtx) {
-          peerCtx.globalCompositeOperation = 'source-over';
-          masks.slice(1).forEach(peerMask => peerCtx.drawImage(peerMask, 0, 0));
-          overlapCtx.globalCompositeOperation = 'source-over';
-          overlapCtx.drawImage(masks[0], 0, 0);
-          overlapCtx.globalCompositeOperation = 'source-in';
-          overlapCtx.drawImage(peerCanvas, 0, 0);
-          const anchor = map.project([0, 0]);
-          const axisPoint = map.project([0.00076, 0.00076]);
-          const vx = axisPoint.x - anchor.x;const vy = axisPoint.y - anchor.y;
-          const axisLength = Math.hypot(vx, vy) || 1;
-          const ux = vx / axisLength;
-          const uy = vy / axisLength;
-          const corners = [[0, 0], [width, 0], [0, height], [width, height]];
-          const projections = corners.map(([x, y]) => (x - anchor.x) * ux + (y - anchor.y) * uy);
-          const minProjection = Math.min(...projections);
-          const maxProjection = Math.max(...projections);
-          const cyclePixels = axisLength;
-          const firstCycle = Math.floor(minProjection / cyclePixels) - 1;
-          const lastCycle = Math.ceil(maxProjection / cyclePixels) + 1;
-          const cycleCount = lastCycle - firstCycle + 1;
-          const startDistance = firstCycle * cyclePixels;
-          const endDistance = (lastCycle + 1) * cyclePixels;
-          const rainbow = overlapCtx.createLinearGradient(
-            (anchor.x + ux * startDistance) * dpr, (anchor.y + uy * startDistance) * dpr,
-            (anchor.x + ux * endDistance) * dpr, (anchor.y + uy * endDistance) * dpr
-          );
-          const colors = ['#ff6b8b', '#ffa502', '#ffd32a', '#2ed573', '#1e90ff', '#a55eea'];
-          for (let cycle = 0; cycle <= cycleCount; cycle++) {
-            colors.forEach((color, index) => rainbow.addColorStop(
-              Math.min(1, (cycle + index / colors.length) / cycleCount), color
-            ));
+      if (trailCtx) {
+        masks.forEach((mask, index) => {
+          const layer = document.createElement('canvas');
+          layer.width = canvas.width;
+          layer.height = canvas.height;
+          const layerCtx = layer.getContext('2d');
+          if (!layerCtx) return;
+          layerCtx.fillStyle = trails[index].color;
+          layerCtx.fillRect(0, 0, layer.width, layer.height);
+          layerCtx.globalCompositeOperation = 'destination-in';
+          layerCtx.drawImage(mask, 0, 0);
+          masks.forEach((other, otherIndex) => {
+            if (otherIndex === index) return;
+            layerCtx.globalCompositeOperation = 'destination-out';
+            layerCtx.drawImage(other, 0, 0);
+          });
+          trailCtx.globalCompositeOperation = 'source-over';
+          trailCtx.drawImage(layer, 0, 0);
+        });
+
+        if (masks.length > 1) {
+          const overlap = document.createElement('canvas');
+          overlap.width = canvas.width;
+          overlap.height = canvas.height;
+          const overlapCtx = overlap.getContext('2d');
+          if (overlapCtx) {
+            const peers = document.createElement('canvas');
+            peers.width = canvas.width;
+            peers.height = canvas.height;
+            const peersCtx = peers.getContext('2d');
+            if (peersCtx) {
+              masks.slice(1).forEach(mask => peersCtx.drawImage(mask, 0, 0));
+              overlapCtx.drawImage(masks[0], 0, 0);
+              overlapCtx.globalCompositeOperation = 'source-in';
+              overlapCtx.drawImage(peers, 0, 0);
+              overlapCtx.globalCompositeOperation = 'source-in';
+              const anchor = map.project([0, 0]);
+              const axisPoint = map.project([0.00076, 0.00076]);
+              const vx = axisPoint.x - anchor.x, vy = axisPoint.y - anchor.y;
+              const axisLength = Math.hypot(vx, vy) || 1;
+              const ux = vx / axisLength, uy = vy / axisLength;
+              const corners = [[0, 0], [width, 0], [0, height], [width, height]];
+              const projections = corners.map(([x, y]) => (x - anchor.x) * ux + (y - anchor.y) * uy);
+              const minProjection = Math.min(...projections), maxProjection = Math.max(...projections);
+              const cyclePixels = axisLength;
+              const firstCycle = Math.floor(minProjection / cyclePixels) - 1;
+              const lastCycle = Math.ceil(maxProjection / cyclePixels) + 1;
+              const cycleCount = lastCycle - firstCycle + 1;
+              const rainbow = overlapCtx.createLinearGradient(
+                (anchor.x + ux * firstCycle * cyclePixels) * dpr,
+                (anchor.y + uy * firstCycle * cyclePixels) * dpr,
+                (anchor.x + ux * (lastCycle + 1) * cyclePixels) * dpr,
+                (anchor.y + uy * (lastCycle + 1) * cyclePixels) * dpr
+              );
+              const colors = ['#ff6b8b', '#ffa502', '#ffd32a', '#2ed573', '#1e90ff', '#a55eea'];
+              for (let cycle = 0; cycle <= cycleCount; cycle++) colors.forEach((color, index) =>
+                rainbow.addColorStop(Math.min(1, (cycle + index / colors.length) / cycleCount), color));
+              overlapCtx.globalAlpha = 0.30;
+              overlapCtx.fillStyle = rainbow;
+              overlapCtx.fillRect(0, 0, canvas.width, canvas.height);
+              overlapCtx.globalAlpha = 1;
+              trailCtx.globalCompositeOperation = 'source-over';
+              trailCtx.drawImage(overlap, 0, 0);
+            }
           }
-          overlapCtx.globalCompositeOperation = 'source-in';
-          overlapCtx.globalAlpha = 0.30;
-          overlapCtx.fillStyle = rainbow;
-          overlapCtx.fillRect(0, 0, canvas.width, canvas.height);
-          overlapCtx.globalAlpha = 1;
-          overlapCtx.globalCompositeOperation = 'source-over';
+        }
+
+        const spotLayerCanvas = document.createElement('canvas');
+        spotLayerCanvas.width = canvas.width;
+        spotLayerCanvas.height = canvas.height;
+        const spotCtx = spotLayerCanvas.getContext('2d');
+        const spotIds = new Set(trails.flatMap(trail => trail.clearedIds));
+        if (spotCtx) {
+          spotCtx.scale(dpr, dpr);
+          SPOTS_DATA.filter(spot => spotIds.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
+            const pixel = map.project(spot.lngLat);
+            const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, fogRadiiRef.current[spot.id] ?? 90);
+            if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
+            const owners = trails.reduce((list, trail, index) => trail.clearedIds.includes(spot.id) ? [...list, index] : list, []);
+            spotCtx.globalAlpha = owners.length > 1 ? 0.28 : 1;
+            if (owners.length > 1) {
+              const gradient = spotCtx.createLinearGradient(pixel.x - radiusPx, pixel.y - radiusPx, pixel.x + radiusPx, pixel.y + radiusPx);
+              gradient.addColorStop(0, '#ff9eb5');
+              gradient.addColorStop(0.33, '#ffe38a');
+              gradient.addColorStop(0.66, '#a5f3c5');
+              gradient.addColorStop(1, '#a8c7ff');
+              spotCtx.fillStyle = gradient;
+            } else spotCtx.fillStyle = trails[owners[0]]?.color || trails[0].color;
+            spotCtx.beginPath();
+            spotCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2);
+            spotCtx.fill();
+          });
+          trailCtx.globalCompositeOperation = 'destination-out';
+          spotIds.forEach(id => {
+            const spot = SPOTS_DATA.find(item => item.id === id);
+            if (!spot || !isVisible(spot.lngLat)) return;
+            const pixel = map.project(spot.lngLat);
+            const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, fogRadiiRef.current[id] ?? 90);
+            if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
+            trailCtx.fillStyle = '#000000';
+            trailCtx.beginPath();
+            trailCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2);
+            trailCtx.fill();
+          });
+          trailCtx.globalCompositeOperation = 'source-over';
           ctx.globalCompositeOperation = 'source-over';
-          ctx.drawImage(overlapCanvas, 0, 0, width, height);
-          const overlapEdge = document.createElement('canvas'); overlapEdge.width = canvas.width; overlapEdge.height = canvas.height;
-          const overlapEdgeCtx = overlapEdge.getContext('2d');
-          if (overlapEdgeCtx) {
-            overlapEdgeCtx.filter = 'blur(1.25px)'; overlapEdgeCtx.drawImage(overlapCanvas, 0, 0); overlapEdgeCtx.filter = 'none';
-            overlapEdgeCtx.globalCompositeOperation = 'destination-out'; overlapEdgeCtx.drawImage(overlapCanvas, 0, 0);
-            overlapEdgeCtx.globalCompositeOperation = 'source-in'; overlapEdgeCtx.fillStyle = 'rgba(255, 255, 255, 0.55)'; overlapEdgeCtx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(overlapEdge, 0, 0, width, height);
-          }
+          ctx.drawImage(trailLayerCanvas, 0, 0, width, height);
+          ctx.drawImage(spotLayerCanvas, 0, 0, width, height);
         }
       }
-    }
-    ctx.restore();
+    }    ctx.restore();
     const mainCtx = canvas.getContext('2d');
     if (mainCtx) {
       mainCtx.setTransform(1, 0, 0, 1, 0, 0);
