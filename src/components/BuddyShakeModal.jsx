@@ -4,10 +4,10 @@ import { auth, db } from '../firebase';
 import { normalizeLocation, normalizeLocations, sanitizeBuddyData } from '../utils/buddyData';
 
 const codegen = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
-const makeMember = value => sanitizeBuddyData({ uid: value.uid, nickname: value.nickname, location: normalizeLocation(value.location), visitedLocations: normalizeLocations(value.visitedLocations).slice(-400).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), joinedAt: value.joinedAt || Date.now() });
+const makeMember = value => sanitizeBuddyData({ uid: value.uid, nickname: value.nickname, location: normalizeLocation(value.location), visitedLocations: normalizeLocations(value.visitedLocations).slice(-400).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), clearedSpotIds: value.clearedSpotIds || [], joinedAt: value.joinedAt || Date.now() });
 const inviteLink = roomId => `${window.location.origin}${window.location.pathname}?joinRoom=${encodeURIComponent(roomId)}`;
 
-export default function BuddyShakeModal({ isOpen, uid, nickname, location, visitedLocations = [], currentRoomId, initialJoinRoom, groupInfo, onClose, onPaired, onLeave }) {
+export default function BuddyShakeModal({ isOpen, uid, nickname, location, visitedLocations = [], clearedSpotIds = [], currentRoomId, initialJoinRoom, groupInfo, onClose, onPaired, onLeave }) {
   const [status, setStatus] = useState('シェイクまたは招待コードで、最大3人のグループを作れます。');
   const [roomCode, setRoomCode] = useState('');
   const [myCode, setMyCode] = useState('');
@@ -35,14 +35,14 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
       if (!ids.includes(uid) && ids.length >= 3) throw new Error('このグループは満員です（最大3人）。');
       const members = data.members || {};
       const nextIds = ids.includes(uid) ? ids : [...ids, uid];
-      const self = makeMember({ uid, nickname, location, visitedLocations });
+      const self = makeMember({ uid, nickname, location, visitedLocations, clearedSpotIds });
       if (!ids.includes(uid)) tx.update(roomRef, { participants: nextIds, [`members.${uid}`]: { ...self, lastSeen: Date.now() }, shakeTimestamp: Date.now(), status: 'matched', updatedAt: Date.now() });
       result = { roomId: target, roomCode: data.roomCode || target, hostUid: data.hostUid || ids[0], participants: nextIds, members: { ...members, [uid]: self } };
     });
     localStorage.setItem('tw_active_room_id', target);
     onPairedRef.current(result);
     return result;
-  }, [uid, nickname, location, visitedLocations]);
+  }, [uid, nickname, location, visitedLocations, clearedSpotIds]);
 
   useEffect(() => {
     if (!isOpen || !initialJoinRoom || inviteHandled.current) return;
@@ -58,7 +58,7 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
       const ref = doc(db, 'buddies', candidate);
       if ((await getDoc(ref)).exists()) continue;
       try {
-        await setDoc(ref, sanitizeBuddyData({ roomId: candidate, roomCode: candidate, mode, status: 'waiting', hostUid: uid, shakeTimestamp: Date.now(), participants: [uid], members: { [uid]: makeMember({ uid, nickname, location, visitedLocations }) }, createdAt: Date.now(), updatedAt: Date.now() }));
+        await setDoc(ref, sanitizeBuddyData({ roomId: candidate, roomCode: candidate, mode, status: 'waiting', hostUid: uid, shakeTimestamp: Date.now(), participants: [uid], members: { [uid]: makeMember({ uid, nickname, location, visitedLocations, clearedSpotIds }) }, createdAt: Date.now(), updatedAt: Date.now() }));
         roomId = candidate;
         break;
       } catch (error) {
@@ -68,9 +68,9 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
     if (!roomId) throw new Error('グループを作成できませんでした。もう一度お試しください。');
     localStorage.setItem('tw_active_room_id', roomId);
     setMyCode(roomId);
-    onPairedRef.current({ roomId, roomCode: roomId, hostUid: uid, participants: [uid], members: { [uid]: makeMember({ uid, nickname, location, visitedLocations }) } });
+    onPairedRef.current({ roomId, roomCode: roomId, hostUid: uid, participants: [uid], members: { [uid]: makeMember({ uid, nickname, location, visitedLocations, clearedSpotIds }) } });
     return roomId;
-  }, [uid, nickname, location, visitedLocations]);
+  }, [uid, nickname, location, visitedLocations, clearedSpotIds]);
 
   const searchNearby = useCallback(async () => {
     if (!uid || busy.current) return;

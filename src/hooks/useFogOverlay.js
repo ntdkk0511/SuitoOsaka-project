@@ -230,14 +230,15 @@ export function useFogOverlay({
     ctx.globalCompositeOperation = 'source-over';
     if (buddyActive) {
       const trails = [
-        { points: ownVisitedLocations, color: 'rgba(59, 130, 246, 0.14)', edge: 'rgba(59, 130, 246, 0.42)' },
+        { points: ownVisitedLocations, spots: clearedSpotsData, color: 'rgba(59, 130, 246, 0.14)', edge: 'rgba(59, 130, 246, 0.42)' },
         ...peerTrails.map(peer => ({
           points: peer.points,
+          spots: SPOTS_DATA.filter(spot => (peer.clearedSpotIds || []).includes(spot.id)).map(spot => ({ lngLat: spot.lngLat, radiusMeters: 90 })),
           color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.16)',
           edge: peer.color === 'green' ? 'rgba(34, 197, 94, 0.45)' : 'rgba(239, 68, 68, 0.45)'
         }))
       ];
-      const masks = trails.map(({ points }) => {
+      const masks = trails.map(({ points, spots = [] }) => {
         const mask = document.createElement('canvas'); mask.width = canvas.width; mask.height = canvas.height;
         const maskCtx = mask.getContext('2d'); maskCtx.scale(dpr, dpr); maskCtx.fillStyle = '#fff';
         const pixels = (points || []).map(trailToLngLat).filter(point => point && isVisible(point)).map(point => ({ point, pixel: map.project(point) })).filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
@@ -251,6 +252,12 @@ export function useFogOverlay({
         pixels.forEach(({ point, pixel }) => {
           const radiusPx = getPixelRadiusFromMeters(map, point, 28);
           if (radiusPx < 0.5) return;
+          maskCtx.beginPath(); maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2); maskCtx.fill();
+        });
+        spots.filter(item => isVisible(item.lngLat)).forEach(item => {
+          const pixel = map.project(item.lngLat);
+          const radiusPx = getPixelRadiusFromMeters(map, item.lngLat, item.radiusMeters);
+          if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
           maskCtx.beginPath(); maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2); maskCtx.fill();
         });
         return mask;

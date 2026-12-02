@@ -204,7 +204,8 @@ export default function App() {
       color: index % 2 === 0 ? 'red' : 'green',
       points: normalizeLocations(peer.visitedLocations).length
         ? normalizeLocations(peer.visitedLocations)
-        : (normalizeLocation(peer.location) ? [normalizeLocation(peer.location)] : [])
+        : (normalizeLocation(peer.location) ? [normalizeLocation(peer.location)] : []),
+      clearedSpotIds: Array.isArray(peer.clearedSpotIds) ? peer.clearedSpotIds : (Array.isArray(peer.clearedSpots) ? peer.clearedSpots : [])
     })) || [],
     cruisedLocations,
     userLocation,
@@ -389,9 +390,9 @@ export default function App() {
     if (!buddy?.roomId || !user?.uid) return;
     const now = Date.now();
     const trail = normalizeLocations(visitedLocations).slice(-300).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) }));
-    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(normalizeLocation(userLocation) ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: trail, updatedAt: now }))
+    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(normalizeLocation(userLocation) ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: trail, [`members.${user.uid}.clearedSpotIds`]: clearedSpots, updatedAt: now }))
       .catch(error => console.error('Buddy trail sync failed', error));
-  }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations]);
+  }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations, clearedSpots]);
 
   useEffect(() => {
     if (!showLiquidLoader) return;
@@ -979,7 +980,7 @@ export default function App() {
             onStartCruise={startCruise}
           />
 
-          <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} initialJoinRoom={initialJoinRoom} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
+          <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} initialJoinRoom={initialJoinRoom} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} clearedSpotIds={clearedSpots} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
 
           {activeTab === 'rewards' && showCouponHistory && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3>使用済み・有効なクーポン</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>再表示：{coupon.title}</button>)}<button onClick={()=>setShowCouponHistory(false)}>閉じる</button></div></div>}
           {showQuiz && (
