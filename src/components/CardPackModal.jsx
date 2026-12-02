@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-function UkiyoePlaceholder({ spot, className = '' }) {
+function UkiyoePlaceholder({ spot, className = '', containerStyle, photoStyle }) {
   const [imageFailed, setImageFailed] = useState(false);
-  return <div className={`ukiyoe-placeholder ${className}`}>
-    {!imageFailed && spot.ukiyoeImage && <img className="ukiyoe-photo" src={spot.ukiyoeImage} alt={`${spot.name}の浮世絵`} onError={() => setImageFailed(true)} />}
+  return <div className={`ukiyoe-placeholder ${className}`} style={containerStyle}>
+    {!imageFailed && spot.ukiyoeImage && <img className="ukiyoe-photo" style={photoStyle} src={spot.ukiyoeImage} alt={`${spot.name}の浮世絵`} onError={() => setImageFailed(true)} />}
     <svg className={imageFailed || !spot.ukiyoeImage ? '' : 'ukiyoe-fallback'} viewBox="0 0 240 300" role="img" aria-label={`${spot.name}の水辺のイラスト`}><defs><linearGradient id="ukiyoe-sky" x2="0" y2="1"><stop stopColor="#dff4f5"/><stop offset="1" stopColor="#f7efe1"/></linearGradient></defs><rect width="240" height="300" fill="url(#ukiyoe-sky)"/><circle cx="179" cy="62" r="26" fill="#d99b72" opacity=".7"/><path d="M0 194 Q45 170 88 192 T174 188 T240 191 V300 H0Z" fill="#80cfe3"/><path d="M0 222 Q58 204 112 222 T240 220 V300 H0Z" fill="#287f9b"/><path d="M26 185 L44 115 62 185 M152 188 L174 102 198 188" fill="#f8f5ee" stroke="#795e51" strokeWidth="5"/><path d="M12 186 H80 M136 188 H215" stroke="#795e51" strokeWidth="7"/></svg>
   </div>;
 }
