@@ -25,6 +25,7 @@ import { useStepCounter } from './hooks/useStepCounter';
 import { canClaimSpotPoints, recordSpotClaim } from './utils/cooldown';
 import { calculateSpeedKmH, isValidWaterBusSpeed } from './utils/waterRoute';
 import { isUsableCoordinate, locationForMap, mapCoordinate, normalizeLocation, normalizeLocations, sanitizeBuddyData } from './utils/buddyData';
+import { playSpotArrivalFeedback } from './utils/feedbackSound';
 
 const isWaterBusPier = (spot) => Boolean(spot && (
   spot.id === 'osaka-castle-pier' ||
@@ -242,9 +243,13 @@ export default function App() {
   const canAttemptMission = !distanceLimitEnabled || currentSpotDistance.isNear;
   const remainingMissionDistance = currentSpotDistance.distance === null ? null : Math.max(0, currentSpotDistance.distance - challengeRadius);
   const isNearCurrentSpot = currentSpotDistance.isNear;
+  const autoOpenedSpotRef = useRef(null);
 
   useEffect(() => {
-    if (!userLocation) return;
+    if (!userLocation) {
+      autoOpenedSpotRef.current = null;
+      return;
+    }
     const nearSpot = SPOTS_DATA.filter(spot => !distanceLimitEnabled || !spot.testOnly).find((spot) => {
       const { isNear } = isWithinRadius(userLocation, spot.lngLat, 40);
       return isNear;
@@ -252,8 +257,14 @@ export default function App() {
 
     if (nearSpot) {
       setSelectedSpotId(nearSpot.id);
+      if (!clearedSpots.includes(nearSpot.id) && autoOpenedSpotRef.current !== nearSpot.id) {
+        playSpotArrivalFeedback();
+      }
+      autoOpenedSpotRef.current = nearSpot.id;
+    } else {
+      autoOpenedSpotRef.current = null;
     }
-  }, [userLocation, buddy, distanceLimitEnabled]);
+  }, [userLocation, buddy, distanceLimitEnabled, clearedSpots]);
 
   const shouldShowDock = (isManuallySelected || isNearCurrentSpot) && !dockDismissed;
 

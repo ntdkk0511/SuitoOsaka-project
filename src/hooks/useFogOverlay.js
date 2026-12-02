@@ -230,10 +230,11 @@ export function useFogOverlay({
     ctx.globalCompositeOperation = 'source-over';
     if (buddyActive) {
       const trails = [
-        { points: ownVisitedLocations, color: 'rgba(59, 130, 246, 0.28)' },
+        { points: ownVisitedLocations, color: 'rgba(59, 130, 246, 0.14)', edge: 'rgba(59, 130, 246, 0.42)' },
         ...peerTrails.map(peer => ({
           points: peer.points,
-          color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.36)' : 'rgba(239, 68, 68, 0.36)'
+          color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.16)',
+          edge: peer.color === 'green' ? 'rgba(34, 197, 94, 0.45)' : 'rgba(239, 68, 68, 0.45)'
         }))
       ];
       const masks = trails.map(({ points }) => {
@@ -254,15 +255,23 @@ export function useFogOverlay({
         });
         return mask;
       });
-      const paint = (mask, color, subtractMasks = []) => {
+      const paint = (mask, color, edge, subtractMasks = []) => {
         const layer = document.createElement('canvas'); layer.width = canvas.width; layer.height = canvas.height;
         const layerCtx = layer.getContext('2d'); layerCtx.fillStyle = color; layerCtx.fillRect(0, 0, layer.width, layer.height);
         layerCtx.globalCompositeOperation = 'destination-in'; layerCtx.drawImage(mask, 0, 0);
         subtractMasks.forEach(other => { layerCtx.globalCompositeOperation = 'destination-out'; layerCtx.drawImage(other, 0, 0); });
         layerCtx.globalCompositeOperation = 'source-over';
         ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(layer, 0, 0, width, height); ctx.restore();
+        const edgeCanvas = document.createElement('canvas'); edgeCanvas.width = canvas.width; edgeCanvas.height = canvas.height;
+        const edgeCtx = edgeCanvas.getContext('2d');
+        if (edgeCtx) {
+          edgeCtx.filter = 'blur(1px)'; edgeCtx.drawImage(mask, 0, 0); edgeCtx.filter = 'none';
+          edgeCtx.globalCompositeOperation = 'destination-out'; edgeCtx.drawImage(mask, 0, 0);
+          edgeCtx.globalCompositeOperation = 'source-in'; edgeCtx.fillStyle = edge; edgeCtx.fillRect(0, 0, edgeCanvas.width, edgeCanvas.height);
+          ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(edgeCanvas, 0, 0, width, height); ctx.restore();
+        }
       };
-      masks.forEach((mask, index) => paint(mask, trails[index].color, masks.filter((_, otherIndex) => otherIndex !== index)));
+      masks.forEach((mask, index) => paint(mask, trails[index].color, trails[index].edge, masks.filter((_, otherIndex) => otherIndex !== index)));
 
       if (masks.length > 1) {
         const overlapCanvas = document.createElement('canvas');
@@ -300,20 +309,28 @@ export function useFogOverlay({
             (anchor.x + ux * startDistance) * dpr, (anchor.y + uy * startDistance) * dpr,
             (anchor.x + ux * endDistance) * dpr, (anchor.y + uy * endDistance) * dpr
           );
-          const colors = ['#ff7eb3', '#ffbe76', '#fff275', '#7bed9f', '#70a1ff', '#a29bfe'];
+          const colors = ['#ff6b8b', '#ffa502', '#ffd32a', '#2ed573', '#1e90ff', '#a55eea'];
           for (let cycle = 0; cycle <= cycleCount; cycle++) {
             colors.forEach((color, index) => rainbow.addColorStop(
               Math.min(1, (cycle + index / colors.length) / cycleCount), color
             ));
           }
           overlapCtx.globalCompositeOperation = 'source-in';
-          overlapCtx.globalAlpha = 0.78;
+          overlapCtx.globalAlpha = 0.30;
           overlapCtx.fillStyle = rainbow;
           overlapCtx.fillRect(0, 0, canvas.width, canvas.height);
           overlapCtx.globalAlpha = 1;
           overlapCtx.globalCompositeOperation = 'source-over';
           ctx.globalCompositeOperation = 'source-over';
           ctx.drawImage(overlapCanvas, 0, 0, width, height);
+          const overlapEdge = document.createElement('canvas'); overlapEdge.width = canvas.width; overlapEdge.height = canvas.height;
+          const overlapEdgeCtx = overlapEdge.getContext('2d');
+          if (overlapEdgeCtx) {
+            overlapEdgeCtx.filter = 'blur(1.25px)'; overlapEdgeCtx.drawImage(overlapCanvas, 0, 0); overlapEdgeCtx.filter = 'none';
+            overlapEdgeCtx.globalCompositeOperation = 'destination-out'; overlapEdgeCtx.drawImage(overlapCanvas, 0, 0);
+            overlapEdgeCtx.globalCompositeOperation = 'source-in'; overlapEdgeCtx.fillStyle = 'rgba(255, 255, 255, 0.55)'; overlapEdgeCtx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(overlapEdge, 0, 0, width, height);
+          }
         }
       }
     }
