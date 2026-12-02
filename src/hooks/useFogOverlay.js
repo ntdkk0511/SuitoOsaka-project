@@ -145,11 +145,15 @@ export function useFogOverlay({
       return lat <= north && lat >= south && lng <= east && lng >= west;
     };
 
+    const officialSpotIds = new Set(SPOTS_DATA.map(spot => spot.id));
+    const isOfficialCleared = ids => new Set((Array.isArray(ids) ? ids : [])
+      .filter(id => typeof id === 'string' && officialSpotIds.has(id)));
+    const clearedIds = isOfficialCleared(clearedSpots);
     const clearedSpotsData = SPOTS_DATA
-      .filter(spot => clearedSpots.includes(spot.id))
+      .filter(spot => clearedIds.has(spot.id))
       .map(spot => ({
         lngLat: spot.lngLat,
-        radiusMeters: fogRadiiRef.current[spot.id] ?? 90
+        radiusMeters: 80
       }));
 
     const isWalkingWater = lngLat => {
@@ -161,20 +165,12 @@ export function useFogOverlay({
       : point && Number.isFinite(Number(point.lng)) && Number.isFinite(Number(point.lat))
         ? [Number(point.lng), Number(point.lat)]
         : null;
-    const buddyTrailRevealPoints = buddyActive
+    const walkingTracks = buddyActive
       ? [
-          ...(ownVisitedLocations || []),
-          ...peerTrails.flatMap(peer => peer.points || [])
-        ].map(trailToLngLat)
-          .filter(lngLat => lngLat && isVisible(lngLat) && !isWalkingWater(lngLat))
-          .map(lngLat => ({ lngLat, radiusMeters: 28 }))
-      : [];
-    const walkingPoints = (visitedLocations || [])
-      .filter(lngLat => !isWalkingWater(lngLat))
-      .map(lngLat => ({
-      lngLat,
-      radiusMeters: 28
-    }));
+          { points: ownVisitedLocations || [] },
+          ...peerTrails.map(peer => ({ points: peer.points || [] }))
+        ]
+      : [{ points: visitedLocations || [] }];
 
     const cruisingPoints = (cruisedLocations || []).map(lngLat => ({
       lngLat,
@@ -190,8 +186,6 @@ export function useFogOverlay({
 
     const allRevealPoints = [
       ...clearedSpotsData,
-      ...walkingPoints,
-      ...buddyTrailRevealPoints,
       ...cruisingPoints,
       ...currentLocPoint
     ].filter(item => isVisible(item.lngLat)
@@ -201,6 +195,32 @@ export function useFogOverlay({
 
     // 2. クリア済み・歩行軌跡・現在地の霧を円形グラデーションでくり抜く
     ctx.globalCompositeOperation = 'destination-out';
+
+    // Punch walking paths as continuous 28 m bands instead of one circle per sample.
+    for (const track of walkingTracks) {
+      const pixels = (track.points || [])
+        .map(trailToLngLat)
+        .filter(point => point && isVisible(point) && !isWalkingWater(point))
+        .map(point => ({ point, pixel: map.project(point) }))
+        .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
+      ctx.strokeStyle = 'rgba(0, 0, 0, 1)';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 1; i < pixels.length; i++) {
+        const previous = pixels[i - 1];
+        const current = pixels[i];
+        if (haversineMeters(previous.point, current.point) >= 80) continue;
+        const midpoint = [
+          (previous.point[0] + current.point[0]) / 2,
+          (previous.point[1] + current.point[1]) / 2
+        ];
+        ctx.lineWidth = 2 * getPixelRadiusFromMeters(map, midpoint, 28);
+        ctx.beginPath();
+        ctx.moveTo(previous.pixel.x, previous.pixel.y);
+        ctx.lineTo(current.pixel.x, current.pixel.y);
+        ctx.stroke();
+      }
+    }
 
     for (const item of allRevealPoints) {
       const pixelPos = map.project(item.lngLat);
@@ -230,10 +250,10 @@ export function useFogOverlay({
     ctx.globalCompositeOperation = 'source-over';
     if (buddyActive) {
       const trails = [
-        { points: ownVisitedLocations, clearedIds: clearedSpots || [], color: 'rgba(59, 130, 246, 0.16)' },
+        { points: ownVisitedLocations, clearedIds: [...clearedIds], color: 'rgba(59, 130, 246, 0.16)' },
         ...peerTrails.map(peer => ({
           points: peer.points,
-          clearedIds: peer.clearedSpotIds || [],
+          clearedIds: [...isOfficialCleared(peer.clearedSpotIds)],
           color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.18)' : 'rgba(239, 68, 68, 0.18)'
         }))
       ];
@@ -258,19 +278,16 @@ export function useFogOverlay({
         for (let i = 1; i < pixels.length; i++) {
           const previous = pixels[i - 1], current = pixels[i];
           if (haversineMeters(previous.point, current.point) >= 80) continue;
-          maskCtx.lineWidth = 2 * getPixelRadiusFromMeters(map, current.point, 28);
+          const midpoint = [
+            (previous.point[0] + current.point[0]) / 2,
+            (previous.point[1] + current.point[1]) / 2
+          ];
+          maskCtx.lineWidth = 2 * getPixelRadiusFromMeters(map, midpoint, 28);
           maskCtx.beginPath();
           maskCtx.moveTo(previous.pixel.x, previous.pixel.y);
           maskCtx.lineTo(current.pixel.x, current.pixel.y);
           maskCtx.stroke();
         }
-        pixels.forEach(({ point, pixel }) => {
-          const radiusPx = getPixelRadiusFromMeters(map, point, 28);
-          if (radiusPx < 0.5) return;
-          maskCtx.beginPath();
-          maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2);
-          maskCtx.fill();
-        });
         return mask;
       });
 
@@ -350,7 +367,7 @@ export function useFogOverlay({
           spotCtx.scale(dpr, dpr);
           SPOTS_DATA.filter(spot => spotIds.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
             const pixel = map.project(spot.lngLat);
-            const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, fogRadiiRef.current[spot.id] ?? 90);
+            const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, 80);
             if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
             const owners = trails.reduce((list, trail, index) => trail.clearedIds.includes(spot.id) ? [...list, index] : list, []);
             spotCtx.globalAlpha = owners.length > 1 ? 0.28 : 1;
@@ -371,7 +388,7 @@ export function useFogOverlay({
             const spot = SPOTS_DATA.find(item => item.id === id);
             if (!spot || !isVisible(spot.lngLat)) return;
             const pixel = map.project(spot.lngLat);
-            const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, fogRadiiRef.current[id] ?? 90);
+            const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, 80);
             if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
             trailCtx.fillStyle = '#000000';
             trailCtx.beginPath();

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as mapboxgl from 'mapbox-gl/esm';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
@@ -152,7 +152,6 @@ export default function App() {
   const [ranking, setRanking] = useState([]);
   const [showBuddyModal, setShowBuddyModal] = useState(false);
   const [buddy, setBuddy] = useState(null);
-  const [buddyTrail, setBuddyTrail] = useState([]);
   const [initialJoinRoom, setInitialJoinRoom] = useState('');
 
   const isAppLoading = showSplash || showLiquidLoader;
@@ -182,22 +181,22 @@ export default function App() {
   }, [steps]);
 
   const { visitedLocations, setVisitedLocations, cruisedLocations } = useVisitedLocations(userLocation, isCruising, mapRef);
+  const officialSpotIds = useMemo(() => new Set(SPOTS_DATA.map(spot => spot.id)), []);
+  const clearedCheckpointIds = useMemo(() => [...new Set((Array.isArray(clearedSpots) ? clearedSpots : [])
+    .filter(id => typeof id === 'string' && officialSpotIds.has(id)))], [clearedSpots, officialSpotIds]);
 
   const fogRadiiRef = useRef({
-    'central-hall': clearedSpots.includes('central-hall') ? 90 : 0,
-    'nakanishima-park': clearedSpots.includes('nakanishima-park') ? 90 : 0,
-    'osaka-castle-pier': clearedSpots.includes('osaka-castle-pier') ? 90 : 0
+    'central-hall': clearedSpots.includes('central-hall') ? 80 : 0,
+    'nakanishima-park': clearedSpots.includes('nakanishima-park') ? 80 : 0,
+    'osaka-castle-pier': clearedSpots.includes('osaka-castle-pier') ? 80 : 0
   });
 
   // 霧の表示を更新
-  const sharedTrail = buddy?.roomId
-    ? [...new Map([...visitedLocations, ...buddyTrail].map(point => [`${point[0]}:${point[1]}`, point])).values()]
-    : visitedLocations;
   const { updateFogPosition } = useFogOverlay({
     mapRef,
     fogOverlayRef,
     clearedSpots,
-    visitedLocations: sharedTrail,
+    visitedLocations,
     ownVisitedLocations: visitedLocations,
     peerTrails: buddy?.peers?.map((peer, index) => ({
       uid: peer.uid,
@@ -205,7 +204,8 @@ export default function App() {
       points: normalizeLocations(peer.visitedLocations).length
         ? normalizeLocations(peer.visitedLocations)
         : (normalizeLocation(peer.location) ? [normalizeLocation(peer.location)] : []),
-      clearedSpotIds: Array.isArray(peer.clearedSpotIds) ? peer.clearedSpotIds : (Array.isArray(peer.clearedSpots) ? peer.clearedSpots : [])
+      clearedSpotIds: (Array.isArray(peer.clearedSpotIds) ? peer.clearedSpotIds : (Array.isArray(peer.clearedSpots) ? peer.clearedSpots : []))
+        .filter(id => typeof id === 'string' && officialSpotIds.has(id))
     })) || [],
     cruisedLocations,
     userLocation,
@@ -303,10 +303,10 @@ export default function App() {
   }, [profileLoaded, user?.uid]);
 
   useEffect(() => {
-    if (!buddy?.roomId || !user?.uid || auth.currentUser?.uid !== user.uid) { setBuddyTrail([]); return undefined; }
+    if (!buddy?.roomId || !user?.uid || auth.currentUser?.uid !== user.uid) return undefined;
     const roomRef = doc(db, 'buddies', buddy.roomId);
     const unsubscribe = onSnapshot(roomRef, snapshot => {
-      if (!snapshot.exists()) { localStorage.removeItem('tw_active_room_id'); setBuddy(null); setBuddyTrail([]); return; }
+      if (!snapshot.exists()) { localStorage.removeItem('tw_active_room_id'); setBuddy(null); return; }
       const data = snapshot.data();
       const peers = (data.participants || []).filter(id => id !== user?.uid).map(id => data.members?.[id]).filter(Boolean);
       const host = data.members?.[data.hostUid];
@@ -343,13 +343,11 @@ export default function App() {
       }
       if (!snapshot.exists() || !(data.participants || []).includes(user.uid)) {
         localStorage.removeItem('tw_active_room_id');
-        setBuddy(null); setBuddyTrail([]);
+        setBuddy(null);
         return;
       }
       const peer = peers[0];
       setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...(peer || {}), hostUid: data.hostUid || data.participants?.[0], peers, participants: data.participants || [], members: data.members || {}, roomCode: data.roomCode || buddy.roomId, location: locationForMap(peer?.location), roomId: buddy.roomId } : current);
-      const sharedPoints = peers.flatMap(member => normalizeLocations(member.visitedLocations)).concat(normalizeLocations(data.visitedLocations));
-      setBuddyTrail([...new Map(sharedPoints.map(point => [`${point.lng}:${point.lat}`, [point.lng, point.lat]])).values()]);
     }, error => {
       if (error.code !== 'permission-denied') console.error('Buddy room listener failed', error);
     });
@@ -390,9 +388,9 @@ export default function App() {
     if (!buddy?.roomId || !user?.uid) return;
     const now = Date.now();
     const trail = normalizeLocations(visitedLocations).slice(-300).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) }));
-    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(normalizeLocation(userLocation) ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: trail, [`members.${user.uid}.clearedSpotIds`]: clearedSpots, updatedAt: now }))
+    updateDoc(doc(db, 'buddies', buddy.roomId), sanitizeBuddyData({ [`members.${user.uid}.uid`]: user.uid, [`members.${user.uid}.nickname`]: nickname, ...(normalizeLocation(userLocation) ? { [`members.${user.uid}.location`]: normalizeLocation(userLocation) } : {}), [`members.${user.uid}.visitedLocations`]: trail, [`members.${user.uid}.clearedSpotIds`]: clearedCheckpointIds, updatedAt: now }))
       .catch(error => console.error('Buddy trail sync failed', error));
-  }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations, clearedSpots]);
+  }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations, clearedCheckpointIds]);
 
   useEffect(() => {
     if (!showLiquidLoader) return;
