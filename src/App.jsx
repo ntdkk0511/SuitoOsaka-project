@@ -48,6 +48,7 @@ import { CruiseCameraModal, CruiseGiftModal, CRUISE_SPOTS } from './components/C
 import { getDistanceMeters } from './utils/waterRoute';
 import CardPackModal from './components/CardPackModal';
 import BuddyShakeModal from './components/BuddyShakeModal';
+import RankRosette from './components/RankRosette';
 
 mapboxgl.setAccessToken(import.meta.env.VITE_MAPBOX_TOKEN);
 
@@ -900,9 +901,12 @@ export default function App() {
             {/* ランキングタブ */}
             {activeTab === 'ranking' && (
               <div className="leaderboard">
-                <style>{`.leaderboard{max-width:520px;margin:0 auto;padding:20px 16px 28px}.leaderboard h2{letter-spacing:.02em}.leaderboard .leader-row{background:linear-gradient(140deg,rgba(255,255,255,.88),rgba(240,249,255,.68));border:1px solid rgba(255,255,255,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 9px 22px rgba(3,105,161,.1),inset 0 1px 0 #fff;transition:transform .2s,box-shadow .2s}.leaderboard .leader-row:hover{transform:translateY(-1px);box-shadow:0 13px 26px rgba(3,105,161,.15)}.leaderboard .leader-row.me{background:linear-gradient(135deg,rgba(224,242,254,.96),rgba(186,230,253,.76));border-color:rgba(125,211,252,.9);box-shadow:0 8px 24px rgba(2,132,199,.16),inset 0 1px 0 #fff}.leaderboard .leader-rank{box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}.leaderboard h2{margin:0 0 16px;color:#075985;font-size:22px}.leader-list{display:flex;flex-direction:column;gap:9px}.leader-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;background:#fff;border:1px solid #dbeafe;border-radius:16px;box-shadow:0 4px 12px #0369a10b}.leader-row.me{background:#e0f2fe;border-color:#7dd3fc;box-shadow:0 5px 16px #0284c71c}.leader-rank{min-width:52px;height:36px;padding:6px 10px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#f1f5f9;color:#475569;font-weight:800;flex:none;flex-shrink:0;white-space:nowrap}.leader-rank.gold{background:#fef3c7;color:#b45309}.leader-rank.silver{background:#e2e8f0;color:#475569}.leader-rank.bronze{background:#ffedd5;color:#9a3412}.leader-name{min-width:0;flex:1;font-weight:700;color:#0c4a6e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.leader-score{flex-shrink:0;color:#0284c7;font-weight:800;white-space:nowrap}.you-badge{flex-shrink:0;white-space:nowrap;padding:4px 8px;border-radius:99px;background:#bae6fd;color:#0369a1;font-size:10px;font-weight:800}`}</style>
                 <h2>スコアランキング</h2>
-                <div className="leader-list">{ranking.map((item,index)=>{const isMe=Boolean(user?.uid)&&item.uid===user.uid;const medal=['🥇','🥈','🥉'][index];return <div key={item.id||item.uid||index} className={'leader-row'+(isMe?' me':'')}><span className={'leader-rank'+(index===0?' gold':index===1?' silver':index===2?' bronze':'')}>{index<3?'👑 '+(index+1):index+1}</span><span className="leader-name">{item.nickname||'名無し'}</span>{isMe&&<span className="you-badge">あなた</span>}<span className="leader-score">{item.score||0} pt</span></div>})}</div>
+                <div className="leader-list">{ranking.map((item,index)=>{const rank=index+1;const isMe=Boolean(user?.uid)&&item.uid===user.uid;return <div key={item.id||item.uid||index} className={`leader-row ${rank<=3?`leader-row-podium podium-${rank}`:'leader-row-standard'}${isMe?' me':''}`}>
+                  {rank<=3&&<span className="leader-medal"><RankRosette rank={rank} /></span>}
+                  <span className="leader-rank">{rank}</span><span className="leader-name" title={item.nickname||'名無し'}>{item.nickname||'名無し'}</span>{isMe&&<span className="you-badge">あなた</span>}<span className="leader-score">{Number(item.score||0).toLocaleString()} <small>pt</small></span>
+                  {rank>3&&<svg className="leader-ornament" viewBox="0 0 96 58" aria-hidden="true"><path d="M4 45C19 41 20 23 34 23c9 0 8 12 17 11 10-1 12-17 23-17 6 0 8 5 17 2M29 47c11-8 12-19 20-19m18 10c7-1 11-8 16-14"/><path d="m82 8 1.4 3.2 3.6.3-2.8 2.2.9 3.5-3.1-1.9-3 1.9.8-3.5-2.7-2.2 3.5-.3zM56 7l1 2.2 2.4.2-1.8 1.5.6 2.3-2.2-1.3-2 1.3.5-2.3-1.8-1.5 2.4-.2z"/><circle cx="16" cy="18" r="1.5"/><circle cx="91" cy="32" r="1.2"/></svg>}
+                </div>})}</div>
               </div>
             )}
             {/* マイページタブ */}
