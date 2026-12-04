@@ -73,7 +73,7 @@ export default function WaterBusQRModal({ isOpen, onClose, onStartCruise }) {
 
   useEffect(() => {
     if (!isOpen || !isBoardingComplete) return undefined;
-    const timer = window.setTimeout(() => onCloseRef.current?.(), 2400);
+    const timer = window.setTimeout(() => onCloseRef.current?.(), 3400);
     return () => window.clearTimeout(timer);
   }, [isOpen, isBoardingComplete]);
 
@@ -89,23 +89,23 @@ export default function WaterBusQRModal({ isOpen, onClose, onStartCruise }) {
     <div role="dialog" aria-modal="true" aria-label="水上バスチェックイン" className="waterbus-checkin-overlay">
       <section className={`waterbus-checkin-card${isBoardingComplete ? ' boarding-complete' : ''}`}>
         <svg className="waterbus-waves waterbus-wave-back" viewBox="0 0 2400 260" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 90 C150 20 250 150 400 88 S650 30 800 90 1050 150 1200 78 V260 H0Z" />
-          <path d="M0 90 C150 20 250 150 400 88 S650 30 800 90 1050 150 1200 78 V260 H0Z" transform="translate(1200 0)" />
+          <path d="M0 96 C150 82 250 112 400 96 S650 82 800 96 1050 112 1200 94 V260 H0Z" />
+          <path d="M0 96 C150 82 250 112 400 96 S650 82 800 96 1050 112 1200 94 V260 H0Z" transform="translate(1200 0)" />
         </svg>
         <svg className="waterbus-waves waterbus-wave-front" viewBox="0 0 2400 260" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 112 C130 72 250 172 390 112 S650 58 790 112 1040 170 1200 106 V260 H0Z" />
-          <path d="M0 112 C130 72 250 172 390 112 S650 58 790 112 1040 170 1200 106 V260 H0Z" transform="translate(1200 0)" />
+          <path d="M0 116 C130 106 250 128 390 116 S650 103 790 116 1040 130 1200 114 V260 H0Z" />
+          <path d="M0 116 C130 106 250 128 390 116 S650 103 790 116 1040 130 1200 114 V260 H0Z" transform="translate(1200 0)" />
         </svg>
 
+        {!isBoardingComplete && <button className="waterbus-checkin-close" type="button" onClick={() => onCloseRef.current?.()} aria-label="閉じる">×</button>}
         <div className={`waterbus-boarding-ui${isBoardingComplete ? ' boarding-ui-exit' : ''}`} aria-hidden={isBoardingComplete}>
-          <button className="waterbus-checkin-close" type="button" onClick={() => onCloseRef.current?.()} aria-label="閉じる">×</button>
           <header className="waterbus-checkin-heading">
             <span>大阪水上バス</span>
             <h2>AQUALINER</h2>
           </header>
           <div className={`waterbus-finder${active ? ' finder-active' : ''}`}>
             <div className="waterbus-finder-corners" aria-hidden="true"><i /><i /><i /><i /></div>
-            {active ? <div id="qr-reader" className="waterbus-camera-view" /> : <div className="waterbus-finder-placeholder"><span className="waterbus-qr-glyph" aria-hidden="true">▦</span><span>乗船券のQRコードを読み込む</span></div>}
+            {active ? <div id="qr-reader" className="waterbus-camera-view" /> : <div className="waterbus-finder-placeholder"><svg className="waterbus-qr-glyph" viewBox="0 0 64 64" aria-hidden="true"><path d="M5 5h20v20H5zM10 10v10h10V10zM39 5h20v20H39zM44 10v10h10V10zM5 39h20v20H5zM10 44v10h10V44zM33 5h4v8h-4zM29 17h8v4h-8zM33 25h4v8h-4zM29 33h8v4h-8zM41 33h6v6h-6zM51 31h8v4h-8zM29 41h4v8h-4zM37 43h8v4h-8zM49 41h4v8h-4zM33 53h8v4h-8zM45 51h4v8h-4zM53 53h6v6h-6z" fill="currentColor" fillRule="evenodd" /></svg><span>乗船券のQRコードを読み込む</span></div>}
             {active && <div className="waterbus-scan-line" aria-hidden="true" />}
           </div>
           {error && <p className="waterbus-checkin-error" role="alert">{error}</p>}
@@ -116,7 +116,6 @@ export default function WaterBusQRModal({ isOpen, onClose, onStartCruise }) {
               <button type="button" className="waterbus-primary-button" onClick={begin}>カメラでQRスキャンを開始</button>
             )}
             <button type="button" className="waterbus-test-button" onClick={completeBoarding}>【テスト用】ワンタップで乗船</button>
-            <button type="button" className="waterbus-cancel-button" onClick={() => onCloseRef.current?.()}>キャンセル</button>
           </div>
         </div>
 
@@ -151,22 +150,23 @@ const waterBusModalStyles = `
 .waterbus-boarding-ui{position:relative;z-index:1;transition:opacity .28s ease,transform .28s ease}
 .waterbus-boarding-ui.boarding-ui-exit{opacity:0;transform:translateY(-8px) scale(.97);pointer-events:none}
 .waterbus-waves{position:absolute;z-index:-1;left:0;bottom:0;width:200%;height:48%;pointer-events:none}
-.waterbus-wave-back{fill:rgba(2,136,209,.35);animation:waterbus-wave-drift 13s linear infinite}
-.waterbus-wave-front{bottom:-3%;fill:rgba(255,255,255,.55);filter:drop-shadow(0 -2px 4px rgba(255,255,255,.22));animation:waterbus-wave-drift 8s linear infinite reverse}
-@keyframes waterbus-wave-drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.waterbus-checkin-close{position:absolute;z-index:3;top:12px;right:14px;width:38px;height:38px;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:rgba(255,255,255,.32);color:#075477;font-size:27px;line-height:1;cursor:pointer}
+.waterbus-wave-back{fill:rgba(2,136,209,.35);animation:waterbus-wave-back-drift 12s ease-in-out infinite}
+.waterbus-wave-front{bottom:-3%;fill:rgba(255,255,255,.55);filter:drop-shadow(0 -2px 4px rgba(255,255,255,.22));animation:waterbus-wave-front-drift 9s ease-in-out infinite}
+@keyframes waterbus-wave-back-drift{0%{transform:translate(0,0)}50%{transform:translate(-25%,-2px)}100%{transform:translate(-50%,0)}}
+@keyframes waterbus-wave-front-drift{0%{transform:translate(-50%,0)}50%{transform:translate(-25%,2px)}100%{transform:translate(0,0)}}
+.waterbus-checkin-close{position:absolute;z-index:3;top:16px;right:16px;width:38px;height:38px;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:rgba(255,255,255,.32);color:#075477;font-size:27px;line-height:1;cursor:pointer}
 .waterbus-checkin-heading{position:relative;z-index:1;margin:10px 0 20px;text-align:center;color:#fff;text-shadow:0 2px 5px rgba(0,74,112,.3),0 0 2px #0875a5}
 .waterbus-checkin-heading span{display:block;font-size:15px;font-weight:700;letter-spacing:.18em}
 .waterbus-checkin-heading h2{margin:3px 0 0;font-family:Arial,sans-serif;font-size:clamp(27px,8vw,36px);font-weight:900;letter-spacing:.2em;line-height:1.1}
-.waterbus-finder{position:relative;z-index:1;display:grid;width:min(276px,100%);aspect-ratio:1/1;margin:0 auto 20px;place-items:center;overflow:hidden;border:1px solid rgba(255,255,255,.58);border-radius:22px;background:rgba(7,103,151,.2);box-shadow:0 10px 28px rgba(5,74,111,.16),inset 0 1px 8px rgba(255,255,255,.2);backdrop-filter:blur(3px)}
+.waterbus-finder{position:relative;z-index:1;display:grid;width:min(276px,100%);aspect-ratio:1/1;margin:0 auto 20px;place-items:center;overflow:hidden;border:0;border-radius:0;background:transparent;box-shadow:none}
 .waterbus-finder-corners{position:absolute;z-index:2;inset:15px;pointer-events:none}
-.waterbus-finder-corners i{position:absolute;width:30px;height:30px;border-color:#fff;border-style:solid;filter:drop-shadow(0 1px 3px rgba(0,51,79,.4))}
-.waterbus-finder-corners i:nth-child(1){top:0;left:0;border-width:3px 0 0 3px;border-radius:9px 0 0}
-.waterbus-finder-corners i:nth-child(2){top:0;right:0;border-width:3px 3px 0 0;border-radius:0 9px 0 0}
-.waterbus-finder-corners i:nth-child(3){right:0;bottom:0;border-width:0 3px 3px 0;border-radius:0 0 9px}
-.waterbus-finder-corners i:nth-child(4){bottom:0;left:0;border-width:0 0 3px 3px;border-radius:0 0 0 9px}
+.waterbus-finder-corners i{position:absolute;width:34px;height:34px;border-color:rgba(255,255,255,.9);border-style:solid;filter:drop-shadow(0 1px 2px rgba(0,51,79,.25))}
+.waterbus-finder-corners i:nth-child(1){top:0;left:0;border-width:2px 0 0 2px}
+.waterbus-finder-corners i:nth-child(2){top:0;right:0;border-width:2px 2px 0 0}
+.waterbus-finder-corners i:nth-child(3){right:0;bottom:0;border-width:0 2px 2px 0}
+.waterbus-finder-corners i:nth-child(4){bottom:0;left:0;border-width:0 0 2px 2px}
 .waterbus-finder-placeholder{display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 4px rgba(0,56,88,.5)}
-.waterbus-qr-glyph{font-size:92px;line-height:.95;opacity:.82}
+.waterbus-qr-glyph{width:70px;height:70px;opacity:.9}
 .waterbus-camera-view,.waterbus-camera-view #qr-reader{position:absolute;inset:0;width:100%;height:100%;border:0!important}
 .waterbus-camera-view video{width:100%!important;height:100%!important;object-fit:cover;border-radius:20px}
 .waterbus-camera-view #qr-reader__scan_region{min-height:100%!important}
@@ -185,11 +185,11 @@ const waterBusModalStyles = `
 .waterbus-arrival-scene>p{margin:0;color:#fff;font-size:14px;font-weight:700;text-shadow:0 2px 5px rgba(0,73,112,.35)}
 @keyframes waterbus-title-pop{from{opacity:0;transform:scale(.72) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .waterbus-sail-lane{position:absolute;top:clamp(170px,38vh,245px);left:-24px;width:calc(100% + 48px);height:145px;pointer-events:none}
-.waterbus-boat{position:absolute;left:0;top:10px;width:min(420px,118vw);height:auto;max-height:136px;object-fit:contain;filter:drop-shadow(0 9px 8px rgba(0,54,91,.26));animation:waterbus-sail 2.4s ease-in-out forwards,waterbus-pitch .52s ease-in-out infinite alternate}
-.waterbus-boat-fallback{width:min(300px,100%);left:50%;transform:translateX(-50%);animation:waterbus-sail-fallback 2.4s ease-in-out forwards,waterbus-pitch .52s ease-in-out infinite alternate}
-@keyframes waterbus-sail{0%{left:-115%;transform:translateY(3px) rotate(-1deg)}45%{transform:translateY(-5px) rotate(1deg)}100%{left:115%;transform:translateY(1px) rotate(0)}}
-@keyframes waterbus-pitch{from{margin-top:0}to{margin-top:5px}}
-@keyframes waterbus-sail-fallback{0%{left:-90%;transform:translateX(0) translateY(3px) rotate(-1deg)}45%{transform:translateX(0) translateY(-5px) rotate(1deg)}100%{left:115%;transform:translateX(0) translateY(1px) rotate(0)}}
+.waterbus-boat{position:absolute;left:0;top:10px;width:min(420px,118vw);height:auto;max-height:136px;object-fit:contain;filter:drop-shadow(0 9px 8px rgba(0,54,91,.26));animation:waterbus-sail 3.4s ease-in-out forwards,waterbus-pitch 1.4s ease-in-out infinite alternate}
+.waterbus-boat-fallback{width:min(300px,100%);left:50%;transform:translateX(-50%);animation:waterbus-sail-fallback 3.4s ease-in-out forwards,waterbus-pitch 1.4s ease-in-out infinite alternate}
+@keyframes waterbus-sail{0%{left:-115%;transform:translateY(0) rotate(-1deg)}45%{transform:translateY(-2px) rotate(1deg)}100%{left:115%;transform:translateY(0) rotate(0)}}
+@keyframes waterbus-pitch{from{margin-top:0}to{margin-top:2px}}
+@keyframes waterbus-sail-fallback{0%{left:-90%;transform:translateX(0) translateY(0) rotate(-1deg)}45%{transform:translateX(0) translateY(-2px) rotate(1deg)}100%{left:115%;transform:translateX(0) translateY(0) rotate(0)}}
 @media(max-width:420px){.waterbus-checkin-card{min-height:min(540px,calc(100dvh - 24px));padding:27px 18px 17px}.waterbus-checkin-heading{margin:12px 0 15px}.waterbus-finder{width:min(250px,100%);margin-bottom:16px}.waterbus-sail-lane{top:clamp(165px,36vh,218px)}.waterbus-boat{max-height:118px}}
-@media(prefers-reduced-motion:reduce){.waterbus-wave-back,.waterbus-wave-front,.waterbus-scan-line{animation-duration:20s}.waterbus-boat{animation-duration:2.4s,1.3s}.waterbus-complete-title{animation-duration:.01ms}}
+@media(prefers-reduced-motion:reduce){.waterbus-wave-back,.waterbus-wave-front,.waterbus-scan-line{animation-duration:20s}.waterbus-boat{animation-duration:3.4s,1.3s}.waterbus-complete-title{animation-duration:.01ms}}
 `;

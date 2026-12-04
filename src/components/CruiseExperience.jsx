@@ -14,7 +14,7 @@ const cameraErrorMessage = (error) => {
   return 'カメラを起動できませんでした。カメラの許可・HTTPS接続を確認してください。テスト用のダミー映像も利用できます。';
 };
 
-export function CruiseCameraModal({ spot, onClose, onSave }) {
+export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null }) {
   const videoRef = useRef(null), streamRef = useRef(null), recorderRef = useRef(null), chunksRef = useRef([]), timerRef = useRef(null), dummyRef = useRef(null);
   const [error, setError] = useState(''), [recording, setRecording] = useState(false), [progress, setProgress] = useState(0), [ready, setReady] = useState(false), [dummy, setDummy] = useState(false);
   useEffect(() => {
@@ -55,6 +55,24 @@ export function CruiseCameraModal({ spot, onClose, onSave }) {
       timerRef.current = setInterval(() => { const p = Math.min((Date.now() - start) / 5000 * 100, 100); setProgress(p); if (p >= 100) { clearInterval(timerRef.current); recorder.stop(); } }, 100);
     } catch { setError('動画撮影を開始できませんでした。このブラウザーが動画録画に対応しているか確認してください。'); }
   };
+  const autoActionStarted = useRef(false);
+  useEffect(() => {
+    if (!ready || dummy || !initialAction || autoActionStarted.current) return undefined;
+    autoActionStarted.current = true;
+    let timer;
+    let attempts = 0;
+    const startSelectedAction = () => {
+      if (initialAction === 'photo' && !videoRef.current?.videoWidth && attempts < 15) {
+        attempts += 1;
+        timer = window.setTimeout(startSelectedAction, 100);
+        return;
+      }
+      if (initialAction === 'photo') photo();
+      if (initialAction === 'video') record();
+    };
+    timer = window.setTimeout(startSelectedAction, 120);
+    return () => window.clearTimeout(timer);
+  }, [ready, dummy, initialAction]);
   const startDummy = () => {
     const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480; dummyRef.current = canvas;
     const ctx = canvas.getContext('2d'); let frame = 0;

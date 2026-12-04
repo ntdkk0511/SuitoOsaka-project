@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getDistanceMeters } from '../utils/waterRoute';
 
-export default function WaterBusCruiseEffect({ isActive, onEndCruise, speed = 0, startedAt, memoryCount = 0 }) {
+export default function WaterBusCruiseEffect({ isActive, onEndCruise, speed = 0, startedAt, memoryCount = 0, compact = false }) {
   const [seconds, setSeconds] = useState(0);
   const [meters, setMeters] = useState(0);
   const [maxSpeed, setMaxSpeed] = useState(0);
@@ -49,6 +49,7 @@ export default function WaterBusCruiseEffect({ isActive, onEndCruise, speed = 0,
 
   if (!isActive) return null;
   const fmt = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  if (compact) return <div className="cruise-compact-status"><strong>航行中</strong><span>経過 <b>{fmt(seconds)}</b></span><span>撮影済み <b>{memoryCount}件</b></span><button onClick={onEndCruise}>下船して完了する</button></div>;
   const labelStyle = { color: '#7dd3fc' };
   const valueStyle = { color: '#ffffff' };
   return <>

@@ -49,10 +49,23 @@ import { getDistanceMeters } from './utils/waterRoute';
 import CardPackModal from './components/CardPackModal';
 import BuddyShakeModal from './components/BuddyShakeModal';
 import RankRosette from './components/RankRosette';
+import CruiseTimeline from './components/CruiseTimeline';
 
 mapboxgl.setAccessToken(import.meta.env.VITE_MAPBOX_TOKEN);
 
 const DEFAULT_CENTER = [135.5036, 34.6932];
+const CRUISE_ROUTE_CHECKPOINTS = [
+  { id: 'route-osaka-castle', name: '大阪城', location: [135.5315, 34.6913] },
+  { id: 'route-hachikenya', name: '八軒屋船着き場', location: [135.5165, 34.6902] },
+  { id: 'route-nakanoshima', name: '中之島公園', location: [135.5092, 34.6912] },
+  { id: 'route-central-hall', name: '中央公会堂', location: [135.5040, 34.6923] },
+  { id: 'route-mint', name: '造幣局', location: [135.5230, 34.6962] }
+];
+const CRUISE_ROUTE_ID_BY_LEGACY_SPOT = {
+  'castle-water-view': 'route-osaka-castle',
+  'hall-water-view': 'route-central-hall',
+  'oap-water-view': 'route-mint'
+};
 
 // 大阪市から枚方市までをカバーする表示領域を設定
 const OSAKA_HIRAKATA_BOUNDS = [
@@ -73,6 +86,7 @@ export default function App() {
   const fogOverlayRef = useRef(null);
   const markersRef = useRef({});
   const userMarkerRef = useRef(null);
+  const cruiseRouteMarkersRef = useRef([]);
 
   const hasCenteredOnUserRef = useRef(false);
   const isFirstRenderRef = useRef(true);
@@ -113,6 +127,9 @@ export default function App() {
   const [showCruiseCamera,setShowCruiseCamera]=useState(false);
   const [showCruiseGift,setShowCruiseGift]=useState(false);
   const [visitedCruiseSpots,setVisitedCruiseSpots]=useState([]);
+  const [selectedCruiseCameraSpot,setSelectedCruiseCameraSpot]=useState(null);
+  const [selectedCruiseCameraAction,setSelectedCruiseCameraAction]=useState(null);
+  const [cruiseProgressIndex,setCruiseProgressIndex]=useState(-1);
   const prevLocationRef = useRef(null);
   const prevTimeRef = useRef(Date.now());
 
@@ -231,11 +248,46 @@ export default function App() {
     prevTimeRef.current = now;
   }, [userLocation, isCruising]);
 
-  const startCruise=()=>{setCruiseMemories([]);setVisitedCruiseSpots([]);setCruiseStartedAt(Date.now());setCurrentSpeed(0);prevLocationRef.current=userLocation;prevTimeRef.current=Date.now();setIsCruising(true);};
-  const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);};
+  const startCruise=()=>{setCruiseMemories([]);setVisitedCruiseSpots([]);setCruiseProgressIndex(-1);setCruiseStartedAt(Date.now());setCurrentSpeed(0);prevLocationRef.current=userLocation;prevTimeRef.current=Date.now();setIsCruising(true);};
+  const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);};
   const finishCruise=()=>{setIsCruising(false);resetCruiseSpotState();setCurrentSpeed(0);const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));setShowCruiseGift(true);};
   useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get('mode')==='cruise'){startCruise();params.delete('mode');const q=params.toString();window.history.replaceState({},'',window.location.pathname+(q?'?'+q:'')+window.location.hash);}},[]);
   useEffect(()=>{if(!isCruising){resetCruiseSpotState();return;}if(!userLocation)return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);setActiveCruiseSpot(near||null);},[userLocation,isCruising,visitedCruiseSpots]);
+  const closestCruiseCheckpoint = useMemo(() => {
+    if (!userLocation) return null;
+    return CRUISE_ROUTE_CHECKPOINTS.map((point, index) => ({
+      ...point,
+      index,
+      distance: getDistanceMeters(userLocation[1], userLocation[0], point.location[1], point.location[0])
+    })).sort((a, b) => a.distance - b.distance)[0] || null;
+  }, [userLocation]);
+  useEffect(() => {
+    if (!isCruising) {
+      setCruiseProgressIndex(-1);
+      return;
+    }
+    if (closestCruiseCheckpoint && closestCruiseCheckpoint.distance <= 150) {
+      setCruiseProgressIndex(index => Math.max(index, closestCruiseCheckpoint.index));
+    }
+  }, [isCruising, closestCruiseCheckpoint]);
+  const completedCruiseCheckpointIds = useMemo(() => new Set([
+    ...visitedCruiseSpots,
+    ...CRUISE_ROUTE_CHECKPOINTS.slice(0, Math.max(0, cruiseProgressIndex)).map(point => point.id)
+  ]), [visitedCruiseSpots, cruiseProgressIndex]);
+  const nextCruiseCheckpoint = useMemo(() => {
+    if (!userLocation) return null;
+    return CRUISE_ROUTE_CHECKPOINTS.filter(point => !completedCruiseCheckpointIds.has(point.id)).map(point => ({
+      ...point,
+      distance: getDistanceMeters(userLocation[1], userLocation[0], point.location[1], point.location[0])
+    })).sort((a, b) => a.distance - b.distance)[0] || null;
+  }, [userLocation, completedCruiseCheckpointIds]);
+  const nearCruiseCheckpoint = closestCruiseCheckpoint && closestCruiseCheckpoint.distance <= 40 && !completedCruiseCheckpointIds.has(closestCruiseCheckpoint.id)
+    ? closestCruiseCheckpoint
+    : null;
+  const featuredCruiseSpot = nearCruiseCheckpoint || activeCruiseSpot;
+  const timelineCurrentCheckpointId = closestCruiseCheckpoint && !completedCruiseCheckpointIds.has(closestCruiseCheckpoint.id)
+    ? closestCruiseCheckpoint.id
+    : nextCruiseCheckpoint?.id;
 
   const currentSpot = SPOTS_DATA.find(s => s.id === selectedSpotId) || SPOTS_DATA[0];
   const isCurrentCleared = clearedSpots.includes(selectedSpotId);
@@ -245,6 +297,12 @@ export default function App() {
   const canAttemptMission = !distanceLimitEnabled || currentSpotDistance.isNear;
   const remainingMissionDistance = currentSpotDistance.distance === null ? null : Math.max(0, currentSpotDistance.distance - challengeRadius);
   const isNearCurrentSpot = currentSpotDistance.isNear;
+  const nearestCruiseMissionSpot = userLocation ? SPOTS_DATA.filter(spot => !distanceLimitEnabled || !spot.testOnly).map(spot => ({
+    spot,
+    distance: getDistanceMeters(userLocation[1], userLocation[0], spot.lngLat[1], spot.lngLat[0])
+  })).sort((a, b) => a.distance - b.distance)[0] : null;
+  const canOpenCruiseMission = !distanceLimitEnabled || Boolean(nearestCruiseMissionSpot && nearestCruiseMissionSpot.distance <= challengeRadius);
+  const cruiseCameraSpot = selectedCruiseCameraSpot || activeCruiseSpot;
   const autoOpenedSpotRef = useRef(null);
 
   useEffect(() => {
@@ -563,20 +621,121 @@ export default function App() {
 
     if (!userMarkerRef.current) {
       const el = document.createElement('div');
-      el.innerHTML = `<img src="/images/user-pin.png" style="width: 32px; height: 32px; object-fit: contain;" />`;
+      el.className = 'cruise-user-marker';
+      el.innerHTML = '<img alt="" /><span hidden>🛥️</span>';
+      const image = el.querySelector('img');
+      image.src = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
+      image.onerror = () => { if (isCruising) { image.hidden = true; el.querySelector('span').hidden = false; } };
 
       userMarkerRef.current = new mapboxgl.Marker({ element: el })
       .setLngLat(validUserLocation)
       .addTo(mapRef.current);
     } else {
       userMarkerRef.current.setLngLat(validUserLocation);
+      const element = userMarkerRef.current.getElement();
+      const image = element.querySelector('img');
+      const imageSrc = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
+      if (image && !image.src.endsWith(imageSrc)) {
+        image.hidden = false;
+        element.querySelector('span').hidden = true;
+        image.src = imageSrc;
+        image.onerror = () => { if (isCruising) { image.hidden = true; element.querySelector('span').hidden = false; } };
+      }
     }
 
     if (!hasCenteredOnUserRef.current) {
       hasCenteredOnUserRef.current = true;
       mapRef.current.flyTo({ center: validUserLocation, zoom: 17, pitch: 0, bearing: 0, duration: 1200 });
     }
-  }, [userLocation, isAppLoading]);
+  }, [userLocation, isAppLoading, isCruising]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return undefined;
+
+    const prepareCruiseMap = () => {
+      if (!isCruising || !map.isStyleLoaded()) return;
+      const sourceId = 'suito-cruise-route';
+      const layerId = 'suito-cruise-route-line';
+      const routeData = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: CRUISE_ROUTE_CHECKPOINTS.map(point => point.location) } };
+      if (!map.getSource(sourceId)) map.addSource(sourceId, { type: 'geojson', data: routeData });
+      else map.getSource(sourceId).setData(routeData);
+      if (!map.getLayer(layerId)) {
+        const firstSymbolLayer = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
+        map.addLayer({
+          id: layerId,
+          type: 'line',
+          source: sourceId,
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#087eb4', 'line-width': 5, 'line-opacity': 0.84, 'line-blur': 0.4 }
+        }, firstSymbolLayer);
+      }
+      map.setLayoutProperty(layerId, 'visibility', 'visible');
+      const bounds = new mapboxgl.LngLatBounds();
+      CRUISE_ROUTE_CHECKPOINTS.forEach(point => bounds.extend(point.location));
+      map.fitBounds(bounds, { padding: { top: 32, right: 44, bottom: 30, left: 44 }, maxZoom: 15, duration: 850 });
+    };
+
+    if (isCruising) {
+      map.dragPan.disable();
+      map.scrollZoom.disable();
+      map.touchZoomRotate.disable();
+      if (map.isStyleLoaded()) prepareCruiseMap();
+      else map.once('load', prepareCruiseMap);
+      const frame = window.requestAnimationFrame(() => { map.resize(); prepareCruiseMap(); });
+      return () => {
+        window.cancelAnimationFrame(frame);
+        map.off('load', prepareCruiseMap);
+        map.dragPan.enable();
+        map.scrollZoom.enable();
+        map.touchZoomRotate.enable();
+        if (map.isStyleLoaded() && map.getLayer('suito-cruise-route-line')) map.setLayoutProperty('suito-cruise-route-line', 'visibility', 'none');
+      };
+    }
+    return undefined;
+  }, [isCruising, isAppLoading]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isCruising) {
+      cruiseRouteMarkersRef.current.forEach(marker => marker.remove());
+      cruiseRouteMarkersRef.current = [];
+      return undefined;
+    }
+
+    let markers = [];
+    const addMarkers = () => {
+      markers = CRUISE_ROUTE_CHECKPOINTS.map(point => {
+        const passed = completedCruiseCheckpointIds.has(point.id);
+        const current = !passed && closestCruiseCheckpoint?.id === point.id;
+        const element = document.createElement('div');
+        element.className = `cruise-route-marker${passed ? ' is-passed' : ''}${current ? ' is-current' : ''}`;
+        const icon = document.createElement('span');
+        icon.className = 'cruise-route-marker-icon';
+        if (passed) icon.textContent = '★';
+        else if (current) {
+          const image = document.createElement('img');
+          image.src = '/images/aqualiner.png';
+          image.alt = '';
+          image.onerror = () => { image.hidden = true; icon.textContent = '🛥️'; };
+          icon.appendChild(image);
+        } else icon.textContent = '★';
+        const label = document.createElement('span');
+        label.className = 'cruise-route-marker-label';
+        label.textContent = point.name;
+        element.append(icon, label);
+        return new mapboxgl.Marker({ element, anchor: 'bottom' }).setLngLat(point.location).addTo(map);
+      });
+      cruiseRouteMarkersRef.current = markers;
+    };
+    if (map.isStyleLoaded()) addMarkers();
+    else map.once('load', addMarkers);
+    return () => {
+      map.off('load', addMarkers);
+      markers.forEach(marker => marker.remove());
+      if (cruiseRouteMarkersRef.current === markers) cruiseRouteMarkersRef.current = [];
+    };
+  }, [isCruising, isAppLoading, completedCruiseCheckpointIds, closestCruiseCheckpoint?.id]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -830,21 +989,22 @@ export default function App() {
           <div style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto' }}>
             
             {/* マップタブ */}
-            <div style={{ width: '100%', height: '100%', position: 'relative', display: activeTab === 'map' ? 'block' : 'none' }}>
+            <div className={isCruising ? 'cruise-map-layout' : ''} style={{ width: '100%', height: '100%', position: 'relative', display: activeTab === 'map' ? 'block' : 'none' }}>
               
-              <WaterBusCruiseEffect
-                isActive={isCruising}
-                speed={currentSpeed}
-                startedAt={cruiseStartedAt}
-                memoryCount={cruiseMemories.length}
-                onEndCruise={finishCruise}
-              />
+              {isCruising ? (
+                <section className="cruise-top-panel">
+                  <CruiseTimeline checkpoints={CRUISE_ROUTE_CHECKPOINTS} visitedIds={[...completedCruiseCheckpointIds]} currentCheckpointId={timelineCurrentCheckpointId} />
+                  <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
+                </section>
+              ) : (
+                <WaterBusCruiseEffect isActive={false} speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} />
+              )}
 
-              <div style={{ position: 'absolute', top: '72px', right: '14px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 20 }}>
-                <button onClick={handleStartBuddy} aria-label="友達通信モード" title="友達通信モード" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+              <div className="cruise-map-controls" style={{ position: 'absolute', top: isCruising ? '12px' : '16px', right: '16px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 32 }}>
+                {!isCruising && <button onClick={handleStartBuddy} aria-label="友達通信モード" title="友達通信モード" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.3-4.5 5.5-4.5s5.1 1.5 5.5 4.5M16 5.5a3 3 0 0 1 0 5.8M17 14.7c2.2.4 3.4 1.8 3.7 4.3"/></svg>
                   {buddy && <span aria-label="オンライン" style={{ position: 'absolute', top: '0px', right: '0px', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#22c55e', border: '2px solid #ffffff' }} />}
-                </button>
+                </button>}
                 {!isCruising && (
                   <button onClick={() => setShowWaterBusQR(true)} aria-label="水上バス乗船" title="水上バス乗船" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 16.5 5 9h14l2 7.5-4 3-5-3-5 3-4-3Z"/><path d="M8 9V5h8v4M2 21c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0 2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0 2.3 1 3.5 0"/></svg>
@@ -855,21 +1015,43 @@ export default function App() {
                 </button>
               </div>
 
-              <button
+              {!isCruising && <button
                 type="button"
                 aria-pressed={!distanceLimitEnabled}
                 onClick={toggleTestMode}
                 style={{ position: 'absolute', top: '58px', left: '12px', zIndex: 25, border: '1px solid #bae6fd', borderRadius: 999, padding: '7px 10px', background: distanceLimitEnabled ? 'rgba(255,255,255,.94)' : '#fef3c7', color: distanceLimitEnabled ? '#075985' : '#92400e', boxShadow: '0 3px 10px #07598522', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
               >
                 {distanceLimitEnabled ? '距離制限: ON' : '距離制限: OFF (テスト用)'}
-              </button>
+              </button>}
 
-              <main className="map-stage-aquatic" style={{ width: '100%', height: '100%' }}>
+              <main className={`map-stage-aquatic${isCruising ? ' cruise-route-map' : ''}`} style={{ width: '100%', height: '100%' }}>
                 <div ref={mapContainerRef} className="mapbox-container" style={{ width: '100%', height: '100%' }} />
                 <div ref={fogOverlayRef} className="map-fog-overlay" />
               </main>
 
-              {shouldShowDock && (
+              {isCruising && <section className="cruise-bottom-panel" aria-live="polite">
+                {featuredCruiseSpot ? (
+                  <>
+                    <div className="cruise-feature-copy"><span>注目スポット！</span><strong>{featuredCruiseSpot.name}</strong></div>
+                    <div className="cruise-feature-actions">
+                      <button type="button" className="cruise-photo-action" onClick={() => { setSelectedCruiseCameraSpot(featuredCruiseSpot); setSelectedCruiseCameraAction('photo'); setShowCruiseCamera(true); }}>📸 写真を撮る</button>
+                      <button type="button" className="cruise-video-action" onClick={() => { setSelectedCruiseCameraSpot(featuredCruiseSpot); setSelectedCruiseCameraAction('video'); setShowCruiseCamera(true); }}>🎥 動画を撮る</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="cruise-next-copy"><span>航行中</span><strong>{nextCruiseCheckpoint ? `次の注目スポット：${nextCruiseCheckpoint.name}` : '全チェックポイントを通過しました'}</strong><small>{nextCruiseCheckpoint ? `あと ${Math.round(nextCruiseCheckpoint.distance).toLocaleString()} m` : '下船してクルーズを完了できます'}</small></div>
+                    <button type="button" className="cruise-mission-action" disabled={!canOpenCruiseMission} onClick={() => {
+                      if (!nearestCruiseMissionSpot || !canOpenCruiseMission) return;
+                      setSelectedSpotId(nearestCruiseMissionSpot.spot.id);
+                      setQuizFeedback('');
+                      setShowQuiz(true);
+                    }}>ミッションに挑戦</button>
+                  </>
+                )}
+              </section>}
+
+              {!isCruising && shouldShowDock && (
                 <BottomDock
                   currentSpot={currentSpot}
                   isCurrentCleared={isCurrentCleared}
@@ -883,7 +1065,7 @@ export default function App() {
                   onClose={() => { setDockDismissed(true); setIsManuallySelected(false); }}
                 />
               )}
-              {!shouldShowDock && (isNearCurrentSpot || isManuallySelected) && <button type="button" aria-label="スポット情報を再表示" onClick={() => setDockDismissed(false)} style={{position:'fixed',right:14,bottom:'calc(88px + env(safe-area-inset-bottom))',zIndex:31,border:'1px solid #bae6fd',borderRadius:999,padding:'8px 12px',background:'#fff',color:'#075985',boxShadow:'0 4px 14px #07598533'}}>スポット情報</button>}
+              {!isCruising && !shouldShowDock && (isNearCurrentSpot || isManuallySelected) && <button type="button" aria-label="スポット情報を再表示" onClick={() => setDockDismissed(false)} style={{position:'fixed',right:14,bottom:'calc(88px + env(safe-area-inset-bottom))',zIndex:31,border:'1px solid #bae6fd',borderRadius:999,padding:'8px 12px',background:'#fff',color:'#075985',boxShadow:'0 4px 14px #07598533'}}>スポット情報</button>}
             </div>
 
             {/* 特典・クーポンタブ */}
@@ -926,8 +1108,7 @@ export default function App() {
             )}
           </div>
 
-          {isCruising && activeCruiseSpot && <button className="cruise-spot-approach-banner" onClick={()=>setShowCruiseCamera(true)}>絶景スポット接近！思い出を撮影しよう</button>}
-          {isCruising && showCruiseCamera && activeCruiseSpot && <CruiseCameraModal spot={activeCruiseSpot} onClose={()=>setShowCruiseCamera(false)} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>[...items,activeCruiseSpot.id]);setShowCruiseCamera(false);setActiveCruiseSpot(null);}} />}
+          {isCruising && showCruiseCamera && cruiseCameraSpot && <CruiseCameraModal spot={cruiseCameraSpot} initialAction={selectedCruiseCameraAction} onClose={()=>{setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);}} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>Array.from(new Set([...items,cruiseCameraSpot.id,CRUISE_ROUTE_ID_BY_LEGACY_SPOT[cruiseCameraSpot.id]].filter(Boolean))));setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);if(activeCruiseSpot?.id===cruiseCameraSpot.id)setActiveCruiseSpot(null);}} />}
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onClose={()=>setShowCruiseGift(false)} />}
 
           <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />
