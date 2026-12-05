@@ -629,6 +629,68 @@ export default function App() {
     });
   }, [isAppLoading, obtainedCards, clearedSpots, distanceLimitEnabled]);
 
+  // マップコンテナのあらゆるサイズ変化（モード切替・ウィンドウリサイズ・
+  // モバイルのアドレスバー開閉など）に追従して地図下部の白抜けを防ぐ。
+  useEffect(() => {
+    if (isAppLoading) return undefined;
+
+    let observer = null;
+    let attachFrame = null;
+    let resizeFrame = null;
+    let cancelled = false;
+    let lastWidth = 0;
+    let lastHeight = 0;
+
+    const resizeMap = () => {
+      if (resizeFrame !== null) return;
+      resizeFrame = window.requestAnimationFrame(() => {
+        resizeFrame = null;
+        const map = mapRef.current;
+        if (!map) return;
+        map.resize();
+        updateFogPosition();
+        map.triggerRepaint();
+      });
+    };
+
+    const attach = () => {
+      if (cancelled) return;
+      const container = mapContainerRef.current;
+      if (!mapRef.current || !container) {
+        attachFrame = window.requestAnimationFrame(attach);
+        return;
+      }
+      attachFrame = null;
+      const rect = container.getBoundingClientRect();
+      lastWidth = rect.width;
+      lastHeight = rect.height;
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(entries => {
+          const entry = entries[0];
+          if (!entry) return;
+          const width = entry.contentRect.width;
+          const height = entry.contentRect.height;
+          const changed = Math.abs(width - lastWidth) >= 0.5 || Math.abs(height - lastHeight) >= 0.5;
+          if (!changed) return;
+          lastWidth = width;
+          lastHeight = height;
+          if (width > 0 && height > 0) resizeMap();
+        });
+        observer.observe(container);
+      }
+      resizeMap();
+    };
+    attach();
+
+    return () => {
+      cancelled = true;
+      if (attachFrame !== null) window.cancelAnimationFrame(attachFrame);
+      if (resizeFrame !== null) window.cancelAnimationFrame(resizeFrame);
+      observer?.disconnect();
+      observer = null;
+    };
+  }, [isAppLoading, updateFogPosition]);
+
   useEffect(() => {
     const validUserLocation = mapCoordinate(userLocation);
     if (isAppLoading || !validUserLocation || !mapRef.current) return;
@@ -686,13 +748,20 @@ export default function App() {
       map.fitBounds(bounds, { padding: { top: 32, right: 44, bottom: 30, left: 44 }, maxZoom: 15, duration: 850 });
     };
 
+    // Mapbox の内部キャンバスと霧オーバーレイを現在のコンテナサイズへ合わせる
+    const resizeMapAndFog = () => {
+      map.resize();
+      updateFogPosition();
+      map.triggerRepaint();
+    };
+
     if (isCruising) {
       map.dragPan.disable();
       map.scrollZoom.disable();
       map.touchZoomRotate.disable();
       if (map.isStyleLoaded()) prepareCruiseMap();
       else map.once('load', prepareCruiseMap);
-      const frame = window.requestAnimationFrame(() => { map.resize(); prepareCruiseMap(); });
+      const frame = window.requestAnimationFrame(() => { resizeMapAndFog(); prepareCruiseMap(); });
       return () => {
         window.cancelAnimationFrame(frame);
         map.off('load', prepareCruiseMap);
@@ -701,8 +770,17 @@ export default function App() {
         map.touchZoomRotate.enable();
       };
     }
-    return undefined;
-  }, [isCruising, isAppLoading]);
+
+    // 水上バスモード終了直後: 3分割レイアウトから全面表示へ広がったコンテナへ追従する。
+    // 状態切替直後とCSSトランジション完了後の両方でリサイズして下部の白抜けを防ぐ。
+    const frame = window.requestAnimationFrame(resizeMapAndFog);
+    const timer = window.setTimeout(resizeMapAndFog, 400);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [isCruising, isAppLoading, updateFogPosition]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isCruising) {
