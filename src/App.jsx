@@ -655,22 +655,6 @@ export default function App() {
 
     const prepareCruiseMap = () => {
       if (!isCruising || !map.isStyleLoaded()) return;
-      const sourceId = 'suito-cruise-route';
-      const layerId = 'suito-cruise-route-line';
-      const routeData = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: CRUISE_ROUTE_CHECKPOINTS.map(point => point.location) } };
-      if (!map.getSource(sourceId)) map.addSource(sourceId, { type: 'geojson', data: routeData });
-      else map.getSource(sourceId).setData(routeData);
-      if (!map.getLayer(layerId)) {
-        const firstSymbolLayer = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
-        map.addLayer({
-          id: layerId,
-          type: 'line',
-          source: sourceId,
-          layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': '#087eb4', 'line-width': 5, 'line-opacity': 0.84, 'line-blur': 0.4 }
-        }, firstSymbolLayer);
-      }
-      map.setLayoutProperty(layerId, 'visibility', 'visible');
       const bounds = new mapboxgl.LngLatBounds();
       CRUISE_ROUTE_CHECKPOINTS.forEach(point => bounds.extend(point.location));
       map.fitBounds(bounds, { padding: { top: 32, right: 44, bottom: 30, left: 44 }, maxZoom: 15, duration: 850 });
@@ -689,12 +673,10 @@ export default function App() {
         map.dragPan.enable();
         map.scrollZoom.enable();
         map.touchZoomRotate.enable();
-        if (map.isStyleLoaded() && map.getLayer('suito-cruise-route-line')) map.setLayoutProperty('suito-cruise-route-line', 'visibility', 'none');
       };
     }
     return undefined;
   }, [isCruising, isAppLoading]);
-
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isCruising) {

@@ -174,14 +174,14 @@ export function useFogOverlay({
 
     const cruisingPoints = (cruisedLocations || []).map(lngLat => ({
       lngLat,
-      radiusMeters: 80,
+      radiusMeters: 28,
       waterBusReveal: true
     }));
 
     const currentStatus = userLocation ? renderedWaterStatus(map, userLocation) : 'unknown';
     const isCurrentWater = userLocation && (currentStatus === 'water' || (currentStatus === 'unknown' && isNearOsakaRiver(userLocation, 32)));
     const currentLocPoint = userLocation && (isCruising || !isCurrentWater)
-      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 80 : 32, waterBusReveal: isCruising }]
+      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 28 : 32, waterBusReveal: isCruising }]
       : [];
 
     const allRevealPoints = [
