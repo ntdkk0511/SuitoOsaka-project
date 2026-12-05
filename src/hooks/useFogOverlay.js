@@ -37,6 +37,16 @@ const haversineMeters = (a, b) => {
   return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
 };
 
+// Keep the route shape while dropping GPS jitter that is too small to affect a 28 m reveal band.
+const simplifyTrail = (points, minDistanceMeters = 4) => {
+  const result = [];
+  for (const point of points) {
+    if (!point) continue;
+    if (!result.length || haversineMeters(result[result.length - 1], point) >= minDistanceMeters) result.push(point);
+  }
+  return result;
+};
+
 export function useFogOverlay({
   mapRef,
   fogOverlayRef,
@@ -48,14 +58,19 @@ export function useFogOverlay({
   userLocation,
   fogRadiiRef,
   buddyActive = false,
-  isCruising = false
+  isCruising = false,
+  isActive = true
 }) {
   const canvasRef = useRef(null);
   const composeCanvasRef = useRef(null);
+  const buddyCanvasesRef = useRef([]);
   const frameRef = useRef(null);
   const drawRef = useRef(null);
+  const lastViewRef = useRef(null);
+  const resizeObserverRef = useRef(null);
 
-  const scheduleDraw = useCallback(() => {
+  const scheduleDraw = useCallback((force = false) => {
+    if (force) lastViewRef.current = null;
     if (frameRef.current !== null) return;
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
@@ -64,8 +79,11 @@ export function useFogOverlay({
   }, []);
 
   const updateFogPosition = useCallback(() => {
-    scheduleDraw();
+    scheduleDraw(true);
   }, [scheduleDraw]);
+
+  const scheduleMapDraw = useCallback(() => scheduleDraw(), [scheduleDraw]);
+  const scheduleMapDrawForced = useCallback(() => scheduleDraw(true), [scheduleDraw]);
 
   const renderFog = useCallback(() => {
     if (!mapRef.current || !fogOverlayRef.current) return;
@@ -92,6 +110,14 @@ export function useFogOverlay({
       overlay.innerHTML = '';
       overlay.appendChild(canvas);
       canvasRef.current = canvas;
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserverRef.current?.disconnect();
+        resizeObserverRef.current = new ResizeObserver(entries => {
+          const { width, height } = entries[0]?.contentRect || {};
+          if (width > 0 && height > 0) scheduleDraw(true);
+        });
+        resizeObserverRef.current.observe(canvas);
+      }
     }
 
     const canvas = canvasRef.current;
@@ -99,9 +125,9 @@ export function useFogOverlay({
     const width = rect.width || map.getCanvas().clientWidth;
     const height = rect.height || map.getCanvas().clientHeight;
 
-    if (width === 0 || height === 0) return;
+    if (!(width > 0 && height > 0)) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     const pixelWidth = Math.round(width * dpr);
@@ -111,6 +137,7 @@ export function useFogOverlay({
       canvas.height = pixelHeight;
     }
 
+    if (!(pixelWidth > 0 && pixelHeight > 0)) return;
     if (!composeCanvasRef.current) composeCanvasRef.current = document.createElement('canvas');
     const composeCanvas = composeCanvasRef.current;
     if (composeCanvas.width !== pixelWidth || composeCanvas.height !== pixelHeight) {
@@ -119,6 +146,15 @@ export function useFogOverlay({
     }
     const ctx = composeCanvas.getContext('2d');
     if (!ctx) return;
+
+    const center = map.getCenter();
+    const view = { x: center.lng, y: center.lat, zoom: map.getZoom(), width, height };
+    const previousView = lastViewRef.current;
+    if (previousView && Math.abs(view.zoom - previousView.zoom) < 0.012
+      && Math.abs(view.x - previousView.x) < 0.000015
+      && Math.abs(view.y - previousView.y) < 0.000015
+      && view.width === previousView.width && view.height === previousView.height) return;
+    lastViewRef.current = view;
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -198,9 +234,9 @@ export function useFogOverlay({
 
     // Punch walking paths as continuous 28 m bands instead of one circle per sample.
     for (const track of walkingTracks) {
-      const pixels = (track.points || [])
+      const pixels = simplifyTrail((track.points || [])
         .map(trailToLngLat)
-        .filter(point => point && isVisible(point) && !isWalkingWater(point))
+        .filter(point => point && isVisible(point) && !isWalkingWater(point)))
         .map(point => ({ point, pixel: map.project(point) }))
         .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
       ctx.strokeStyle = 'rgba(0, 0, 0, 1)';
@@ -257,19 +293,24 @@ export function useFogOverlay({
           color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.18)' : 'rgba(239, 68, 68, 0.18)'
         }))
       ];
-      const trailLayerCanvas = document.createElement('canvas');
-      trailLayerCanvas.width = canvas.width;
-      trailLayerCanvas.height = canvas.height;
-      const trailCtx = trailLayerCanvas.getContext('2d');
-      const masks = trails.map(({ points }) => {
-        const mask = document.createElement('canvas');
-        mask.width = canvas.width;
-        mask.height = canvas.height;
+      const getBuddyCanvas = index => {
+        if (!buddyCanvasesRef.current[index]) buddyCanvasesRef.current[index] = document.createElement('canvas');
+        const item = buddyCanvasesRef.current[index];
+        if (item.width !== pixelWidth || item.height !== pixelHeight) { item.width = pixelWidth; item.height = pixelHeight; }
+        return item;
+      };
+      const trailLayerCanvas = getBuddyCanvas(0);
+      const trailLayerCtx = trailLayerCanvas.getContext('2d');
+      trailLayerCtx?.clearRect(0, 0, pixelWidth, pixelHeight);
+      const trailCtx = trailLayerCtx;
+      const masks = trails.map(({ points }, index) => {
+        const mask = getBuddyCanvas(index + 1);
         const maskCtx = mask.getContext('2d');
         if (!maskCtx) return mask;
+        maskCtx.clearRect(0, 0, pixelWidth, pixelHeight);
         maskCtx.scale(dpr, dpr);
         maskCtx.fillStyle = '#fff';
-        const pixels = (points || []).map(trailToLngLat).filter(point => point && isVisible(point))
+        const pixels = simplifyTrail((points || []).map(trailToLngLat).filter(point => point && isVisible(point)))
           .map(point => ({ point, pixel: map.project(point) }))
           .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
         maskCtx.lineCap = 'round';
@@ -293,11 +334,10 @@ export function useFogOverlay({
 
       if (trailCtx) {
         masks.forEach((mask, index) => {
-          const layer = document.createElement('canvas');
-          layer.width = canvas.width;
-          layer.height = canvas.height;
+          const layer = getBuddyCanvas(trails.length + index + 1);
           const layerCtx = layer.getContext('2d');
           if (!layerCtx) return;
+          layerCtx.clearRect(0, 0, pixelWidth, pixelHeight);
           layerCtx.fillStyle = trails[index].color;
           layerCtx.fillRect(0, 0, layer.width, layer.height);
           layerCtx.globalCompositeOperation = 'destination-in';
@@ -312,16 +352,14 @@ export function useFogOverlay({
         });
 
         if (masks.length > 1) {
-          const overlap = document.createElement('canvas');
-          overlap.width = canvas.width;
-          overlap.height = canvas.height;
+          const overlap = getBuddyCanvas(trails.length * 2 + 1);
           const overlapCtx = overlap.getContext('2d');
           if (overlapCtx) {
-            const peers = document.createElement('canvas');
-            peers.width = canvas.width;
-            peers.height = canvas.height;
+            const peers = getBuddyCanvas(trails.length * 2 + 2);
             const peersCtx = peers.getContext('2d');
             if (peersCtx) {
+              overlapCtx.clearRect(0, 0, pixelWidth, pixelHeight);
+              peersCtx.clearRect(0, 0, pixelWidth, pixelHeight);
               masks.slice(1).forEach(mask => peersCtx.drawImage(mask, 0, 0));
               overlapCtx.drawImage(masks[0], 0, 0);
               overlapCtx.globalCompositeOperation = 'source-in';
@@ -358,12 +396,11 @@ export function useFogOverlay({
           }
         }
 
-        const spotLayerCanvas = document.createElement('canvas');
-        spotLayerCanvas.width = canvas.width;
-        spotLayerCanvas.height = canvas.height;
+        const spotLayerCanvas = getBuddyCanvas(trails.length * 2 + 3);
         const spotCtx = spotLayerCanvas.getContext('2d');
         const spotIds = new Set(trails.flatMap(trail => trail.clearedIds));
         if (spotCtx) {
+          spotCtx.clearRect(0, 0, pixelWidth, pixelHeight);
           spotCtx.scale(dpr, dpr);
           SPOTS_DATA.filter(spot => spotIds.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
             const pixel = map.project(spot.lngLat);
@@ -412,21 +449,52 @@ export function useFogOverlay({
   }, [clearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
 
   useEffect(() => {
-    if (!mapRef.current) return;
+    let attachFrame = null;
+    let cancelled = false;
+    let attachedMap = null;
+    const throttledEvents = ['render', 'move'];
+    const forcedEvents = ['resize', 'moveend', 'zoomend', 'pitchend', 'rotateend'];
+    const onReady = () => scheduleMapDrawForced();
+    const attachToMap = () => {
+      if (cancelled) return;
+      if (!mapRef.current) {
+        attachFrame = requestAnimationFrame(attachToMap);
+        return;
+      }
     const map = mapRef.current;
+    attachedMap = map;
 
     drawRef.current = renderFog;
-    const events = ['render', 'resize', 'move', 'zoom', 'pitch', 'rotate'];
-    events.forEach(event => map.on(event, scheduleDraw));
-    scheduleDraw();
+    throttledEvents.forEach(event => map.on(event, scheduleMapDraw));
+    forcedEvents.forEach(event => map.on(event, scheduleMapDrawForced));
+    map.on('load', onReady);
+    map.on('idle', onReady);
+    scheduleDraw(true);
+    if (map.loaded?.()) scheduleMapDrawForced();
+
+    };
+    attachToMap();
 
     return () => {
-      events.forEach(event => map.off(event, scheduleDraw));
+      cancelled = true;
+      if (attachFrame !== null) cancelAnimationFrame(attachFrame);
+      const map = attachedMap;
+      if (!map) return;
+      throttledEvents.forEach(event => map.off(event, scheduleMapDraw));
+      forcedEvents.forEach(event => map.off(event, scheduleMapDrawForced));
+      map.off('load', onReady);
+      map.off('idle', onReady);
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
       drawRef.current = null;
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     };
-  }, [renderFog, scheduleDraw, mapRef]);
+  }, [renderFog, scheduleDraw, scheduleMapDraw, scheduleMapDrawForced, mapRef]);
+
+  useEffect(() => {
+    if (isActive) scheduleDraw(true);
+  }, [isActive, scheduleDraw]);
 
   return { updateFogPosition };
 }

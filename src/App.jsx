@@ -228,9 +228,10 @@ export default function App() {
         .filter(id => typeof id === 'string' && officialSpotIds.has(id))
     })) || [],
     cruisedLocations,
-    userLocation,
+    userLocation: userLocation || DEFAULT_CENTER,
     fogRadiiRef,
     buddyActive: Boolean(buddy),
+    isActive: activeTab === 'map',
     isCruising
   });
 
@@ -555,10 +556,13 @@ export default function App() {
       maxBounds: OSAKA_HIRAKATA_BOUNDS
     });
 
+    if (fogOverlayRef.current && mapRef.current.getCanvasContainer()) {
+      mapRef.current.getCanvasContainer().appendChild(fogOverlayRef.current);
+    }
+
     mapRef.current.on('load', () => {
       mapRef.current.touchZoomRotate.disableRotation();
       mapRef.current.dragRotate.disable();
-      mapRef.current.setPitch(0);
       mapRef.current.setBearing(0);
       if (fogOverlayRef.current && mapRef.current.getCanvasContainer()) {
         mapRef.current.getCanvasContainer().appendChild(fogOverlayRef.current);
@@ -657,7 +661,7 @@ export default function App() {
 
     if (!hasCenteredOnUserRef.current) {
       hasCenteredOnUserRef.current = true;
-      mapRef.current.flyTo({ center: validUserLocation, zoom: 17, pitch: 0, bearing: 0, duration: 1200 });
+      mapRef.current.flyTo({ center: validUserLocation, zoom: 17, pitch: 0, duration: 1200 });
     }
   }, [userLocation, isAppLoading, isCruising]);
 
@@ -806,7 +810,7 @@ export default function App() {
       if (isFirstRenderRef.current) {
         isFirstRenderRef.current = false;
       } else {
-        mapRef.current.easeTo({ center: currentSpot.lngLat, duration: 600 });
+        mapRef.current.easeTo({ center: currentSpot.lngLat, pitch: 0, duration: 600 });
       }
       setTimeout(updateFogPosition, 650);
     }
@@ -815,7 +819,7 @@ export default function App() {
   const handleRecenter = () => {
     if (mapRef.current) {
       const target = userLocation || currentSpot.lngLat;
-      mapRef.current.flyTo({ center: target, zoom: 17, pitch: 0, bearing: 0 });
+      mapRef.current.flyTo({ center: target, zoom: 17, pitch: 0 });
     }
   };
 
@@ -872,7 +876,7 @@ export default function App() {
         setPackSpotId(spotId);
         setPackBuddyClear(isBuddyClear);
         fogRadiiRef.current[currentSpot.id] = 0;
-        if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 0, bearing: 0 });
+        if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 0 });
         animateFogReveal(currentSpot.id);
         setClearedSpots(prev => Array.from(new Set([...prev, currentSpot.id])));
         setShowQuiz(false);

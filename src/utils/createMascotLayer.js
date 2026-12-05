@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MercatorCoordinate } from 'mapbox-gl/esm';
 
 const TAU = Math.PI * 2;
+const INITIAL_ROTATE_X = Math.PI / 2 - (68 * Math.PI) / 180;
 
 const matches = (name, terms) => terms.some(term => term.test(name));
 const LEG = [/leg/i, /thigh/i, /upleg/i, /lowleg/i, /calf/i, /knee/i, /ankle/i, /foot/i, /shin/i];
@@ -26,6 +27,8 @@ export function createMascotLayer(id = 'current-location-mascot') {
     location: null,
     heading: 0,
     targetHeading: 0,
+    rotateX: INITIAL_ROTATE_X,
+    handleRotateKey: null,
     lastLocation: null,
     lastMoveAt: 0,
     walkBlend: 0,
@@ -37,6 +40,18 @@ export function createMascotLayer(id = 'current-location-mascot') {
 
     onAdd(map, gl) {
       this.map = map;
+      this.handleRotateKey = event => {
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+        const target = event.target;
+        if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || '')) return;
+        const key = event.key.toLowerCase();
+        if (key === 'o') this.rotateX += 0.05;
+        else if (key === 'p') this.rotateX -= 0.05;
+        else return;
+        console.log('[Mascot3D] rotateX:', this.rotateX);
+        this.map?.triggerRepaint();
+      };
+      window.addEventListener('keydown', this.handleRotateKey);
       this.scene = new THREE.Scene();
       this.camera = new THREE.Camera();
       this.root = new THREE.Group();
@@ -111,8 +126,14 @@ export function createMascotLayer(id = 'current-location-mascot') {
       const t = elapsed * 8.5;
       this.walkBlend += ((moving ? 1 : 0) - this.walkBlend) * 0.08;
       const walkBlend = this.walkBlend;
+      // Keep the face toward the camera (screen bottom), with only a small turn into the walk.
+      const cameraHeading = (this.map.getBearing() * Math.PI) / 180 + Math.PI;
+      let walkDelta = (this.targetHeading - cameraHeading + Math.PI) % TAU;
+      if (walkDelta < 0) walkDelta += TAU;
+      walkDelta -= Math.PI;
+      const desiredHeading = cameraHeading + THREE.MathUtils.clamp(walkDelta, -Math.PI / 9, Math.PI / 9) * walkBlend;
       const alpha = 1 - Math.exp(-0.12);
-      let delta = (this.targetHeading - this.heading + Math.PI) % TAU;
+      let delta = (desiredHeading - this.heading + Math.PI) % TAU;
       if (delta < 0) delta += TAU;
       delta -= Math.PI;
       this.heading += delta * alpha;
@@ -140,8 +161,8 @@ export function createMascotLayer(id = 'current-location-mascot') {
       const projection = new THREE.Matrix4().fromArray(matrix);
       const modelMatrix = new THREE.Matrix4()
         .makeTranslation(mercator.x, mercator.y, mercator.z)
-        .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))
-        .multiply(new THREE.Matrix4().makeRotationY(this.heading))
+        .multiply(new THREE.Matrix4().makeRotationZ(this.heading))
+        .multiply(new THREE.Matrix4().makeRotationX(this.rotateX))
         .multiply(new THREE.Matrix4().makeScale(modelScale, modelScale, modelScale));
       this.camera.projectionMatrix = projection.multiply(modelMatrix);
       this.root.position.y = moving
@@ -165,6 +186,8 @@ export function createMascotLayer(id = 'current-location-mascot') {
     },
 
     onRemove() {
+      if (this.handleRotateKey) window.removeEventListener('keydown', this.handleRotateKey);
+      this.handleRotateKey = null;
       this.renderer?.dispose();
       this.scene?.traverse(object => {
         if (object.geometry) object.geometry.dispose();
@@ -176,4 +199,3 @@ export function createMascotLayer(id = 'current-location-mascot') {
   };
   return layer;
 }
-

@@ -20,8 +20,8 @@ export const useGeolocation = () => {
       },
       {
         enableHighAccuracy: true, // GPS精度を最大化
-        maximumAge: 0,
-        timeout: 10000
+        maximumAge: 30000,
+        timeout: 3000
       }
     );
 
