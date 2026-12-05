@@ -26,6 +26,7 @@ import { canClaimSpotPoints, recordSpotClaim } from './utils/cooldown';
 import { calculateSpeedKmH, isValidWaterBusSpeed } from './utils/waterRoute';
 import { isUsableCoordinate, locationForMap, mapCoordinate, normalizeLocation, normalizeLocations, sanitizeBuddyData } from './utils/buddyData';
 import { playSpotArrivalFeedback } from './utils/feedbackSound';
+import { createMascotLayer } from './utils/createMascotLayer';
 
 const isWaterBusPier = (spot) => Boolean(spot && (
   spot.id === 'osaka-castle-pier' ||
@@ -86,6 +87,7 @@ export default function App() {
   const fogOverlayRef = useRef(null);
   const markersRef = useRef({});
   const userMarkerRef = useRef(null);
+  const mascotLayerRef = useRef(null);
   const cruiseRouteMarkersRef = useRef([]);
 
   const hasCenteredOnUserRef = useRef(false);
@@ -561,6 +563,14 @@ export default function App() {
       if (fogOverlayRef.current && mapRef.current.getCanvasContainer()) {
         mapRef.current.getCanvasContainer().appendChild(fogOverlayRef.current);
       }
+      if (!mascotLayerRef.current) {
+        const mascotLayer = createMascotLayer();
+        mapRef.current.addLayer(mascotLayer);
+        mascotLayerRef.current = mascotLayer;
+        mascotLayer.visible = !isCruising;
+        const initialMascotLocation = mapCoordinate(userLocation);
+        if (initialMascotLocation) mascotLayer.setLocation(initialMascotLocation, false);
+      }
       SPOTS_DATA.forEach(spot => {
         const el = document.createElement('div');
         const isCleared = clearedSpots.includes(spot.id) || Boolean(obtainedCards[spot.id]);
@@ -626,6 +636,7 @@ export default function App() {
       const image = el.querySelector('img');
       image.src = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
       image.onerror = () => { if (isCruising) { image.hidden = true; el.querySelector('span').hidden = false; } };
+      el.style.display = isCruising ? '' : 'none';
 
       userMarkerRef.current = new mapboxgl.Marker({ element: el })
       .setLngLat(validUserLocation)
@@ -633,6 +644,7 @@ export default function App() {
     } else {
       userMarkerRef.current.setLngLat(validUserLocation);
       const element = userMarkerRef.current.getElement();
+      element.style.display = isCruising ? '' : 'none';
       const image = element.querySelector('img');
       const imageSrc = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
       if (image && !image.src.endsWith(imageSrc)) {
@@ -648,6 +660,16 @@ export default function App() {
       mapRef.current.flyTo({ center: validUserLocation, zoom: 17, pitch: 0, bearing: 0, duration: 1200 });
     }
   }, [userLocation, isAppLoading, isCruising]);
+
+  useEffect(() => {
+    const layer = mascotLayerRef.current;
+    const map = mapRef.current;
+    const location = mapCoordinate(userLocation);
+    if (!layer || !map || !location) return;
+    layer.visible = !isCruising;
+    layer.setLocation(location, false);
+    map.triggerRepaint();
+  }, [userLocation, isCruising, isAppLoading]);
 
   useEffect(() => {
     const map = mapRef.current;
