@@ -27,6 +27,7 @@ import { calculateSpeedKmH, isValidWaterBusSpeed } from './utils/waterRoute';
 import { isUsableCoordinate, locationForMap, mapCoordinate, normalizeLocation, normalizeLocations, sanitizeBuddyData } from './utils/buddyData';
 import { playSpotArrivalFeedback } from './utils/feedbackSound';
 import { createMascotLayer } from './utils/createMascotLayer';
+import { applyCozyMapStyle } from './utils/mapStyle';
 
 const isWaterBusPier = (spot) => Boolean(spot && (
   spot.id === 'osaka-castle-pier' ||
@@ -561,7 +562,12 @@ export default function App() {
       mapRef.current.getCanvasContainer().appendChild(fogOverlayRef.current);
     }
 
+    mapRef.current.on('style.load', () => {
+      applyCozyMapStyle(mapRef.current);
+    });
+
     mapRef.current.on('load', () => {
+      applyCozyMapStyle(mapRef.current);
       mapRef.current.touchZoomRotate.disableRotation();
       mapRef.current.dragRotate.disable();
       mapRef.current.setBearing(0);
