@@ -189,6 +189,37 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 .tab-pill { position: absolute; inset: 1px 3px; z-index: 0; border-radius: 16px; background: linear-gradient(135deg, rgba(56, 189, 248, .25), rgba(255,255,255,.8)); border: 1px solid rgba(14, 165, 233, .22); box-shadow: inset 0 1px 0 rgba(255,255,255,.85); }
 .tab-ripple { position: absolute; z-index: 0; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(14, 165, 233, .42); pointer-events: none; }
 
+/* 画面右下に固定表示する3Dマスコット（地図上の現在地マスコットとは独立） */
+.corner-mascot-overlay {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 100px);
+  width: 122px;
+  height: 142px;
+  z-index: 105;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  filter: drop-shadow(0 8px 10px rgba(12, 74, 110, .18));
+}
+.corner-mascot-canvas,
+.corner-mascot-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: transparent;
+}
+
+@media (max-width: 480px) {
+  .corner-mascot-overlay {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 96px);
+    width: 116px;
+    height: 136px;
+  }
+}
+
 .map-native-marker.locked .marker-core-label { display: none; }
 .marker-core-label {
   border: 1px solid rgba(255, 255, 255, 0.65);

@@ -51,6 +51,7 @@ import CardPackModal from './components/CardPackModal';
 import BuddyShakeModal from './components/BuddyShakeModal';
 import RankRosette from './components/RankRosette';
 import CruiseTimeline from './components/CruiseTimeline';
+import CornerMascotOverlay from './components/CornerMascotOverlay';
 
 mapboxgl.setAccessToken(import.meta.env.VITE_MAPBOX_TOKEN);
 
@@ -1198,6 +1199,8 @@ export default function App() {
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onClose={()=>setShowCruiseGift(false)} />}
 
           <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />
+
+          {!isAppLoading && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
 
           <EncyclopediaModal 
             isOpen={isEncyclopediaOpen} 
