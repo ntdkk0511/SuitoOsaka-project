@@ -578,7 +578,7 @@ export default function App() {
         const mascotLayer = createMascotLayer();
         mapRef.current.addLayer(mascotLayer);
         mascotLayerRef.current = mascotLayer;
-        mascotLayer.visible = !isCruising;
+        mascotLayer.visible = false;
         const initialMascotLocation = mapCoordinate(userLocation);
         if (initialMascotLocation) mascotLayer.setLocation(initialMascotLocation, false);
       }
@@ -705,11 +705,20 @@ export default function App() {
     if (!userMarkerRef.current) {
       const el = document.createElement('div');
       el.className = 'cruise-user-marker';
-      el.innerHTML = '<img alt="" /><span hidden>🛥️</span>';
-      const image = el.querySelector('img');
-      image.src = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
-      image.onerror = () => { if (isCruising) { image.hidden = true; el.querySelector('span').hidden = false; } };
-      el.style.display = isCruising ? '' : 'none';
+      el.innerHTML = '<div class="user-marker-frames"><img class="user-marker-frame user-marker-frame-one" src="/images/frame1.png" alt="" /><img class="user-marker-frame user-marker-frame-two" src="/images/frame2.png" alt="" /></div><img class="user-marker-fallback" src="/images/user-pin.png" alt="" hidden /><img class="user-marker-boat" src="/images/aqualiner.png" alt="" hidden /><span hidden>🛥️</span>';
+      const frames = el.querySelector('.user-marker-frames');
+      const fallback = el.querySelector('.user-marker-fallback');
+      const frameImages = [...el.querySelectorAll('.user-marker-frame')];
+      frameImages.forEach(image => {
+        image.onerror = () => {
+          frames.hidden = true;
+          fallback.hidden = false;
+        };
+      });
+      const boat = el.querySelector('.user-marker-boat');
+      boat.onerror = () => { boat.hidden = true; el.querySelector('span').hidden = false; };
+      el.classList.toggle('is-cruising', isCruising);
+      boat.hidden = !isCruising;
 
       userMarkerRef.current = new mapboxgl.Marker({ element: el })
       .setLngLat(validUserLocation)
@@ -717,15 +726,9 @@ export default function App() {
     } else {
       userMarkerRef.current.setLngLat(validUserLocation);
       const element = userMarkerRef.current.getElement();
-      element.style.display = isCruising ? '' : 'none';
-      const image = element.querySelector('img');
-      const imageSrc = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
-      if (image && !image.src.endsWith(imageSrc)) {
-        image.hidden = false;
-        element.querySelector('span').hidden = true;
-        image.src = imageSrc;
-        image.onerror = () => { if (isCruising) { image.hidden = true; element.querySelector('span').hidden = false; } };
-      }
+      element.classList.toggle('is-cruising', isCruising);
+      element.querySelector('.user-marker-boat').hidden = !isCruising;
+      element.querySelector('span').hidden = true;
     }
 
     if (!hasCenteredOnUserRef.current) {
@@ -739,7 +742,7 @@ export default function App() {
     const map = mapRef.current;
     const location = mapCoordinate(userLocation);
     if (!layer || !map || !location) return;
-    layer.visible = !isCruising;
+    layer.visible = false;
     layer.setLocation(location, false);
     map.triggerRepaint();
   }, [userLocation, isCruising, isAppLoading]);
