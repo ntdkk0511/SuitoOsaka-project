@@ -3,30 +3,79 @@ import { useState, useEffect } from 'react';
 export const useGeolocation = () => {
   const [location, setLocation] = useState(null);
   const [error, setError] = useState(null);
+  const [resolved, setResolved] = useState(false);
 
   useEffect(() => {
     if (!navigator.geolocation) {
       setError('お使いのブラウザは位置情報をサポートしていません。');
+      setResolved(true);
       return;
     }
 
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        setLocation([position.coords.longitude, position.coords.latitude]);
-        setError(null);
-      },
-      (err) => {
-        setError(err.message);
-      },
-      {
-        enableHighAccuracy: true, // GPS精度を最大化
-        maximumAge: 30000,
-        timeout: 3000
-      }
-    );
+    let cancelled = false;
+    let watchId = null;
+    let watchStarted = false;
 
-    return () => navigator.geolocation.clearWatch(watchId);
+    const handlePosition = (position) => {
+      if (cancelled) return;
+      setLocation([position.coords.longitude, position.coords.latitude]);
+      setError(null);
+      setResolved(true);
+    };
+
+    const handleError = (err) => {
+      if (cancelled) return;
+      setError(err.message);
+      setResolved(true);
+    };
+
+    // 初回の概算位置を反映したあと、裏側で高精度な現在地追従へ切り替える。
+    const startWatch = () => {
+      if (cancelled || watchStarted) return;
+      watchStarted = true;
+      try {
+        watchId = navigator.geolocation.watchPosition(
+          handlePosition,
+          (err) => {
+            if (!cancelled) setError(err.message);
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 15000
+          }
+        );
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      }
+    };
+
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          handlePosition(position);
+          startWatch();
+        },
+        (err) => {
+          handleError(err);
+          startWatch();
+        },
+        {
+          enableHighAccuracy: false,
+          maximumAge: 60000,
+          timeout: 5000
+        }
+      );
+    } catch (err) {
+      handleError(err);
+      startWatch();
+    }
+
+    return () => {
+      cancelled = true;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    };
   }, []);
 
-  return { location, error };
+  return { location, error, resolved };
 };

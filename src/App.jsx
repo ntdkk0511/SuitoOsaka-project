@@ -56,6 +56,24 @@ import CornerMascotOverlay from './components/CornerMascotOverlay';
 mapboxgl.setAccessToken(import.meta.env.VITE_MAPBOX_TOKEN);
 
 const DEFAULT_CENTER = [135.5036, 34.6932];
+const LAST_KNOWN_LOCATION_KEY = 'last_known_location';
+
+// 前回起動時に保存した現在地があれば、中央公会堂ではなくその座標を初期中心にする。
+const readLastKnownLocation = () => {
+  try {
+    const raw = localStorage.getItem(LAST_KNOWN_LOCATION_KEY);
+    if (!raw) return DEFAULT_CENTER;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length >= 2) {
+      const lng = Number(parsed[0]);
+      const lat = Number(parsed[1]);
+      if (isUsableCoordinate(lat, lng)) return [lng, lat];
+    }
+  } catch {
+    // 壊れたキャッシュは無視してフォールバックする
+  }
+  return DEFAULT_CENTER;
+};
 const CRUISE_ROUTE_CHECKPOINTS = [
   { id: 'route-osaka-castle', name: '大阪城', location: [135.5315, 34.6913] },
   { id: 'route-hachikenya', name: '八軒屋船着き場', location: [135.5165, 34.6902] },
@@ -75,9 +93,9 @@ const OSAKA_HIRAKATA_BOUNDS = [
   [135.78, 34.87]  // 枚方市・京都市東部
 ];
 
-// スプラッシュは最短でこの時間だけ演出し、地図準備完了または上限タイムアウトでフェードアウトする。
-const SPLASH_MIN_DURATION_MS = 1800;
-const SPLASH_MAX_DURATION_MS = 3800;
+// スプラッシュは最短1.5秒演出し、位置確定＋移動後描画完了（または最大6秒）でフェードアウトする。
+const SPLASH_MIN_DURATION_MS = 1500;
+const SPLASH_MAX_DURATION_MS = 6000;
 const SPLASH_FADE_DURATION_MS = 500;
 
 const SPLASH_PRELOAD_IMAGES = [
@@ -106,17 +124,17 @@ export default function App() {
   const cruiseRouteMarkersRef = useRef([]);
   const preloadedImagesRef = useRef([]);
 
-  const initialCenterAppliedRef = useRef(false);
+  const initialCenterRef = useRef(null);
+  if (!initialCenterRef.current) initialCenterRef.current = readLastKnownLocation();
+  const initialPositionSettledRef = useRef(false);
+  const postMoveIdleRef = useRef(false);
   const splashVisibleRef = useRef(true);
   const isFirstRenderRef = useRef(true);
 
-  // GPSで現在地を取得
-  const { location: gpsLocation } = useGeolocation();
+  // 初回は概算位置を素早く取得し、その後は高精度なwatchPositionで追従する。
+  const { location: gpsLocation, resolved: initialGeolocationResolved } = useGeolocation();
   const [testLocation, setTestLocation] = useState(null);
-  // スプラッシュ表示中に取得する起動時の現在地（watchPositionより先に反映させる）
-  const [initialGeolocation, setInitialGeolocation] = useState(null);
-  const [initialGeolocationResolved, setInitialGeolocationResolved] = useState(false);
-  const userLocation = testLocation || gpsLocation || initialGeolocation;
+  const userLocation = testLocation || gpsLocation;
 
   // 歩数を計測
   const { steps } = useStepCounter(userLocation);
@@ -170,6 +188,7 @@ export default function App() {
   const splashTimedOutRef = useRef(false);
   const splashExitStartedRef = useRef(false);
   const splashCheckRef = useRef(null);
+  const initialGeolocationResolvedRef = useRef(false);
 
   const [selectedSpotId, setSelectedSpotId] = useState('central-hall');
   const [isManuallySelected, setIsManuallySelected] = useState(false);
@@ -254,7 +273,7 @@ export default function App() {
         .filter(id => typeof id === 'string' && officialSpotIds.has(id))
     })) || [],
     cruisedLocations,
-    userLocation: userLocation || DEFAULT_CENTER,
+    userLocation: userLocation || initialCenterRef.current,
     fogRadiiRef,
     buddyActive: Boolean(buddy),
     isActive: activeTab === 'map',
@@ -279,6 +298,22 @@ export default function App() {
     latestUserLocationRef.current = userLocation;
   }, [userLocation]);
 
+  useEffect(() => {
+    initialGeolocationResolvedRef.current = initialGeolocationResolved;
+    if (initialGeolocationResolved) splashCheckRef.current?.();
+  }, [initialGeolocationResolved]);
+
+  // 取得した現在地を保存し、次回起動時の初期中心として即座に利用する。
+  useEffect(() => {
+    const coordinate = mapCoordinate(gpsLocation);
+    if (!coordinate) return;
+    try {
+      localStorage.setItem(LAST_KNOWN_LOCATION_KEY, JSON.stringify(coordinate));
+    } catch {
+      // ストレージ不可の環境では保存をスキップ
+    }
+  }, [gpsLocation]);
+
   // スプラッシュのフェード開始。開始時に念のため map.resize() してレイアウトズレを防ぐ。
   const beginSplashExit = useCallback(() => {
     if (splashExitStartedRef.current) return;
@@ -295,8 +330,11 @@ export default function App() {
   useEffect(() => {
     const check = () => {
       if (splashExitStartedRef.current) return;
-      const assetsReady = mapReadyRef.current && mascotReadyRef.current;
-      if (splashMinElapsedRef.current && (assetsReady || splashTimedOutRef.current)) {
+      // 1) 最小演出時間 2) 初回位置の確定と移動 3) 移動後の描画完了
+      const positionReady = initialGeolocationResolvedRef.current
+        && initialPositionSettledRef.current
+        && postMoveIdleRef.current;
+      if (splashMinElapsedRef.current && (positionReady || splashTimedOutRef.current)) {
         beginSplashExit();
       }
     };
@@ -332,54 +370,30 @@ export default function App() {
     fetch(SPLASH_PRELOAD_MODEL).catch(() => {});
   }, []);
 
-  // スプラッシュ表示中に現在地を一度取得する。拒否・タイムアウト時はデフォルト座標へフォールバック。
-  useEffect(() => {
-    let cancelled = false;
-    let fallbackTimer = null;
-    const finish = () => { if (!cancelled) setInitialGeolocationResolved(true); };
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      finish();
-      return () => { cancelled = true; };
-    }
-    fallbackTimer = window.setTimeout(finish, 3000);
-    try {
-      navigator.geolocation.getCurrentPosition(
-        position => {
-          if (cancelled) return;
-          const lng = position.coords.longitude;
-          const lat = position.coords.latitude;
-          if (isUsableCoordinate(lat, lng)) setInitialGeolocation([lng, lat]);
-          if (fallbackTimer) window.clearTimeout(fallbackTimer);
-          finish();
-        },
-        () => {
-          if (fallbackTimer) window.clearTimeout(fallbackTimer);
-          finish();
-        },
-        { enableHighAccuracy: true, timeout: 2800, maximumAge: 30000 }
-      );
-    } catch {
-      if (fallbackTimer) window.clearTimeout(fallbackTimer);
-      finish();
-    }
-    return () => {
-      cancelled = true;
-      if (fallbackTimer) window.clearTimeout(fallbackTimer);
-    };
-  }, []);
-
-  // スプラッシュ表示中に現在地を地図中心へ移動し、マスコット・霧も同じ位置へ同期する。
+  // スプラッシュ表示中に現在地を地図中心へ移動し、移動後の描画完了まで待ってからスプラッシュを閉じる。
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || initialCenterAppliedRef.current) return;
-    const target = mapCoordinate(userLocation) || (initialGeolocationResolved ? mapCoordinate(DEFAULT_CENTER) : null);
+    if (!map || !mapReady || !initialGeolocationResolved) return;
+    if (initialPositionSettledRef.current) return;
+
+    const target = mapCoordinate(userLocation)
+      || mapCoordinate(initialCenterRef.current)
+      || mapCoordinate(DEFAULT_CENTER);
     if (!target) return;
-    initialCenterAppliedRef.current = true;
+
+    initialPositionSettledRef.current = true;
     map.jumpTo({ center: target });
     const mascotLocation = mapCoordinate(target);
     if (mascotLayerRef.current && mascotLocation) mascotLayerRef.current.setLocation(mascotLocation, false);
     map.triggerRepaint();
     updateFogPosition();
+
+    // 移動後の位置でタイル描画が終わる idle を待ってからスプラッシュ終了を許可する。
+    map.once('idle', () => {
+      postMoveIdleRef.current = true;
+      updateFogPosition();
+      splashCheckRef.current?.();
+    });
   }, [userLocation, mapReady, initialGeolocationResolved, updateFogPosition]);
 
   useEffect(() => {
@@ -669,7 +683,7 @@ export default function App() {
     mapRef.current = new mapboxgl.Map({
       container: mapContainerRef.current,
       style: 'mapbox://styles/mapbox/streets-v12',
-      center: DEFAULT_CENTER,
+      center: initialCenterRef.current,
       zoom: 17,
       pitch: 0,
       bearing: 0,
