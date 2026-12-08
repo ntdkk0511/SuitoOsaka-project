@@ -196,7 +196,7 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 100px);
   width: 122px;
   height: 142px;
-  z-index: 105;
+  z-index: 15;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;

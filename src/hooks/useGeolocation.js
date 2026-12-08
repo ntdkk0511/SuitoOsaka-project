@@ -77,5 +77,5 @@ export const useGeolocation = () => {
     };
   }, []);
 
-  return { location, error, resolved };
+  return { location, error, resolved, setLocation };
 };

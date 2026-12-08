@@ -74,6 +74,20 @@ const readLastKnownLocation = () => {
   }
   return DEFAULT_CENTER;
 };
+const readStoredUserLocation = () => {
+  try {
+    const raw = localStorage.getItem(LAST_KNOWN_LOCATION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length < 2) return null;
+    const lng = Number(parsed[0]);
+    const lat = Number(parsed[1]);
+    if (isUsableCoordinate(lat, lng)) return [lng, lat];
+  } catch {
+    return null;
+  }
+  return null;
+};
 const CRUISE_ROUTE_CHECKPOINTS = [
   { id: 'route-osaka-castle', name: '大阪城', location: [135.5315, 34.6913] },
   { id: 'route-hachikenya', name: '八軒屋船着き場', location: [135.5165, 34.6902] },
@@ -132,7 +146,7 @@ export default function App() {
   const isFirstRenderRef = useRef(true);
 
   // 初回は概算位置を素早く取得し、その後は高精度なwatchPositionで追従する。
-  const { location: gpsLocation, resolved: initialGeolocationResolved } = useGeolocation();
+  const { location: gpsLocation, resolved: initialGeolocationResolved, setLocation: setGpsLocation } = useGeolocation();
   const [testLocation, setTestLocation] = useState(null);
   const userLocation = testLocation || gpsLocation;
 
@@ -173,6 +187,9 @@ export default function App() {
   const [cruiseProgressIndex,setCruiseProgressIndex]=useState(-1);
   const prevLocationRef = useRef(null);
   const prevTimeRef = useRef(Date.now());
+  const returningFromCruiseRef = useRef(false);
+  const wasCruisingRef = useRef(false);
+  const prevSelectedSpotIdRef = useRef('central-hall');
 
   // タブの状態
   const [activeTab, setActiveTab] = useState('map');
@@ -273,7 +290,7 @@ export default function App() {
         .filter(id => typeof id === 'string' && officialSpotIds.has(id))
     })) || [],
     cruisedLocations,
-    userLocation: userLocation || initialCenterRef.current,
+    userLocation: userLocation || readStoredUserLocation(),
     fogRadiiRef,
     buddyActive: Boolean(buddy),
     isActive: activeTab === 'map',
@@ -416,9 +433,29 @@ export default function App() {
     prevTimeRef.current = now;
   }, [userLocation, isCruising]);
 
-  const startCruise=()=>{setCruiseMemories([]);setVisitedCruiseSpots([]);setCruiseProgressIndex(-1);setCruiseStartedAt(Date.now());setCurrentSpeed(0);prevLocationRef.current=userLocation;prevTimeRef.current=Date.now();setIsCruising(true);};
+  const startCruise=()=>{
+    returningFromCruiseRef.current=false;
+    setCruiseMemories([]);
+    setVisitedCruiseSpots([]);
+    setCruiseProgressIndex(-1);
+    setCruiseStartedAt(Date.now());
+    setCurrentSpeed(0);
+    prevLocationRef.current=userLocation;
+    prevTimeRef.current=Date.now();
+    setIsCruising(true);
+  };
   const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);};
-  const finishCruise=()=>{setShowDisembarkConfirm(false);setIsCruising(false);resetCruiseSpotState();setCurrentSpeed(0);const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));setShowCruiseGift(true);};
+  const finishCruise=()=>{
+    returningFromCruiseRef.current=true;
+    setShowDisembarkConfirm(false);
+    setIsCruising(false);
+    resetCruiseSpotState();
+    setCurrentSpeed(0);
+    const today=new Date();
+    const date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;
+    setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));
+    setShowCruiseGift(true);
+  };
   useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get('mode')==='cruise'){startCruise();params.delete('mode');const q=params.toString();window.history.replaceState({},'',window.location.pathname+(q?'?'+q:'')+window.location.hash);}},[]);
   useEffect(()=>{if(!isCruising){resetCruiseSpotState();return;}if(!userLocation)return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);setActiveCruiseSpot(near||null);},[userLocation,isCruising,visitedCruiseSpots]);
   const closestCruiseCheckpoint = useMemo(() => {
@@ -885,6 +922,42 @@ export default function App() {
     map.triggerRepaint();
   }, [userLocation, isCruising]);
 
+  const recenterToCurrentLocation = useCallback(({ reacquireGps = true } = {}) => {
+    if (!mapRef.current) return;
+
+    const applyLocationToMap = (target) => {
+      const location = mapCoordinate(target);
+      const map = mapRef.current;
+      if (!location || !map) return false;
+
+      map.jumpTo({ center: location });
+      mascotLayerRef.current?.setLocation(location, false);
+      userMarkerRef.current?.setLngLat(location);
+      latestUserLocationRef.current = location;
+      setGpsLocation(location);
+      map.triggerRepaint();
+      updateFogPosition();
+      return true;
+    };
+
+    const currentTarget = mapCoordinate(latestUserLocationRef.current) || readStoredUserLocation();
+    if (currentTarget) applyLocationToMap(currentTarget);
+    else updateFogPosition();
+
+    if (!reacquireGps || typeof navigator === 'undefined' || !navigator.geolocation?.getCurrentPosition) return;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const latitude = Number(position.coords?.latitude);
+        const longitude = Number(position.coords?.longitude);
+        if (!isUsableCoordinate(latitude, longitude)) return;
+        applyLocationToMap([longitude, latitude]);
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 10000 }
+    );
+  }, [setGpsLocation, updateFogPosition]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return undefined;
@@ -903,7 +976,13 @@ export default function App() {
       map.triggerRepaint();
     };
 
+    const resizeMapAndRecenterToUser = (reacquireGps = true) => {
+      map.resize();
+      recenterToCurrentLocation({ reacquireGps });
+    };
+
     if (isCruising) {
+      wasCruisingRef.current = true;
       map.dragPan.disable();
       map.scrollZoom.disable();
       map.touchZoomRotate.disable();
@@ -922,15 +1001,30 @@ export default function App() {
       };
     }
 
-    // 水上バスモード終了直後: 3分割レイアウトから全面表示へ広がったコンテナへ追従する。
-    // 状態切替直後とCSSトランジション完了後の両方でリサイズして下部の白抜けを防ぐ。
+    const justDisembarked = wasCruisingRef.current;
+    wasCruisingRef.current = false;
+
+    if (justDisembarked) {
+      // 水上バスモード終了直後: 3分割レイアウトから全面表示へ広がったコンテナへ追従する。
+      // 状態切替直後とCSSトランジション完了後の両方でリサイズして下部の白抜けを防ぐ。
+      const frame = window.requestAnimationFrame(() => resizeMapAndRecenterToUser(false));
+      const timer = window.setTimeout(() => {
+        resizeMapAndRecenterToUser();
+        returningFromCruiseRef.current = false;
+      }, 400);
+      return () => {
+        window.cancelAnimationFrame(frame);
+        window.clearTimeout(timer);
+      };
+    }
+
     const frame = window.requestAnimationFrame(resizeMapAndFog);
     const timer = window.setTimeout(resizeMapAndFog, 400);
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(timer);
     };
-  }, [isCruising, updateFogPosition]);
+  }, [isCruising, recenterToCurrentLocation, updateFogPosition]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1037,14 +1131,16 @@ export default function App() {
     });
 
     if (mapRef.current) {
+      const spotChanged = prevSelectedSpotIdRef.current !== selectedSpotId;
       if (isFirstRenderRef.current) {
         isFirstRenderRef.current = false;
-      } else if (!splashVisibleRef.current) {
+      } else if (spotChanged && !splashVisibleRef.current && !isCruising && !returningFromCruiseRef.current) {
         mapRef.current.easeTo({ center: currentSpot.lngLat, pitch: 0, duration: 600 });
       }
+      prevSelectedSpotIdRef.current = selectedSpotId;
       setTimeout(updateFogPosition, 650);
     }
-  }, [selectedSpotId, clearedSpots, obtainedCards, mapReady, distanceLimitEnabled]);
+  }, [selectedSpotId, clearedSpots, obtainedCards, mapReady, distanceLimitEnabled, isCruising]);
 
   const handleRecenter = () => {
     if (mapRef.current) {
@@ -1210,6 +1306,13 @@ export default function App() {
     await updateDoc(doc(db, 'users', auth.currentUser.uid), { nickname: cleanName, lastUpdated: new Date() });
     setNickname(cleanName);
   };
+  const closeCruiseGift=()=>{
+    setShowCruiseGift(false);
+    const map=mapRef.current;
+    if (!map) return;
+    map.resize();
+    recenterToCurrentLocation();
+  };
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden', backgroundColor: '#f9fafb' }}>
       {showSplash && <Splash exiting={splashExiting} />}
@@ -1362,7 +1465,7 @@ export default function App() {
           </div>
 
           {isCruising && showCruiseCamera && cruiseCameraSpot && <CruiseCameraModal spot={cruiseCameraSpot} initialAction={selectedCruiseCameraAction} onClose={()=>{setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);}} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>Array.from(new Set([...items,cruiseCameraSpot.id,CRUISE_ROUTE_ID_BY_LEGACY_SPOT[cruiseCameraSpot.id]].filter(Boolean))));setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);if(activeCruiseSpot?.id===cruiseCameraSpot.id)setActiveCruiseSpot(null);}} />}
-          {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={()=>setShowCruiseGift(false)} />}
+          {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={closeCruiseGift} />}
 
           {(!showSplash || splashExiting) && <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />}
 
