@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as mapboxgl from 'mapbox-gl/esm';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
@@ -41,7 +41,6 @@ import QuizModal from './components/QuizModal';
 //import ARViewport from './components/ARViewport';
 import BottomTabBar from './components/BottomTabBar';
 import MyPageView from './components/MyPageView';
-import LiquidLoader from './components/LiquidLoader';
 import { EncyclopediaModal } from './components/EncyclopediaModal';
 import CouponUseModal from './components/CouponUseModal';
 import WaterBusCruiseEffect from './components/WaterBusCruiseEffect';
@@ -76,6 +75,20 @@ const OSAKA_HIRAKATA_BOUNDS = [
   [135.78, 34.87]  // 枚方市・京都市東部
 ];
 
+// スプラッシュは最短でこの時間だけ演出し、地図準備完了または上限タイムアウトでフェードアウトする。
+const SPLASH_MIN_DURATION_MS = 1800;
+const SPLASH_MAX_DURATION_MS = 3800;
+const SPLASH_FADE_DURATION_MS = 500;
+
+const SPLASH_PRELOAD_IMAGES = [
+  '/images/spot-locked.png',
+  '/images/spot-cleared.png',
+  '/images/ikarimark.png',
+  '/images/user-pin.png',
+  '/images/aqualiner.png'
+];
+const SPLASH_PRELOAD_MODEL = '/models/mascot.glb';
+
 const COUPONS_DATA = [
   { id: 'cosmos-50', title: 'ドラッグストア コスモス 50円引き', description: '対象店舗でのお買い物に使えるクーポン', price: 100, icon: '🛍️' },
   { id: 'cafe-100', title: '水都カフェ 100円OFFクーポン', description: '中之島・北浜エリアの提携カフェでドリンク100円引き', price: 100, icon: '☕' },
@@ -91,14 +104,19 @@ export default function App() {
   const userMarkerRef = useRef(null);
   const mascotLayerRef = useRef(null);
   const cruiseRouteMarkersRef = useRef([]);
+  const preloadedImagesRef = useRef([]);
 
-  const hasCenteredOnUserRef = useRef(false);
+  const initialCenterAppliedRef = useRef(false);
+  const splashVisibleRef = useRef(true);
   const isFirstRenderRef = useRef(true);
 
   // GPSで現在地を取得
   const { location: gpsLocation } = useGeolocation();
   const [testLocation, setTestLocation] = useState(null);
-  const userLocation = testLocation || gpsLocation;
+  // スプラッシュ表示中に取得する起動時の現在地（watchPositionより先に反映させる）
+  const [initialGeolocation, setInitialGeolocation] = useState(null);
+  const [initialGeolocationResolved, setInitialGeolocationResolved] = useState(false);
+  const userLocation = testLocation || gpsLocation || initialGeolocation;
 
   // 歩数を計測
   const { steps } = useStepCounter(userLocation);
@@ -130,6 +148,7 @@ export default function App() {
   const [activeCruiseSpot,setActiveCruiseSpot]=useState(null);
   const [showCruiseCamera,setShowCruiseCamera]=useState(false);
   const [showCruiseGift,setShowCruiseGift]=useState(false);
+  const [showDisembarkConfirm,setShowDisembarkConfirm]=useState(false);
   const [visitedCruiseSpots,setVisitedCruiseSpots]=useState([]);
   const [selectedCruiseCameraSpot,setSelectedCruiseCameraSpot]=useState(null);
   const [selectedCruiseCameraAction,setSelectedCruiseCameraAction]=useState(null);
@@ -140,10 +159,17 @@ export default function App() {
   // タブの状態
   const [activeTab, setActiveTab] = useState('map');
 
-  // UI迥ｶ諷・
+  // スプラッシュはメイン画面をブロックせず、最前面オーバーレイとして重ねる。
   const [showSplash, setShowSplash] = useState(true);
-  const [showLiquidLoader, setShowLiquidLoader] = useState(false);
-  const [waterProgress, setWaterProgress] = useState(0);
+  const [splashExiting, setSplashExiting] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const mapReadyRef = useRef(false);
+  const mascotReadyRef = useRef(false);
+  const latestUserLocationRef = useRef(null);
+  const splashMinElapsedRef = useRef(false);
+  const splashTimedOutRef = useRef(false);
+  const splashExitStartedRef = useRef(false);
+  const splashCheckRef = useRef(null);
 
   const [selectedSpotId, setSelectedSpotId] = useState('central-hall');
   const [isManuallySelected, setIsManuallySelected] = useState(false);
@@ -175,8 +201,6 @@ export default function App() {
   const [showBuddyModal, setShowBuddyModal] = useState(false);
   const [buddy, setBuddy] = useState(null);
   const [initialJoinRoom, setInitialJoinRoom] = useState('');
-
-  const isAppLoading = showSplash || showLiquidLoader;
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId);
@@ -237,6 +261,131 @@ export default function App() {
     isCruising
   });
 
+  // 地図の初回描画・霧の初回描画が終わったらスプラッシュ終了判定を進める。
+  const markMapReady = useCallback(() => {
+    if (mapReadyRef.current) return;
+    mapReadyRef.current = true;
+    setMapReady(true);
+    splashCheckRef.current?.();
+  }, []);
+
+  const markMascotReady = useCallback(() => {
+    if (mascotReadyRef.current) return;
+    mascotReadyRef.current = true;
+    splashCheckRef.current?.();
+  }, []);
+
+  useEffect(() => {
+    latestUserLocationRef.current = userLocation;
+  }, [userLocation]);
+
+  // スプラッシュのフェード開始。開始時に念のため map.resize() してレイアウトズレを防ぐ。
+  const beginSplashExit = useCallback(() => {
+    if (splashExitStartedRef.current) return;
+    splashExitStartedRef.current = true;
+    const map = mapRef.current;
+    if (map) {
+      map.resize();
+      map.triggerRepaint();
+    }
+    updateFogPosition();
+    setSplashExiting(true);
+  }, [updateFogPosition]);
+
+  useEffect(() => {
+    const check = () => {
+      if (splashExitStartedRef.current) return;
+      const assetsReady = mapReadyRef.current && mascotReadyRef.current;
+      if (splashMinElapsedRef.current && (assetsReady || splashTimedOutRef.current)) {
+        beginSplashExit();
+      }
+    };
+    splashCheckRef.current = check;
+    const minTimer = window.setTimeout(() => {
+      splashMinElapsedRef.current = true;
+      check();
+    }, SPLASH_MIN_DURATION_MS);
+    const maxTimer = window.setTimeout(() => {
+      splashTimedOutRef.current = true;
+      check();
+    }, SPLASH_MAX_DURATION_MS);
+    return () => {
+      window.clearTimeout(minTimer);
+      window.clearTimeout(maxTimer);
+    };
+  }, [beginSplashExit]);
+
+  useEffect(() => {
+    if (!splashExiting) return undefined;
+    const timer = window.setTimeout(() => setShowSplash(false), SPLASH_FADE_DURATION_MS + 40);
+    return () => window.clearTimeout(timer);
+  }, [splashExiting]);
+
+  // スプラッシュ表示中の空き時間でマップ用アセットを先読みしておく。
+  useEffect(() => {
+    preloadedImagesRef.current = SPLASH_PRELOAD_IMAGES.map(src => {
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = src;
+      return image;
+    });
+    fetch(SPLASH_PRELOAD_MODEL).catch(() => {});
+  }, []);
+
+  // スプラッシュ表示中に現在地を一度取得する。拒否・タイムアウト時はデフォルト座標へフォールバック。
+  useEffect(() => {
+    let cancelled = false;
+    let fallbackTimer = null;
+    const finish = () => { if (!cancelled) setInitialGeolocationResolved(true); };
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      finish();
+      return () => { cancelled = true; };
+    }
+    fallbackTimer = window.setTimeout(finish, 3000);
+    try {
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          if (cancelled) return;
+          const lng = position.coords.longitude;
+          const lat = position.coords.latitude;
+          if (isUsableCoordinate(lat, lng)) setInitialGeolocation([lng, lat]);
+          if (fallbackTimer) window.clearTimeout(fallbackTimer);
+          finish();
+        },
+        () => {
+          if (fallbackTimer) window.clearTimeout(fallbackTimer);
+          finish();
+        },
+        { enableHighAccuracy: true, timeout: 2800, maximumAge: 30000 }
+      );
+    } catch {
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
+      finish();
+    }
+    return () => {
+      cancelled = true;
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
+    };
+  }, []);
+
+  // スプラッシュ表示中に現在地を地図中心へ移動し、マスコット・霧も同じ位置へ同期する。
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || initialCenterAppliedRef.current) return;
+    const target = mapCoordinate(userLocation) || (initialGeolocationResolved ? mapCoordinate(DEFAULT_CENTER) : null);
+    if (!target) return;
+    initialCenterAppliedRef.current = true;
+    map.jumpTo({ center: target });
+    const mascotLocation = mapCoordinate(target);
+    if (mascotLayerRef.current && mascotLocation) mascotLayerRef.current.setLocation(mascotLocation, false);
+    map.triggerRepaint();
+    updateFogPosition();
+  }, [userLocation, mapReady, initialGeolocationResolved, updateFogPosition]);
+
+  useEffect(() => {
+    splashVisibleRef.current = showSplash;
+  }, [showSplash]);
+
   // 水上バスの速度を確認
   useEffect(() => {
     if (!userLocation || !isCruising) return;
@@ -255,7 +404,7 @@ export default function App() {
 
   const startCruise=()=>{setCruiseMemories([]);setVisitedCruiseSpots([]);setCruiseProgressIndex(-1);setCruiseStartedAt(Date.now());setCurrentSpeed(0);prevLocationRef.current=userLocation;prevTimeRef.current=Date.now();setIsCruising(true);};
   const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);};
-  const finishCruise=()=>{setIsCruising(false);resetCruiseSpotState();setCurrentSpeed(0);const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));setShowCruiseGift(true);};
+  const finishCruise=()=>{setShowDisembarkConfirm(false);setIsCruising(false);resetCruiseSpotState();setCurrentSpeed(0);const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));setShowCruiseGift(true);};
   useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get('mode')==='cruise'){startCruise();params.delete('mode');const q=params.toString();window.history.replaceState({},'',window.location.pathname+(q?'?'+q:'')+window.location.hash);}},[]);
   useEffect(()=>{if(!isCruising){resetCruiseSpotState();return;}if(!userLocation)return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);setActiveCruiseSpot(near||null);},[userLocation,isCruising,visitedCruiseSpots]);
   const closestCruiseCheckpoint = useMemo(() => {
@@ -338,14 +487,6 @@ export default function App() {
   useEffect(() => localStorage.setItem('tw_obtained_cards', JSON.stringify(obtainedCards)), [obtainedCards]);
   useEffect(() => localStorage.setItem('tw_nickname', nickname), [nickname]);
   useEffect(() => localStorage.setItem('tw_user_points', String(userPoints)), [userPoints]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowSplash(false);
-      setShowLiquidLoader(true);
-    }, 2200);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -457,23 +598,6 @@ export default function App() {
   }, [buddy?.roomId, user?.uid, userLocation, nickname, visitedLocations, clearedCheckpointIds]);
 
   useEffect(() => {
-    if (!showLiquidLoader) return;
-
-    const interval = setInterval(() => {
-      setWaterProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setTimeout(() => setShowLiquidLoader(false), 400);
-          return 100;
-        }
-        return prev + 4;
-      });
-    }, 40);
-
-    return () => clearInterval(interval);
-  }, [showLiquidLoader]);
-
-  useEffect(() => {
     let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(null);
@@ -540,7 +664,7 @@ export default function App() {
   }, [score, userPoints, clearedSpots, obtainedCards, nickname, visitedLocations, user, profileLoaded]);
 
   useEffect(() => {
-    if (isAppLoading || mapRef.current || !mapContainerRef.current) return;
+    if (mapRef.current || !mapContainerRef.current) return;
 
     mapRef.current = new mapboxgl.Map({
       container: mapContainerRef.current,
@@ -575,11 +699,14 @@ export default function App() {
         mapRef.current.getCanvasContainer().appendChild(fogOverlayRef.current);
       }
       if (!mascotLayerRef.current) {
-        const mascotLayer = createMascotLayer();
+        const mascotLayer = createMascotLayer('current-location-mascot', {
+          onModelLoaded: markMascotReady,
+          onModelError: markMascotReady
+        });
         mapRef.current.addLayer(mascotLayer);
         mascotLayerRef.current = mascotLayer;
-        mascotLayer.visible = false;
-        const initialMascotLocation = mapCoordinate(userLocation);
+        mascotLayer.visible = !isCruising;
+        const initialMascotLocation = mapCoordinate(latestUserLocationRef.current || userLocation);
         if (initialMascotLocation) mascotLayer.setLocation(initialMascotLocation, false);
       }
       SPOTS_DATA.forEach(spot => {
@@ -633,14 +760,18 @@ export default function App() {
       });
 
       setTimeout(updateFogPosition, 200);
+      // 初回描画が終わったフレームで霧をもう一度描き、その完了後にスプラッシュ終了判定へ。
+      window.requestAnimationFrame(() => {
+        updateFogPosition();
+        window.requestAnimationFrame(markMapReady);
+      });
+      mapRef.current.once('idle', markMapReady);
     });
-  }, [isAppLoading, obtainedCards, clearedSpots, distanceLimitEnabled]);
+  }, [obtainedCards, clearedSpots, distanceLimitEnabled, markMapReady, markMascotReady, updateFogPosition]);
 
   // マップコンテナのあらゆるサイズ変化（モード切替・ウィンドウリサイズ・
   // モバイルのアドレスバー開閉など）に追従して地図下部の白抜けを防ぐ。
   useEffect(() => {
-    if (isAppLoading) return undefined;
-
     let observer = null;
     let attachFrame = null;
     let resizeFrame = null;
@@ -696,29 +827,20 @@ export default function App() {
       observer?.disconnect();
       observer = null;
     };
-  }, [isAppLoading, updateFogPosition]);
+  }, [updateFogPosition]);
 
   useEffect(() => {
     const validUserLocation = mapCoordinate(userLocation);
-    if (isAppLoading || !validUserLocation || !mapRef.current) return;
+    if (!validUserLocation || !mapRef.current) return;
 
     if (!userMarkerRef.current) {
       const el = document.createElement('div');
       el.className = 'cruise-user-marker';
-      el.innerHTML = '<div class="user-marker-frames"><img class="user-marker-frame user-marker-frame-one" src="/images/frame1.png" alt="" /><img class="user-marker-frame user-marker-frame-two" src="/images/frame2.png" alt="" /></div><img class="user-marker-fallback" src="/images/user-pin.png" alt="" hidden /><img class="user-marker-boat" src="/images/aqualiner.png" alt="" hidden /><span hidden>🛥️</span>';
-      const frames = el.querySelector('.user-marker-frames');
-      const fallback = el.querySelector('.user-marker-fallback');
-      const frameImages = [...el.querySelectorAll('.user-marker-frame')];
-      frameImages.forEach(image => {
-        image.onerror = () => {
-          frames.hidden = true;
-          fallback.hidden = false;
-        };
-      });
-      const boat = el.querySelector('.user-marker-boat');
-      boat.onerror = () => { boat.hidden = true; el.querySelector('span').hidden = false; };
-      el.classList.toggle('is-cruising', isCruising);
-      boat.hidden = !isCruising;
+      el.innerHTML = '<img alt="" /><span hidden>🛥️</span>';
+      const image = el.querySelector('img');
+      image.src = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
+      image.onerror = () => { if (isCruising) { image.hidden = true; el.querySelector('span').hidden = false; } };
+      el.style.display = isCruising ? '' : 'none';
 
       userMarkerRef.current = new mapboxgl.Marker({ element: el })
       .setLngLat(validUserLocation)
@@ -726,26 +848,28 @@ export default function App() {
     } else {
       userMarkerRef.current.setLngLat(validUserLocation);
       const element = userMarkerRef.current.getElement();
-      element.classList.toggle('is-cruising', isCruising);
-      element.querySelector('.user-marker-boat').hidden = !isCruising;
-      element.querySelector('span').hidden = true;
+      element.style.display = isCruising ? '' : 'none';
+      const image = element.querySelector('img');
+      const imageSrc = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
+      if (image && !image.src.endsWith(imageSrc)) {
+        image.hidden = false;
+        element.querySelector('span').hidden = true;
+        image.src = imageSrc;
+        image.onerror = () => { if (isCruising) { image.hidden = true; element.querySelector('span').hidden = false; } };
+      }
     }
 
-    if (!hasCenteredOnUserRef.current) {
-      hasCenteredOnUserRef.current = true;
-      mapRef.current.flyTo({ center: validUserLocation, zoom: 17, pitch: 0, duration: 1200 });
-    }
-  }, [userLocation, isAppLoading, isCruising]);
+  }, [userLocation, isCruising]);
 
   useEffect(() => {
     const layer = mascotLayerRef.current;
     const map = mapRef.current;
     const location = mapCoordinate(userLocation);
     if (!layer || !map || !location) return;
-    layer.visible = false;
+    layer.visible = !isCruising;
     layer.setLocation(location, false);
     map.triggerRepaint();
-  }, [userLocation, isCruising, isAppLoading]);
+  }, [userLocation, isCruising]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -771,9 +895,12 @@ export default function App() {
       map.touchZoomRotate.disable();
       if (map.isStyleLoaded()) prepareCruiseMap();
       else map.once('load', prepareCruiseMap);
+      // 黒いステータスバー廃止で地図が上へ広がるため、描画直後とレイアウト確定後の両方でリサイズする。
       const frame = window.requestAnimationFrame(() => { resizeMapAndFog(); prepareCruiseMap(); });
+      const timer = window.setTimeout(() => { resizeMapAndFog(); prepareCruiseMap(); }, 400);
       return () => {
         window.cancelAnimationFrame(frame);
+        window.clearTimeout(timer);
         map.off('load', prepareCruiseMap);
         map.dragPan.enable();
         map.scrollZoom.enable();
@@ -789,7 +916,7 @@ export default function App() {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(timer);
     };
-  }, [isCruising, isAppLoading, updateFogPosition]);
+  }, [isCruising, updateFogPosition]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -803,19 +930,20 @@ export default function App() {
     const addMarkers = () => {
       markers = CRUISE_ROUTE_CHECKPOINTS.map(point => {
         const passed = completedCruiseCheckpointIds.has(point.id);
-        const current = !passed && closestCruiseCheckpoint?.id === point.id;
+        const current = !passed && timelineCurrentCheckpointId === point.id;
         const element = document.createElement('div');
         element.className = `cruise-route-marker${passed ? ' is-passed' : ''}${current ? ' is-current' : ''}`;
+        element.setAttribute('aria-label', `${point.name} ${passed ? '通過済み' : current ? '次の目的地' : '未通過'}`);
         const icon = document.createElement('span');
         icon.className = 'cruise-route-marker-icon';
-        if (passed) icon.textContent = '★';
-        else if (current) {
-          const image = document.createElement('img');
-          image.src = '/images/aqualiner.png';
-          image.alt = '';
-          image.onerror = () => { image.hidden = true; icon.textContent = '🛥️'; };
-          icon.appendChild(image);
-        } else icon.textContent = '★';
+        const image = document.createElement('img');
+        image.src = passed ? '/images/spot-cleared.png' : '/images/ikarimark.png';
+        image.alt = '';
+        image.onerror = () => {
+          image.remove();
+          icon.textContent = passed ? '★' : '⚓';
+        };
+        icon.appendChild(image);
         const label = document.createElement('span');
         label.className = 'cruise-route-marker-label';
         label.textContent = point.name;
@@ -831,7 +959,7 @@ export default function App() {
       markers.forEach(marker => marker.remove());
       if (cruiseRouteMarkersRef.current === markers) cruiseRouteMarkersRef.current = [];
     };
-  }, [isCruising, isAppLoading, completedCruiseCheckpointIds, closestCruiseCheckpoint?.id]);
+  }, [isCruising, completedCruiseCheckpointIds, timelineCurrentCheckpointId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -863,10 +991,10 @@ export default function App() {
       markersRef.current[id].remove();
       delete markersRef.current[id];
     });
-  }, [buddy, isAppLoading]);
+  }, [buddy]);
 
   useEffect(() => {
-    if (isAppLoading) return;
+    if (!mapReady) return;
 
     Object.keys(markersRef.current).forEach(id => {
       const { element } = markersRef.current[id];
@@ -897,12 +1025,12 @@ export default function App() {
     if (mapRef.current) {
       if (isFirstRenderRef.current) {
         isFirstRenderRef.current = false;
-      } else {
+      } else if (!splashVisibleRef.current) {
         mapRef.current.easeTo({ center: currentSpot.lngLat, pitch: 0, duration: 600 });
       }
       setTimeout(updateFogPosition, 650);
     }
-  }, [selectedSpotId, clearedSpots, obtainedCards, isAppLoading, distanceLimitEnabled]);
+  }, [selectedSpotId, clearedSpots, obtainedCards, mapReady, distanceLimitEnabled]);
 
   const handleRecenter = () => {
     if (mapRef.current) {
@@ -1070,16 +1198,9 @@ export default function App() {
   };
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden', backgroundColor: '#f9fafb' }}>
-      {showSplash && <Splash />}
+      {showSplash && <Splash exiting={splashExiting} />}
 
-      <LiquidLoader
-        show={showLiquidLoader}
-        progress={waterProgress}
-        message="水都のマップを読み込んでいます..."
-      />
-
-      {!isAppLoading && (
-        <>
+      <>
           <Header userScore={score} userName={nickname} />
 
           <div style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto' }}>
@@ -1087,13 +1208,10 @@ export default function App() {
             {/* マップタブ */}
             <div className={isCruising ? 'cruise-map-layout' : ''} style={{ width: '100%', height: '100%', position: 'relative', display: activeTab === 'map' ? 'block' : 'none' }}>
               
-              {isCruising ? (
+              {isCruising && (
                 <section className="cruise-top-panel">
                   <CruiseTimeline checkpoints={CRUISE_ROUTE_CHECKPOINTS} visitedIds={[...completedCruiseCheckpointIds]} currentCheckpointId={timelineCurrentCheckpointId} />
-                  <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
                 </section>
-              ) : (
-                <WaterBusCruiseEffect isActive={false} speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} />
               )}
 
               <div className="cruise-map-controls" style={{ position: 'absolute', top: isCruising ? '12px' : '16px', right: '16px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 32 }}>
@@ -1123,12 +1241,32 @@ export default function App() {
               <main className={`map-stage-aquatic${isCruising ? ' cruise-route-map' : ''}`} style={{ width: '100%', height: '100%' }}>
                 <div ref={mapContainerRef} className="mapbox-container" style={{ width: '100%', height: '100%' }} />
                 <div ref={fogOverlayRef} className="map-fog-overlay" />
+                {isCruising && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDisembarkConfirm(true)}
+                    className="cruise-disembark-button"
+                    aria-label="下船する"
+                    title="下船する"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="4.5" r="1.8" />
+                      <path d="M12 7v13M8 10h8M4 15c0 3.3 3.6 6 8 6s8-2.7 8-6" />
+                      <path d="m2.6 12.6 1.4 2.6 2.5-1.4M21.4 12.6 20 15.2l-2.5-1.4" />
+                    </svg>
+                    <span>下船</span>
+                  </button>
+                )}
               </main>
 
               {isCruising && <section className="cruise-bottom-panel" aria-live="polite">
                 {featuredCruiseSpot ? (
                   <>
-                    <div className="cruise-feature-copy"><span>注目スポット！</span><strong>{featuredCruiseSpot.name}</strong></div>
+                    <div className="cruise-feature-copy">
+                      <span>注目スポット！</span>
+                      <strong>{featuredCruiseSpot.name}</strong>
+                      <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
+                    </div>
                     <div className="cruise-feature-actions">
                       <button type="button" className="cruise-photo-action" onClick={() => { setSelectedCruiseCameraSpot(featuredCruiseSpot); setSelectedCruiseCameraAction('photo'); setShowCruiseCamera(true); }}>📸 写真を撮る</button>
                       <button type="button" className="cruise-video-action" onClick={() => { setSelectedCruiseCameraSpot(featuredCruiseSpot); setSelectedCruiseCameraAction('video'); setShowCruiseCamera(true); }}>🎥 動画を撮る</button>
@@ -1136,7 +1274,12 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    <div className="cruise-next-copy"><span>航行中</span><strong>{nextCruiseCheckpoint ? `次の注目スポット：${nextCruiseCheckpoint.name}` : '全チェックポイントを通過しました'}</strong><small>{nextCruiseCheckpoint ? `あと ${Math.round(nextCruiseCheckpoint.distance).toLocaleString()} m` : '下船してクルーズを完了できます'}</small></div>
+                    <div className="cruise-next-copy">
+                      <span>航行中</span>
+                      <strong>{nextCruiseCheckpoint ? `次の注目スポット：${nextCruiseCheckpoint.name}` : '全チェックポイントを通過しました'}</strong>
+                      <small>{nextCruiseCheckpoint ? `あと ${Math.round(nextCruiseCheckpoint.distance).toLocaleString()} m` : '下船してクルーズを完了できます'}</small>
+                      <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
+                    </div>
                     <button type="button" className="cruise-mission-action" disabled={!canOpenCruiseMission} onClick={() => {
                       if (!nearestCruiseMissionSpot || !canOpenCruiseMission) return;
                       setSelectedSpotId(nearestCruiseMissionSpot.spot.id);
@@ -1205,11 +1348,11 @@ export default function App() {
           </div>
 
           {isCruising && showCruiseCamera && cruiseCameraSpot && <CruiseCameraModal spot={cruiseCameraSpot} initialAction={selectedCruiseCameraAction} onClose={()=>{setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);}} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>Array.from(new Set([...items,cruiseCameraSpot.id,CRUISE_ROUTE_ID_BY_LEGACY_SPOT[cruiseCameraSpot.id]].filter(Boolean))));setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);if(activeCruiseSpot?.id===cruiseCameraSpot.id)setActiveCruiseSpot(null);}} />}
-          {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onClose={()=>setShowCruiseGift(false)} />}
+          {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={()=>setShowCruiseGift(false)} />}
 
-          <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />
+          {(!showSplash || splashExiting) && <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />}
 
-          {!isAppLoading && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
+          {!showSplash && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
 
           <EncyclopediaModal 
             isOpen={isEncyclopediaOpen} 
@@ -1261,6 +1404,24 @@ export default function App() {
             onStartCruise={startCruise}
           />
 
+          {isCruising && showDisembarkConfirm && <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setShowDisembarkConfirm(false); }} style={{ position: 'fixed', inset: 0, zIndex: 13000, display: 'grid', placeItems: 'center', background: 'rgba(8,47,73,.55)', padding: 20 }}>
+            <section role="alertdialog" aria-modal="true" aria-labelledby="disembark-title" style={{ width: 'min(380px,100%)', boxSizing: 'border-box', padding: 24, borderRadius: 20, background: '#fff', border: '1px solid #bae6fd', boxShadow: '0 20px 60px #0f172a40', textAlign: 'center' }}>
+              <div aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 54, height: 54, margin: '0 auto 12px', borderRadius: '50%', background: '#e0f2fe', color: '#0284c7' }}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="4.5" r="1.8" />
+                  <path d="M12 7v13M8 10h8M4 15c0 3.3 3.6 6 8 6s8-2.7 8-6" />
+                  <path d="m2.6 12.6 1.4 2.6 2.5-1.4M21.4 12.6 20 15.2l-2.5-1.4" />
+                </svg>
+              </div>
+              <h3 id="disembark-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 19 }}>水上バスから下船して終了しますか？</h3>
+              <p style={{ margin: '0 0 20px', color: '#475569', fontSize: 13, lineHeight: 1.7 }}>下船すると通常モードに戻ります。撮影した思い出は記念カードとして受け取れます。</p>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button type="button" onClick={() => setShowDisembarkConfirm(false)} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: '1px solid #94a3b8', borderRadius: 12, background: '#fff', color: '#334155', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>キャンセル</button>
+                <button type="button" onClick={finishCruise} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: 0, borderRadius: 12, background: 'linear-gradient(145deg,#0284c7,#0369a1)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px #0284c744' }}>下船する</button>
+              </div>
+            </section>
+          </div>}
+
           <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} initialJoinRoom={initialJoinRoom} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} clearedSpotIds={clearedSpots} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
 
           {activeTab === 'rewards' && showCouponHistory && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3>使用済み・有効なクーポン</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>再表示：{coupon.title}</button>)}<button onClick={()=>setShowCouponHistory(false)}>閉じる</button></div></div>}
@@ -1291,7 +1452,6 @@ export default function App() {
           )*/}
           
         </>
-      )}
     </div>
   );
 }

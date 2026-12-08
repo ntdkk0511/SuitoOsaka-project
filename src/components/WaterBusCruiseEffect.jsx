@@ -49,7 +49,7 @@ export default function WaterBusCruiseEffect({ isActive, onEndCruise, speed = 0,
 
   if (!isActive) return null;
   const fmt = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-  if (compact) return <div className="cruise-compact-status"><strong>航行中</strong><span>経過 <b>{fmt(seconds)}</b></span><span>撮影済み <b>{memoryCount}件</b></span><button onClick={onEndCruise}>下船して完了する</button></div>;
+  if (compact) return <span className="cruise-status-badges" aria-hidden="true"><span className="cruise-status-badge">経過 <b>{fmt(seconds)}</b></span><span className="cruise-status-badge">撮影済み <b>{memoryCount}件</b></span></span>;
   const labelStyle = { color: '#7dd3fc' };
   const valueStyle = { color: '#ffffff' };
   return <>

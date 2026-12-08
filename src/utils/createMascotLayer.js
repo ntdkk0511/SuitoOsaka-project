@@ -11,7 +11,7 @@ const ARM = [/arm/i, /shoulder/i, /upperarm/i, /lowerarm/i, /forearm/i, /wrist/i
 const EAR = [/ear/i];
 const HEAD = [/head/i, /neck/i, /face/i, /cheek/i];
 
-export function createMascotLayer(id = 'current-location-mascot') {
+export function createMascotLayer(id = 'current-location-mascot', options = {}) {
   const layer = {
     id,
     type: 'custom',
@@ -93,9 +93,11 @@ export function createMascotLayer(id = 'current-location-mascot') {
           this.loadLogged = true;
         }
         this.map.triggerRepaint();
+        options.onModelLoaded?.(gltf);
       }, undefined, error => {
         this.loadFailed = true;
         console.error('Mascot model failed to load', error);
+        options.onModelError?.(error);
       });
     },
 

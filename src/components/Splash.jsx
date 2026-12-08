@@ -1,8 +1,8 @@
 import React from 'react';
 
-export default function Splash() {
+export default function Splash({ exiting = false }) {
   return (
-    <div className="splash-screen">
+    <div className={`splash-screen${exiting ? ' splash-exit' : ''}`} aria-hidden={exiting ? 'true' : 'false'}>
       <div className="ripple-container">
         <div className="water-drop"></div>
         <div className="wave-ripple" style={{ animationDelay: '0s' }}></div>
