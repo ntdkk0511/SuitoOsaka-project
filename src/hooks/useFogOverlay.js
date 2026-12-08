@@ -47,6 +47,16 @@ const simplifyTrail = (points, minDistanceMeters = 4) => {
   return result;
 };
 
+const ensureSizedCanvas = (ref, width, height) => {
+  if (!ref.current) ref.current = document.createElement('canvas');
+  const canvas = ref.current;
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  return canvas;
+};
+
 export function useFogOverlay({
   mapRef,
   fogOverlayRef,
@@ -68,6 +78,9 @@ export function useFogOverlay({
   const drawRef = useRef(null);
   const lastViewRef = useRef(null);
   const resizeObserverRef = useRef(null);
+  const glowMaskRef = useRef(null);
+  const glowBlurRef = useRef(null);
+  const glowEdgeRef = useRef(null);
 
   const scheduleDraw = useCallback((force = false) => {
     if (force) lastViewRef.current = null;
@@ -159,11 +172,10 @@ export function useFogOverlay({
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 1. 画面全体を水都らしい淡い白霧で塗りつぶす
+    // 1. 画面全体を落ち着いたブルーグレーの霧で塗りつぶし、解放後の鮮やかな色との差を強める
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(173, 194, 218, 0.65)';
-    //241, 248, 255, 0.80
+    ctx.fillStyle = 'rgba(176, 198, 222, 0.88)';
     ctx.fillRect(0, 0, width, height);
 
     // 表示領域の簡易カリング
@@ -281,6 +293,58 @@ export function useFogOverlay({
       ctx.beginPath();
       ctx.arc(pixelPos.x, pixelPos.y, radiusPx, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // 3. クリア領域の境界に淡い光彩を重ね、切り開いたエリアを立体的に際立たせる
+    const glowScale = 0.5;
+    const glowWidth = Math.max(1, Math.round(pixelWidth * glowScale));
+    const glowHeight = Math.max(1, Math.round(pixelHeight * glowScale));
+    const glowMask = ensureSizedCanvas(glowMaskRef, glowWidth, glowHeight);
+    const glowBlur = ensureSizedCanvas(glowBlurRef, glowWidth, glowHeight);
+    const glowEdge = ensureSizedCanvas(glowEdgeRef, glowWidth, glowHeight);
+    const glowMaskCtx = glowMask.getContext('2d');
+    const glowBlurCtx = glowBlur.getContext('2d');
+    const glowEdgeCtx = glowEdge.getContext('2d');
+    if (glowMaskCtx && glowBlurCtx && glowEdgeCtx) {
+      // クリア領域（穴の部分）を白で抽出する
+      glowMaskCtx.setTransform(1, 0, 0, 1, 0, 0);
+      glowMaskCtx.globalCompositeOperation = 'source-over';
+      glowMaskCtx.clearRect(0, 0, glowWidth, glowHeight);
+      glowMaskCtx.fillStyle = '#FFFFFF';
+      glowMaskCtx.fillRect(0, 0, glowWidth, glowHeight);
+      glowMaskCtx.globalCompositeOperation = 'destination-out';
+      glowMaskCtx.drawImage(composeCanvas, 0, 0, glowWidth, glowHeight);
+      glowMaskCtx.globalCompositeOperation = 'source-over';
+
+      // ぼかしたマスクとの差分で境界の内側だけをリング状に残す
+      glowBlurCtx.setTransform(1, 0, 0, 1, 0, 0);
+      glowBlurCtx.globalCompositeOperation = 'source-over';
+      glowBlurCtx.clearRect(0, 0, glowWidth, glowHeight);
+      if ('filter' in glowBlurCtx) glowBlurCtx.filter = 'blur(5px)';
+      glowBlurCtx.drawImage(glowMask, 0, 0);
+      glowBlurCtx.filter = 'none';
+
+      glowEdgeCtx.setTransform(1, 0, 0, 1, 0, 0);
+      glowEdgeCtx.globalCompositeOperation = 'source-over';
+      glowEdgeCtx.clearRect(0, 0, glowWidth, glowHeight);
+      glowEdgeCtx.drawImage(glowMask, 0, 0);
+      glowEdgeCtx.globalCompositeOperation = 'destination-out';
+      glowEdgeCtx.drawImage(glowBlur, 0, 0);
+      glowEdgeCtx.globalCompositeOperation = 'source-in';
+      glowEdgeCtx.fillStyle = '#DDF2FF';
+      glowEdgeCtx.fillRect(0, 0, glowWidth, glowHeight);
+      glowEdgeCtx.globalCompositeOperation = 'source-over';
+
+      // 画面端の直線的な光彩を避けるため、わずかに内側へクリップして描画する
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.save();
+      const glowInset = 4;
+      ctx.beginPath();
+      ctx.rect(glowInset, glowInset, Math.max(0, width - glowInset * 2), Math.max(0, height - glowInset * 2));
+      ctx.clip();
+      ctx.globalAlpha = 0.7;
+      ctx.drawImage(glowEdge, 0, 0, width, height);
+      ctx.restore();
     }
 
     ctx.globalCompositeOperation = 'source-over';

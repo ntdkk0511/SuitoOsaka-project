@@ -55,33 +55,33 @@ const PARK_TYPES = ['park', 'garden', 'playground', 'golf', 'golf_course', 'ceme
 const LANDUSE_COLOR = [
   'match',
   ['get', 'class'],
-  'park', '#D4F2D8',
-  'grass', '#D4F2D8',
-  'wood', '#D4F2D8',
-  'scrub', '#D4F2D8',
-  'pitch', '#D4F2D8',
-  'golf', '#D4F2D8',
-  'cemetery', '#D4F2D8',
-  'national_park', '#D4F2D8',
-  'airport', '#E6EEF9',
-  'hospital', '#FCE9EC',
-  'school', '#FFF6DE',
-  'commercial_area', '#FFF7E6',
-  'residential', '#F6F7F2',
-  'facility', '#EDF0F4',
-  'industrial', '#EDF0F4',
-  '#F2F4F7'
+  'park', '#7AD674',
+  'grass', '#7AD674',
+  'wood', '#7AD674',
+  'scrub', '#7AD674',
+  'pitch', '#7AD674',
+  'golf', '#7AD674',
+  'cemetery', '#8FD98B',
+  'national_park', '#7AD674',
+  'airport', '#DCE9F5',
+  'hospital', '#F7D6DC',
+  'school', '#F7E9BE',
+  'commercial_area', '#F4E4C1',
+  'residential', '#ECE6D4',
+  'facility', '#E3E7DF',
+  'industrial', '#E3E7DF',
+  '#E6EED6'
 ];
 
 const LANDCOVER_COLOR = [
   'match',
   ['get', 'class'],
-  'wood', '#C9ECD0',
-  'scrub', '#D4F2D8',
-  'grass', '#D4F2D8',
-  'crop', '#EFF4E6',
+  'wood', '#6ECB68',
+  'scrub', '#7AD674',
+  'grass', '#7AD674',
+  'crop', '#CFE4A8',
   'snow', '#EAF6FB',
-  '#D4F2D8'
+  '#7AD674'
 ];
 
 const shouldHideLayer = (id) => HIDDEN_LAYER_PATTERNS.some(pattern => pattern.test(id));
@@ -99,7 +99,7 @@ export function applyCozyMapStyle(map) {
     }
 
     if (ROAD_CASE_PATTERN.test(id)) {
-      const edgeColor = MAJOR_ROAD_PATTERN.test(id) ? '#EFE7CF' : '#E3E7EA';
+      const edgeColor = MAJOR_ROAD_PATTERN.test(id) ? '#FCD34D' : '#C9BFA8';
       map.setPaintProperty(id, 'line-color', edgeColor);
       return;
     }
@@ -109,18 +109,30 @@ export function applyCozyMapStyle(map) {
     }
   });
 
-  if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#F6F7F2');
-  if (map.getLayer('national-park')) map.setPaintProperty('national-park', 'fill-color', '#D4F2D8');
+  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#ECE6D4');
+  if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#E6EED6');
+  if (map.getLayer('national-park')) map.setPaintProperty('national-park', 'fill-color', '#7AD674');
   if (map.getLayer('landcover')) map.setPaintProperty('landcover', 'fill-color', LANDCOVER_COLOR);
   if (map.getLayer('landuse')) {
     map.setPaintProperty('landuse', 'fill-color', LANDUSE_COLOR);
     map.setPaintProperty('landuse', 'fill-opacity', 1);
   }
 
-  if (map.getLayer('water')) map.setPaintProperty('water', 'fill-color', '#BEE8FA');
-  if (map.getLayer('waterway')) map.setPaintProperty('waterway', 'line-color', '#BEE8FA');
-  if (map.getLayer('water-shadow')) map.setPaintProperty('water-shadow', 'fill-color', '#B4E3F8');
-  if (map.getLayer('waterway-shadow')) map.setPaintProperty('waterway-shadow', 'line-color', '#B4E3F8');
+  if (map.getLayer('water')) map.setPaintProperty('water', 'fill-color', '#3EC1F3');
+  if (map.getLayer('waterway')) map.setPaintProperty('waterway', 'line-color', '#3EC1F3');
+  if (map.getLayer('water-shadow')) map.setPaintProperty('water-shadow', 'fill-color', '#2FB4E6');
+  if (map.getLayer('waterway-shadow')) map.setPaintProperty('waterway-shadow', 'line-color', '#2FB4E6');
+
+  // 地名・駅名などのラベルを濃いネイビー＋白フチで読みやすくする
+  layers.forEach(layer => {
+    if (layer.type !== 'symbol') return;
+    if (!layer.layout || !layer.layout['text-field']) return;
+    if (!map.getLayer(layer.id)) return;
+    map.setPaintProperty(layer.id, 'text-color', '#1E3A5F');
+    map.setPaintProperty(layer.id, 'text-halo-color', '#FFFFFF');
+    map.setPaintProperty(layer.id, 'text-halo-width', 1.3);
+    map.setPaintProperty(layer.id, 'text-halo-blur', 0.15);
+  });
 
   if (map.getLayer('poi-label')) {
     map.setFilter('poi-label', [
