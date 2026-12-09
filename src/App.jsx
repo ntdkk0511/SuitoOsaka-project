@@ -20,7 +20,7 @@ import { SPOTS_DATA } from './constants/spots';
 import { isWithinRadius } from './utils/geo';
 import { useGeolocation } from './hooks/useGeolocation';
 import { useVisitedLocations } from './hooks/useVisitedLocations';
-import { useFogOverlay } from './hooks/useFogOverlay';
+import { getBuddyMemberColor, useFogOverlay } from './hooks/useFogOverlay';
 import { useStepCounter } from './hooks/useStepCounter';
 import { canClaimSpotPoints, recordSpotClaim } from './utils/cooldown';
 import { calculateSpeedKmH, isValidWaterBusSpeed } from './utils/waterRoute';
@@ -282,7 +282,7 @@ export default function App() {
     ownVisitedLocations: visitedLocations,
     peerTrails: buddy?.peers?.map((peer, index) => ({
       uid: peer.uid,
-      color: index % 2 === 0 ? 'red' : 'green',
+      color: getBuddyMemberColor(index + 1).solid,
       points: normalizeLocations(peer.visitedLocations).length
         ? normalizeLocations(peer.visitedLocations)
         : (normalizeLocation(peer.location) ? [normalizeLocation(peer.location)] : []),
@@ -559,19 +559,22 @@ export default function App() {
   }, [profileLoaded, user?.uid]);
 
   useEffect(() => {
-    if (!buddy?.roomId || !user?.uid || auth.currentUser?.uid !== user.uid) return undefined;
-    const roomRef = doc(db, 'buddies', buddy.roomId);
+    const roomId = buddy?.roomId;
+    const uid = user?.uid;
+    if (!roomId || !uid || auth.currentUser?.uid !== uid) return undefined;
+    const roomRef = doc(db, 'buddies', roomId);
     const unsubscribe = onSnapshot(roomRef, snapshot => {
       if (!snapshot.exists()) { localStorage.removeItem('tw_active_room_id'); setBuddy(null); return; }
       const data = snapshot.data();
-      const peers = (data.participants || []).filter(id => id !== user?.uid).map(id => data.members?.[id]).filter(Boolean);
-      const host = data.members?.[data.hostUid];
       const participants = data.participants || [];
+      const members = data.members || {};
+      const peers = participants.filter(id => id !== uid).map(id => members[id]).filter(Boolean);
+      const host = members[data.hostUid];
       const hostIsActiveMember = Boolean(data.hostUid && participants.includes(data.hostUid) && host?.uid === data.hostUid && Date.now() - Number(host.lastSeen || data.updatedAt || 0) <= 15000);
       const nextHost = participants
-        .filter(id => id !== data.hostUid && data.members?.[id]?.uid === id)
-        .sort((a, b) => Number(data.members?.[a]?.joinedAt || 0) - Number(data.members?.[b]?.joinedAt || 0) || a.localeCompare(b))[0];
-      if (!hostIsActiveMember && nextHost === user.uid) {
+        .filter(id => id !== data.hostUid && members[id]?.uid === id)
+        .sort((a, b) => Number(members[a]?.joinedAt || 0) - Number(members[b]?.joinedAt || 0) || a.localeCompare(b))[0];
+      if (!hostIsActiveMember && nextHost === uid) {
         runTransaction(db, async tx => {
           const latest = await tx.get(roomRef);
           if (!latest.exists()) return;
@@ -583,7 +586,7 @@ export default function App() {
           const electedHost = roomParticipants
             .filter(id => id !== room.hostUid && room.members?.[id]?.uid === id)
             .sort((a, b) => Number(room.members?.[a]?.joinedAt || 0) - Number(room.members?.[b]?.joinedAt || 0) || a.localeCompare(b))[0];
-          if (electedHost === user.uid) tx.update(roomRef, { hostUid: user.uid, updatedAt: Date.now() });
+          if (electedHost === uid) tx.update(roomRef, { hostUid: uid, updatedAt: Date.now() });
         }).catch(async error => {
           if (error.code === 'failed-precondition') {
             try {
@@ -597,13 +600,23 @@ export default function App() {
           console.error('Buddy host failover failed', error);
         });
       }
-      if (!snapshot.exists() || !(data.participants || []).includes(user.uid)) {
+      if (!participants.includes(uid)) {
         localStorage.removeItem('tw_active_room_id');
         setBuddy(null);
         return;
       }
       const peer = peers[0];
-      setBuddy(current => current?.roomId === buddy.roomId ? { ...current, ...(peer || {}), hostUid: data.hostUid || data.participants?.[0], peers, participants: data.participants || [], members: data.members || {}, roomCode: data.roomCode || buddy.roomId, location: locationForMap(peer?.location), roomId: buddy.roomId } : current);
+      setBuddy(current => current?.roomId === roomId ? {
+        ...current,
+        ...(peer || {}),
+        hostUid: data.hostUid || participants[0],
+        peers,
+        participants,
+        members,
+        roomCode: data.roomCode || roomId,
+        location: locationForMap(peer?.location),
+        roomId
+      } : current);
     }, error => {
       if (error.code !== 'permission-denied') console.error('Buddy room listener failed', error);
     });
@@ -1071,7 +1084,7 @@ export default function App() {
 
   useEffect(() => {
     const map = mapRef.current;
-    const peers = buddy?.roomId ? (buddy.peers || []).slice(0, 2) : [];
+    const peers = buddy?.roomId ? (buddy.peers || []) : [];
     const activeIds = new Set();
     peers.forEach((peer, index) => {
       const location = locationForMap(peer.location);
@@ -1080,7 +1093,7 @@ export default function App() {
       activeIds.add(id);
       let marker = markersRef.current[id];
       if (!marker) {
-        const color = index === 0 ? '#ef4444' : '#22c55e';
+        const color = getBuddyMemberColor(index + 1).solid;
         const element = document.createElement('div');
         element.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none;';
         element.innerHTML = `<img src="/user-pin2.png" alt="" style="width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 4px #0f172a88);border:2px solid ${color};border-radius:50%;background:#fff"/><span style="font:600 11px sans-serif;color:#0f172a;background:#ffffffdd;border-radius:8px;padding:1px 5px;white-space:nowrap;box-shadow:0 1px 4px #0003"></span>`;
@@ -1091,6 +1104,8 @@ export default function App() {
       }
       const markerElement = marker.getElement();
       markerElement.setAttribute('aria-label', `${peer.nickname || 'メンバー'}の現在地`);
+      const pinImage = markerElement.querySelector('img');
+      if (pinImage) pinImage.style.borderColor = getBuddyMemberColor(index + 1).solid;
       const label = markerElement.querySelector('span');
       if (label) label.textContent = peer.nickname || 'メンバー';
       marker.setLngLat(location);
@@ -1228,8 +1243,30 @@ export default function App() {
     setShowBuddyModal(true);
   };
   const handleBuddyPaired = info => {
-    const peer = info.peers?.[0] || Object.values(info.members || {}).find(member => member.uid !== user?.uid) || null;
-    setBuddy({ ...info, ...(peer || {}), location: locationForMap(peer?.location), roomId: info.roomId });
+    if (!info?.roomId) return;
+    setBuddy(current => {
+      const previous = current?.roomId === info.roomId ? current : null;
+      const members = info.members || previous?.members || {};
+      const participants = Array.isArray(info.participants)
+        ? info.participants
+        : (previous?.participants || Object.keys(members));
+      const peers = Array.isArray(info.peers)
+        ? info.peers
+        : participants.filter(id => id !== user?.uid).map(id => members[id]).filter(Boolean);
+      const peer = peers[0] || null;
+      return {
+        ...(previous || {}),
+        ...info,
+        ...(peer || {}),
+        hostUid: info.hostUid || previous?.hostUid || participants[0],
+        participants,
+        members,
+        peers,
+        roomCode: info.roomCode || previous?.roomCode || info.roomId,
+        location: locationForMap(peer?.location),
+        roomId: info.roomId
+      };
+    });
     localStorage.setItem('tw_active_room_id', info.roomId);
   };
   const handleLeaveBuddy = async ({ roomId: requestedRoomId, deleteRoom = false } = {}) => {

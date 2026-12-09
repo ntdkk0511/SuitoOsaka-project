@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { arrayRemove, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { getBuddyMemberColor } from '../hooks/useFogOverlay';
 import { normalizeLocation, normalizeLocations, sanitizeBuddyData } from '../utils/buddyData';
 
 const codegen = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
@@ -11,6 +12,7 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
   const [status, setStatus] = useState('シェイクまたは招待コードで、最大3人のグループを作れます。');
   const [roomCode, setRoomCode] = useState('');
   const [myCode, setMyCode] = useState('');
+  const [liveGroupInfo, setLiveGroupInfo] = useState(null);
   const [shake, setShake] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmDissolve, setConfirmDissolve] = useState(false);
@@ -124,12 +126,15 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
   }, [isOpen, shake, searchNearby]);
 
   useEffect(() => {
+    setLiveGroupInfo(null);
     if (!isOpen || !currentRoomId || !uid || auth.currentUser?.uid !== uid) return undefined;
     return onSnapshot(doc(db, 'buddies', currentRoomId), snapshot => {
       if (!snapshot.exists()) { onLeaveRef.current({ roomId: currentRoomId, deleteRoom: false }); return; }
       const data = snapshot.data();
       if (!(data.participants || []).includes(uid)) { onLeaveRef.current({ roomId: currentRoomId, deleteRoom: false }); return; }
-      if ((data.participants || []).length > 1 && (data.participants || []).some(id => id !== uid)) onPairedRef.current({ ...data, roomId: currentRoomId });
+      const nextGroupInfo = { ...data, roomId: currentRoomId };
+      setLiveGroupInfo(nextGroupInfo);
+      onPairedRef.current(nextGroupInfo);
     }, error => { if (error.code !== 'permission-denied') console.error('Buddy room listener failed', error); });
   }, [isOpen, currentRoomId, uid]);
 
@@ -174,8 +179,11 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
   };
 
   if (!isOpen) return null;
-  const members = (groupInfo?.participants || []).map(id => groupInfo?.members?.[id]).filter(Boolean);
-  const isHost = groupInfo?.hostUid === uid;
+  const effectiveGroupInfo = liveGroupInfo?.roomId === currentRoomId
+    ? { ...(groupInfo || {}), ...liveGroupInfo }
+    : (groupInfo || null);
+  const members = (effectiveGroupInfo?.participants || []).map(id => effectiveGroupInfo?.members?.[id]).filter(Boolean);
+  const isHost = effectiveGroupInfo?.hostUid === uid;
   const roomId = currentRoomId || myCode;
   const copyInvite = async () => {
     if (!roomId) return;
@@ -188,8 +196,9 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
     <section className="buddy-modal">
       <h2 style={{ margin: '2px 0 8px' }}>{currentRoomId ? '現在の探索グループ' : '友達通信モード'}</h2>
       {currentRoomId ? <>
-        <p>グループコード：<strong>{groupInfo?.roomCode || currentRoomId}</strong></p>
-        {members.map(member => { const color = member.uid === uid ? '#2563eb' : ['#ef4444', '#22c55e'][members.filter(item => item.uid !== uid).findIndex(item => item.uid === member.uid)] || '#64748b'; return <div className="buddy-member" key={member.uid}><span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color }} /><span>{member.nickname || 'メンバー'}{member.uid === uid ? '（自分）' : ''}{member.uid === groupInfo?.hostUid ? ' ・ホスト' : ''}</span></div>; })}
+        <p>グループコード：<strong>{effectiveGroupInfo?.roomCode || currentRoomId}</strong></p>
+        <p>参加人数：<strong>{members.length}</strong> / 3</p>
+        {members.map(member => { const colorIndex = member.uid === uid ? 0 : Math.max(1, members.filter(item => item.uid !== uid).findIndex(item => item.uid === member.uid) + 1); const color = getBuddyMemberColor(colorIndex).solid; return <div className="buddy-member" key={member.uid}><span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color }} /><span>{member.nickname || 'メンバー'}{member.uid === uid ? '（自分）' : ''}{member.uid === effectiveGroupInfo?.hostUid ? ' ・ホスト' : ''}</span></div>; })}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? 'コピーしました！' : '招待URLをコピー'}</button><button style={{ flex: 1 }} onClick={shareInvite}>LINEで共有</button></div>
         {isHost ? confirmDissolve ? <><p>全員の通信を終了してグループを削除しますか？</p><button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(true).catch(e => setStatus(e.message))}>解散を確定</button></> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => setConfirmDissolve(true)}>グループを解散する</button> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(false).catch(e => setStatus(e.message))}>自分がグループから抜ける</button>}
       </> : myCode ? <>

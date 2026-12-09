@@ -2,6 +2,44 @@ import { useEffect, useCallback, useRef } from 'react';
 import { SPOTS_DATA } from '../constants/spots';
 import { isNearOsakaRiver } from '../utils/waterRoute';
 
+export const BUDDY_MEMBER_COLORS = [
+  { solid: '#3b82f6', rgba: 'rgba(59, 130, 246, 0.32)' },
+  { solid: '#ef4444', rgba: 'rgba(239, 68, 68, 0.32)' },
+  { solid: '#22c55e', rgba: 'rgba(34, 197, 94, 0.32)' },
+  { solid: '#8b5cf6', rgba: 'rgba(139, 92, 246, 0.32)' },
+  { solid: '#f59e0b', rgba: 'rgba(245, 158, 11, 0.32)' },
+  { solid: '#06b6d4', rgba: 'rgba(6, 182, 212, 0.32)' },
+  { solid: '#ec4899', rgba: 'rgba(236, 72, 153, 0.32)' },
+  { solid: '#eab308', rgba: 'rgba(234, 179, 8, 0.32)' },
+  { solid: '#14b8a6', rgba: 'rgba(20, 184, 166, 0.32)' },
+  { solid: '#f97316', rgba: 'rgba(249, 115, 22, 0.32)' }
+];
+
+export const BUDDY_OVERLAY_ALPHA = 0.32;
+
+const RAINBOW_GRADIENT_STOPS = [
+  '#ff1744',
+  '#ff9100',
+  '#ffea00',
+  '#00e676',
+  '#00b0ff',
+  '#651fff',
+  '#d500f9',
+  '#ff1744'
+];
+
+export const getBuddyMemberColor = index => {
+  const safeIndex = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0;
+  return BUDDY_MEMBER_COLORS[safeIndex % BUDDY_MEMBER_COLORS.length];
+};
+
+const createRainbowGradient = (ctx, width, height) => {
+  const gradient = ctx.createLinearGradient(0, 0, width, height);
+  const lastStop = RAINBOW_GRADIENT_STOPS.length - 1;
+  RAINBOW_GRADIENT_STOPS.forEach((color, index) => gradient.addColorStop(index / lastStop, color));
+  return gradient;
+};
+
 const renderedWaterStatus = (map, lngLat) => {
   if (!map?.isStyleLoaded?.()) return 'unknown';
   try {
@@ -226,6 +264,15 @@ export function useFogOverlay({
       waterBusReveal: true
     }));
 
+    const memberClearedSpots = buddyActive
+      ? peerTrails.flatMap(peer => {
+          const ids = isOfficialCleared(peer.clearedSpotIds);
+          return SPOTS_DATA
+            .filter(spot => ids.has(spot.id))
+            .map(spot => ({ lngLat: spot.lngLat, radiusMeters: 80 }));
+        })
+      : [];
+
     const currentStatus = userLocation ? renderedWaterStatus(map, userLocation) : 'unknown';
     const isCurrentWater = userLocation && (currentStatus === 'water' || (currentStatus === 'unknown' && isNearOsakaRiver(userLocation, 32)));
     const currentLocPoint = userLocation && (isCruising || !isCurrentWater)
@@ -234,6 +281,7 @@ export function useFogOverlay({
 
     const allRevealPoints = [
       ...clearedSpotsData,
+      ...memberClearedSpots,
       ...cruisingPoints,
       ...currentLocPoint
     ].filter(item => isVisible(item.lngLat)
@@ -349,12 +397,12 @@ export function useFogOverlay({
 
     ctx.globalCompositeOperation = 'source-over';
     if (buddyActive) {
-      const trails = [
-        { points: ownVisitedLocations, clearedIds: [...clearedIds], color: 'rgba(59, 130, 246, 0.16)' },
+      const members = [
+        { uid: '__self__', points: ownVisitedLocations || [], clearedSpotIds: [...clearedIds] },
         ...peerTrails.map(peer => ({
-          points: peer.points,
-          clearedIds: [...isOfficialCleared(peer.clearedSpotIds)],
-          color: peer.color === 'green' ? 'rgba(34, 197, 94, 0.18)' : 'rgba(239, 68, 68, 0.18)'
+          uid: peer.uid,
+          points: peer.points || [],
+          clearedSpotIds: [...isOfficialCleared(peer.clearedSpotIds)]
         }))
       ];
       const getBuddyCanvas = index => {
@@ -363,146 +411,115 @@ export function useFogOverlay({
         if (item.width !== pixelWidth || item.height !== pixelHeight) { item.width = pixelWidth; item.height = pixelHeight; }
         return item;
       };
-      const trailLayerCanvas = getBuddyCanvas(0);
-      const trailLayerCtx = trailLayerCanvas.getContext('2d');
-      trailLayerCtx?.clearRect(0, 0, pixelWidth, pixelHeight);
-      const trailCtx = trailLayerCtx;
-      const masks = trails.map(({ points }, index) => {
-        const mask = getBuddyCanvas(index + 1);
-        const maskCtx = mask.getContext('2d');
-        if (!maskCtx) return mask;
+      const resetMaskCanvas = maskCtx => {
+        maskCtx.setTransform(1, 0, 0, 1, 0, 0);
         maskCtx.clearRect(0, 0, pixelWidth, pixelHeight);
-        maskCtx.scale(dpr, dpr);
+        maskCtx.globalCompositeOperation = 'source-over';
+        maskCtx.globalAlpha = 1;
+      };
+      const renderMemberClearedSpots = (maskCtx, spotIds) => {
+        const ids = isOfficialCleared(spotIds);
         maskCtx.fillStyle = '#fff';
-        const pixels = simplifyTrail((points || []).map(trailToLngLat).filter(point => point && isVisible(point)))
-          .map(point => ({ point, pixel: map.project(point) }))
-          .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
-        maskCtx.lineCap = 'round';
-        maskCtx.lineJoin = 'round';
-        maskCtx.strokeStyle = '#fff';
-        for (let i = 1; i < pixels.length; i++) {
-          const previous = pixels[i - 1], current = pixels[i];
-          if (haversineMeters(previous.point, current.point) >= 80) continue;
-          const midpoint = [
-            (previous.point[0] + current.point[0]) / 2,
-            (previous.point[1] + current.point[1]) / 2
-          ];
-          maskCtx.lineWidth = 2 * getPixelRadiusFromMeters(map, midpoint, 28);
+        SPOTS_DATA.filter(spot => ids.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
+          const pixel = map.project(spot.lngLat);
+          const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, 80);
+          if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
           maskCtx.beginPath();
-          maskCtx.moveTo(previous.pixel.x, previous.pixel.y);
-          maskCtx.lineTo(current.pixel.x, current.pixel.y);
-          maskCtx.stroke();
-        }
-        return mask;
-      });
+          maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2);
+          maskCtx.fill();
+        });
+      };
 
+      const trailLayerCanvas = getBuddyCanvas(0);
+      const trailCtx = trailLayerCanvas.getContext('2d');
       if (trailCtx) {
-        masks.forEach((mask, index) => {
-          const layer = getBuddyCanvas(trails.length + index + 1);
-          const layerCtx = layer.getContext('2d');
-          if (!layerCtx) return;
-          layerCtx.clearRect(0, 0, pixelWidth, pixelHeight);
-          layerCtx.fillStyle = trails[index].color;
-          layerCtx.fillRect(0, 0, layer.width, layer.height);
-          layerCtx.globalCompositeOperation = 'destination-in';
-          layerCtx.drawImage(mask, 0, 0);
-          masks.forEach((other, otherIndex) => {
-            if (otherIndex === index) return;
-            layerCtx.globalCompositeOperation = 'destination-out';
-            layerCtx.drawImage(other, 0, 0);
-          });
-          trailCtx.globalCompositeOperation = 'source-over';
-          trailCtx.drawImage(layer, 0, 0);
+        resetMaskCanvas(trailCtx);
+        const masks = members.map((member, index) => {
+          const mask = getBuddyCanvas(index + 1);
+          const maskCtx = mask.getContext('2d');
+          if (!maskCtx) return mask;
+          resetMaskCanvas(maskCtx);
+          maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          maskCtx.fillStyle = '#fff';
+          maskCtx.strokeStyle = '#fff';
+          maskCtx.lineCap = 'round';
+          maskCtx.lineJoin = 'round';
+          const pixels = simplifyTrail((member.points || []).map(trailToLngLat).filter(point => point && isVisible(point) && !isWalkingWater(point)))
+            .map(point => ({ point, pixel: map.project(point) }))
+            .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
+          for (let i = 1; i < pixels.length; i++) {
+            const previous = pixels[i - 1], current = pixels[i];
+            if (haversineMeters(previous.point, current.point) >= 80) continue;
+            const midpoint = [
+              (previous.point[0] + current.point[0]) / 2,
+              (previous.point[1] + current.point[1]) / 2
+            ];
+            maskCtx.lineWidth = 2 * getPixelRadiusFromMeters(map, midpoint, 28);
+            maskCtx.beginPath();
+            maskCtx.moveTo(previous.pixel.x, previous.pixel.y);
+            maskCtx.lineTo(current.pixel.x, current.pixel.y);
+            maskCtx.stroke();
+          }
+          renderMemberClearedSpots(maskCtx, member.clearedSpotIds);
+          return mask;
         });
 
-        if (masks.length > 1) {
-          const overlap = getBuddyCanvas(trails.length * 2 + 1);
+        const memberCount = masks.length;
+        let allMask = null;
+        if (memberCount > 1) {
+          allMask = getBuddyCanvas(memberCount + 1);
+          const allMaskCtx = allMask.getContext('2d');
+          if (allMaskCtx) {
+            resetMaskCanvas(allMaskCtx);
+            allMaskCtx.drawImage(masks[0], 0, 0);
+            allMaskCtx.globalCompositeOperation = 'source-in';
+            for (let i = 1; i < memberCount; i++) allMaskCtx.drawImage(masks[i], 0, 0);
+            allMaskCtx.globalCompositeOperation = 'source-over';
+          } else allMask = null;
+        }
+
+        const memberLayer = getBuddyCanvas(memberCount + 2);
+        const memberLayerCtx = memberLayer.getContext('2d');
+        if (memberLayerCtx) {
+          masks.forEach((mask, index) => {
+            resetMaskCanvas(memberLayerCtx);
+            memberLayerCtx.fillStyle = getBuddyMemberColor(index).rgba;
+            memberLayerCtx.fillRect(0, 0, pixelWidth, pixelHeight);
+            memberLayerCtx.globalCompositeOperation = 'destination-in';
+            memberLayerCtx.drawImage(mask, 0, 0);
+            if (allMask) {
+              memberLayerCtx.globalCompositeOperation = 'destination-out';
+              memberLayerCtx.drawImage(allMask, 0, 0);
+            }
+            memberLayerCtx.globalCompositeOperation = 'source-over';
+            trailCtx.globalCompositeOperation = 'source-over';
+            trailCtx.drawImage(memberLayer, 0, 0);
+          });
+        }
+
+        if (allMask) {
+          const overlap = getBuddyCanvas(memberCount + 3);
           const overlapCtx = overlap.getContext('2d');
           if (overlapCtx) {
-            const peers = getBuddyCanvas(trails.length * 2 + 2);
-            const peersCtx = peers.getContext('2d');
-            if (peersCtx) {
-              overlapCtx.clearRect(0, 0, pixelWidth, pixelHeight);
-              peersCtx.clearRect(0, 0, pixelWidth, pixelHeight);
-              masks.slice(1).forEach(mask => peersCtx.drawImage(mask, 0, 0));
-              overlapCtx.drawImage(masks[0], 0, 0);
-              overlapCtx.globalCompositeOperation = 'source-in';
-              overlapCtx.drawImage(peers, 0, 0);
-              overlapCtx.globalCompositeOperation = 'source-in';
-              const anchor = map.project([0, 0]);
-              const axisPoint = map.project([0.00076, 0.00076]);
-              const vx = axisPoint.x - anchor.x, vy = axisPoint.y - anchor.y;
-              const axisLength = Math.hypot(vx, vy) || 1;
-              const ux = vx / axisLength, uy = vy / axisLength;
-              const corners = [[0, 0], [width, 0], [0, height], [width, height]];
-              const projections = corners.map(([x, y]) => (x - anchor.x) * ux + (y - anchor.y) * uy);
-              const minProjection = Math.min(...projections), maxProjection = Math.max(...projections);
-              const cyclePixels = axisLength;
-              const firstCycle = Math.floor(minProjection / cyclePixels) - 1;
-              const lastCycle = Math.ceil(maxProjection / cyclePixels) + 1;
-              const cycleCount = lastCycle - firstCycle + 1;
-              const rainbow = overlapCtx.createLinearGradient(
-                (anchor.x + ux * firstCycle * cyclePixels) * dpr,
-                (anchor.y + uy * firstCycle * cyclePixels) * dpr,
-                (anchor.x + ux * (lastCycle + 1) * cyclePixels) * dpr,
-                (anchor.y + uy * (lastCycle + 1) * cyclePixels) * dpr
-              );
-              const colors = ['#ff6b8b', '#ffa502', '#ffd32a', '#2ed573', '#1e90ff', '#a55eea'];
-              for (let cycle = 0; cycle <= cycleCount; cycle++) colors.forEach((color, index) =>
-                rainbow.addColorStop(Math.min(1, (cycle + index / colors.length) / cycleCount), color));
-              overlapCtx.globalAlpha = 0.30;
-              overlapCtx.fillStyle = rainbow;
-              overlapCtx.fillRect(0, 0, canvas.width, canvas.height);
-              overlapCtx.globalAlpha = 1;
-              trailCtx.globalCompositeOperation = 'source-over';
-              trailCtx.drawImage(overlap, 0, 0);
-            }
+            resetMaskCanvas(overlapCtx);
+            overlapCtx.drawImage(allMask, 0, 0);
+            overlapCtx.globalCompositeOperation = 'source-in';
+            overlapCtx.fillStyle = createRainbowGradient(overlapCtx, pixelWidth, pixelHeight);
+            overlapCtx.fillRect(0, 0, pixelWidth, pixelHeight);
+            overlapCtx.globalCompositeOperation = 'source-over';
+            trailCtx.globalCompositeOperation = 'source-over';
+            trailCtx.globalAlpha = BUDDY_OVERLAY_ALPHA;
+            trailCtx.drawImage(overlap, 0, 0);
+            trailCtx.globalAlpha = 1;
           }
         }
 
-        const spotLayerCanvas = getBuddyCanvas(trails.length * 2 + 3);
-        const spotCtx = spotLayerCanvas.getContext('2d');
-        const spotIds = new Set(trails.flatMap(trail => trail.clearedIds));
-        if (spotCtx) {
-          spotCtx.clearRect(0, 0, pixelWidth, pixelHeight);
-          spotCtx.scale(dpr, dpr);
-          SPOTS_DATA.filter(spot => spotIds.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
-            const pixel = map.project(spot.lngLat);
-            const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, 80);
-            if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
-            const owners = trails.reduce((list, trail, index) => trail.clearedIds.includes(spot.id) ? [...list, index] : list, []);
-            spotCtx.globalAlpha = owners.length > 1 ? 0.28 : 1;
-            if (owners.length > 1) {
-              const gradient = spotCtx.createLinearGradient(pixel.x - radiusPx, pixel.y - radiusPx, pixel.x + radiusPx, pixel.y + radiusPx);
-              gradient.addColorStop(0, '#ff9eb5');
-              gradient.addColorStop(0.33, '#ffe38a');
-              gradient.addColorStop(0.66, '#a5f3c5');
-              gradient.addColorStop(1, '#a8c7ff');
-              spotCtx.fillStyle = gradient;
-            } else spotCtx.fillStyle = trails[owners[0]]?.color || trails[0].color;
-            spotCtx.beginPath();
-            spotCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2);
-            spotCtx.fill();
-          });
-          trailCtx.globalCompositeOperation = 'destination-out';
-          spotIds.forEach(id => {
-            const spot = SPOTS_DATA.find(item => item.id === id);
-            if (!spot || !isVisible(spot.lngLat)) return;
-            const pixel = map.project(spot.lngLat);
-            const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, 80);
-            if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
-            trailCtx.fillStyle = '#000000';
-            trailCtx.beginPath();
-            trailCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2);
-            trailCtx.fill();
-          });
-          trailCtx.globalCompositeOperation = 'source-over';
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.drawImage(trailLayerCanvas, 0, 0, width, height);
-          ctx.drawImage(spotLayerCanvas, 0, 0, width, height);
-        }
+        trailCtx.globalCompositeOperation = 'source-over';
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(trailLayerCanvas, 0, 0, width, height);
       }
-    }    ctx.restore();
+    }
+    ctx.restore();
     const mainCtx = canvas.getContext('2d');
     if (mainCtx) {
       mainCtx.setTransform(1, 0, 0, 1, 0, 0);
