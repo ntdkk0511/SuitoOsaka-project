@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import './MyPageView.css';
 
 const buttonStyle = { minHeight: 46, padding: '11px 14px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
 const inputStyle = { width: '100%', boxSizing: 'border-box', minHeight: 46, padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 10, fontSize: 16 };
@@ -31,7 +32,7 @@ export default function MyPageView({ userName, setUserName, userScore, userPoint
     finally { setIsSaving(false); }
   };
 
-  return <section style={{ maxWidth: 520, margin: '0 auto', padding: '20px 16px 100px', color: '#0c4a6e', boxSizing: 'border-box' }}>
+  return <section className="my-page-view" style={{ maxWidth: 520, margin: '0 auto', padding: '20px 16px 100px', color: '#0c4a6e', boxSizing: 'border-box' }}>
     <h2 style={{ margin: '0 0 8px', fontSize: 22, color: '#075985' }}>マイページ</h2>
     <p style={{ margin: '0 0 16px', color: '#475569', fontWeight: 600 }}>{userName}</p>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 18 }}>

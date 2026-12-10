@@ -1,0 +1,45 @@
+.my-page-view {
+  position: relative;
+  isolation: isolate;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #f4fcff 0%, #f8fdff 56%, #fff 100%);
+}
+
+.my-page-view::before,
+.my-page-view::after {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 5%;
+  left: 0;
+  height: 42%;
+  border-radius: 44% 56% 0 0 / 18% 24% 0 0;
+  content: "";
+  pointer-events: none;
+}
+
+.my-page-view::before {
+  background: linear-gradient(180deg, rgba(186, 230, 253, .13), rgba(125, 211, 252, .23));
+  animation: my-page-wave-drift 17s ease-in-out infinite alternate;
+}
+
+.my-page-view::after {
+  right: 0;
+  bottom: 1%;
+  left: 0;
+  height: 34%;
+  background: linear-gradient(180deg, rgba(224, 247, 255, .08), rgba(186, 230, 253, .2));
+  animation: my-page-wave-drift 23s ease-in-out -7s infinite alternate-reverse;
+}
+
+@keyframes my-page-wave-drift {
+  from { transform: translate3d(-2%, 3%, 0) rotate(-1deg); }
+  to { transform: translate3d(2%, -3%, 0) rotate(1deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .my-page-view::before,
+  .my-page-view::after {
+    animation: none;
+  }
+}
