@@ -58,6 +58,46 @@ const acquireCameraStream = async () => {
 
 const formatDuration = (totalSeconds) => `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
 
+const AR_MODEL_URL = '/models/mascot.glb';
+const AR_MIN_SCALE = 0.2;
+const AR_MAX_SCALE = 3;
+const AR_SCALE_STEP = 0.05;
+
+const clampARScale = (value) => Math.min(AR_MAX_SCALE, Math.max(AR_MIN_SCALE, value));
+const getPointerDistance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+const disposeThreeScene = (root) => {
+  if (!root) return;
+  root.traverse(node => {
+    if (node.geometry) node.geometry.dispose();
+    const materials = node.material ? (Array.isArray(node.material) ? node.material : [node.material]) : [];
+    materials.forEach(material => {
+      Object.values(material).forEach(value => { if (value && value.isTexture) value.dispose(); });
+      material.dispose();
+    });
+  });
+};
+
+const drawVideoCover = (ctx, video, outW, outH) => {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh) return;
+  const outputAspect = outW / outH;
+  const videoAspect = vw / vh;
+  let sx = 0;
+  let sy = 0;
+  let sw = vw;
+  let sh = vh;
+  if (videoAspect > outputAspect) {
+    sw = vh * outputAspect;
+    sx = (vw - sw) / 2;
+  } else {
+    sh = vw / outputAspect;
+    sy = (vh - sh) / 2;
+  }
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+};
+
 export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null, approachSpot = null, onOpenQuiz, onDismissApproach }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -71,9 +111,34 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
 
+  const arCanvasRef = useRef(null);
+  const arRendererRef = useRef(null);
+  const arSceneRef = useRef(null);
+  const arCameraRef = useRef(null);
+  const arPivotRef = useRef(null);
+  const arFrameRef = useRef(null);
+  const arScaleRef = useRef(1);
+  const arRotationRef = useRef(0);
+  const arEnabledRef = useRef(false);
+  const arPointersRef = useRef(new Map());
+  const arDragRef = useRef(null);
+  const arPinchRef = useRef(null);
+  const arCompositeRafRef = useRef(null);
+  const arCompositeStreamRef = useRef(null);
+  const [arEnabled, setArEnabled] = useState(false);
+  const [arScale, setArScale] = useState(1);
+  const [arRotation, setArRotation] = useState(0);
+  const [arError, setArError] = useState('');
+
   const stopStream = () => {
     const stream = streamRef.current;
     if (stream) { stream.getTracks().forEach(track => track.stop()); streamRef.current = null; }
+  };
+
+  const stopArCompositeStream = () => {
+    if (arCompositeRafRef.current !== null) { window.cancelAnimationFrame(arCompositeRafRef.current); arCompositeRafRef.current = null; }
+    const stream = arCompositeStreamRef.current;
+    if (stream) { stream.getVideoTracks().forEach(track => track.stop()); arCompositeStreamRef.current = null; }
   };
 
   const clearRecordTimer = () => { if (recordTimerRef.current) { clearInterval(recordTimerRef.current); recordTimerRef.current = null; } };
@@ -110,13 +175,276 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
       clearRecordTimer();
       const recorder = recorderRef.current;
       if (recorder && recorder.state !== 'inactive') { recorder.onstop = null; recorder.ondataavailable = null; safeStopRecorder(recorder); }
+      stopArCompositeStream();
       stopStream();
     };
   }, []);
 
+  useEffect(() => { arEnabledRef.current = arEnabled; }, [arEnabled]);
+  useEffect(() => { arScaleRef.current = arScale; }, [arScale]);
+  useEffect(() => { arRotationRef.current = arRotation; }, [arRotation]);
+
+  useEffect(() => {
+    if (!arEnabled) return undefined;
+    const canvas = arCanvasRef.current;
+    if (!canvas) return undefined;
+
+    let disposed = false;
+    let loadedModel = null;
+    const arPointers = arPointersRef.current;
+    setArError('');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.pointerEvents = 'auto';
+    renderer.domElement.style.touchAction = 'none';
+    arRendererRef.current = renderer;
+
+    const scene = new THREE.Scene();
+    arSceneRef.current = scene;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.8));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(-2.5, 4.5, 4);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 0.1;
+    key.shadow.camera.far = 20;
+    key.shadow.camera.left = -3;
+    key.shadow.camera.right = 3;
+    key.shadow.camera.top = 3;
+    key.shadow.camera.bottom = -3;
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xe0f2fe, 0.9);
+    fill.position.set(3, 2, -2);
+    scene.add(fill);
+
+    const pivot = new THREE.Group();
+    pivot.scale.setScalar(1);
+    scene.add(pivot);
+    arPivotRef.current = pivot;
+
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+    camera.position.set(0, 0, 4);
+    camera.lookAt(0, 0, 0);
+    arCameraRef.current = camera;
+
+    const syncSize = () => {
+      if (disposed) return;
+      const rect = canvas.getBoundingClientRect();
+      const width = rect.width || window.innerWidth || 1;
+      const height = rect.height || window.innerHeight || 1;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    };
+
+    syncSize();
+    window.addEventListener('resize', syncSize);
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(syncSize);
+      resizeObserver.observe(canvas);
+    }
+
+    const loader = new GLTFLoader();
+    loader.load(AR_MODEL_URL, gltf => {
+      if (disposed) { disposeThreeScene(gltf.scene); return; }
+      loadedModel = gltf.scene;
+      const bounds = new THREE.Box3().setFromObject(loadedModel);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      const maxDimension = Math.max(size.x, size.y, size.z, 0.001);
+      const scale = 1 / maxDimension;
+      loadedModel.scale.setScalar(scale);
+      loadedModel.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+      loadedModel.traverse(node => {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      pivot.add(loadedModel);
+
+      const shadowReceiver = new THREE.Mesh(
+        new THREE.PlaneGeometry(4, 4),
+        new THREE.ShadowMaterial({ opacity: 0.22 })
+      );
+      shadowReceiver.rotation.x = -Math.PI / 2;
+      shadowReceiver.position.y = -((size.y * scale) / 2) - 0.02;
+      shadowReceiver.receiveShadow = true;
+      pivot.add(shadowReceiver);
+    }, undefined, error => {
+      if (!disposed) {
+        console.error('AR mascot model failed to load', error);
+        setArError('ARマスコットを読み込めませんでした。');
+      }
+    });
+
+    const renderFrame = () => {
+      if (disposed) return;
+      pivot.scale.setScalar(arScaleRef.current);
+      pivot.rotation.y = THREE.MathUtils.degToRad(arRotationRef.current);
+      renderer.render(scene, camera);
+      arFrameRef.current = window.requestAnimationFrame(renderFrame);
+    };
+    renderFrame();
+
+    return () => {
+      disposed = true;
+      if (arFrameRef.current !== null) { window.cancelAnimationFrame(arFrameRef.current); arFrameRef.current = null; }
+      window.removeEventListener('resize', syncSize);
+      resizeObserver?.disconnect();
+      disposeThreeScene(scene);
+      renderer.dispose();
+      arRendererRef.current = null;
+      arSceneRef.current = null;
+      arCameraRef.current = null;
+      arPivotRef.current = null;
+      arPointers.clear();
+      arDragRef.current = null;
+      arPinchRef.current = null;
+    };
+  }, [arEnabled]);
+
+  const getARWorldPoint = (clientX, clientY, planeZ = 0) => {
+    const canvas = arCanvasRef.current;
+    const camera = arCameraRef.current;
+    if (!canvas || !camera) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -(((clientY - rect.top) / rect.height) * 2 - 1)
+    );
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(ndc, camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -planeZ);
+    const point = new THREE.Vector3();
+    return raycaster.ray.intersectPlane(plane, point) ? point : null;
+  };
+
+  const beginARDragFromRemainingPointer = () => {
+    const pivot = arPivotRef.current;
+    const entries = [...arPointersRef.current.entries()];
+    if (!pivot || entries.length !== 1) return;
+    const [pointerId, pointer] = entries[0];
+    const startWorld = getARWorldPoint(pointer.x, pointer.y, pivot.position.z);
+    if (!startWorld) return;
+    arDragRef.current = { pointerId, startWorld, startPos: pivot.position.clone() };
+  };
+
+  const handleARPointerDown = (event) => {
+    event.preventDefault();
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { }
+    arPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (arPointersRef.current.size === 1) beginARDragFromRemainingPointer();
+    else if (arPointersRef.current.size === 2) {
+      const [a, b] = [...arPointersRef.current.values()];
+      arPinchRef.current = { startDistance: getPointerDistance(a, b) || 1, startScale: arScaleRef.current };
+      arDragRef.current = null;
+    }
+  };
+
+  const updateARScale = (value) => {
+    const next = clampARScale(Number(value) || AR_MIN_SCALE);
+    arScaleRef.current = next;
+    setArScale(next);
+  };
+
+  const updateARRotation = (value) => {
+    const next = Number(value) || 0;
+    arRotationRef.current = next;
+    setArRotation(next);
+  };
+
+  const handleARPointerMove = (event) => {
+    if (!arPointersRef.current.has(event.pointerId)) return;
+    event.preventDefault();
+    arPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const pivot = arPivotRef.current;
+    if (!pivot) return;
+
+    if (arPointersRef.current.size >= 2 && arPinchRef.current) {
+      const [a, b] = [...arPointersRef.current.values()];
+      const distance = getPointerDistance(a, b);
+      if (distance > 0) updateARScale(arPinchRef.current.startScale * (distance / arPinchRef.current.startDistance));
+      return;
+    }
+
+    const drag = arDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const currentWorld = getARWorldPoint(event.clientX, event.clientY, pivot.position.z);
+    if (!currentWorld) return;
+    const delta = currentWorld.clone().sub(drag.startWorld);
+    pivot.position.x = drag.startPos.x + delta.x;
+    pivot.position.y = drag.startPos.y + delta.y;
+    pivot.position.z = drag.startPos.z;
+  };
+
+  const handleARPointerUp = (event) => {
+    arPointersRef.current.delete(event.pointerId);
+    try { event.currentTarget.releasePointerCapture?.(event.pointerId); } catch { }
+    arPinchRef.current = null;
+    arDragRef.current = null;
+    beginARDragFromRemainingPointer();
+  };
+
+  const toggleARMascot = () => {
+    const next = !arEnabledRef.current;
+    arEnabledRef.current = next;
+    setArEnabled(next);
+    if (next) return;
+    arScaleRef.current = 1;
+    arRotationRef.current = 0;
+    setArScale(1);
+    setArRotation(0);
+    arPointersRef.current.clear();
+    arDragRef.current = null;
+    arPinchRef.current = null;
+    setArError('');
+  };
+
+  const composeCameraFrame = (targetCanvas) => {
+    const video = videoRef.current;
+    if (!video?.videoWidth || !video?.videoHeight) return false;
+    const rect = video.getBoundingClientRect();
+    const stageWidth = rect.width || video.videoWidth;
+    const stageHeight = rect.height || video.videoHeight;
+    const outputScale = Math.min(window.devicePixelRatio || 1, 2);
+    const outputWidth = Math.max(1, Math.round(stageWidth * outputScale));
+    const outputHeight = Math.max(1, Math.round(stageHeight * outputScale));
+    if (targetCanvas.width !== outputWidth) targetCanvas.width = outputWidth;
+    if (targetCanvas.height !== outputHeight) targetCanvas.height = outputHeight;
+    const ctx = targetCanvas.getContext('2d');
+    if (!ctx) return false;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, outputWidth, outputHeight);
+    drawVideoCover(ctx, video, outputWidth, outputHeight);
+    const arCanvas = arCanvasRef.current;
+    if (arEnabledRef.current && arCanvas && arCanvas.width > 0 && arCanvas.height > 0) {
+      ctx.drawImage(arCanvas, 0, 0, outputWidth, outputHeight);
+    }
+    return true;
+  };
+
   const takePhoto = () => {
     const v = videoRef.current;
     if (!v?.videoWidth || !v?.videoHeight) { setError('映像の準備ができていません。少し待ってからお試しください。'); return; }
+    if (arEnabledRef.current) {
+      const canvas = document.createElement('canvas');
+      if (!composeCameraFrame(canvas)) { setError('写真を保存できませんでした。'); return; }
+      canvas.toBlob(blob => { if (blob) { emitMemory(blob, 'photo'); if (mountedRef.current) setError(''); } }, 'image/jpeg', 0.98);
+      return;
+    }
     const canvas = document.createElement('canvas');
     canvas.width = v.videoWidth; canvas.height = v.videoHeight;
     const ctx = canvas.getContext('2d');
@@ -131,16 +459,34 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
     if (typeof window === 'undefined' || !window.MediaRecorder) { setError('このブラウザーでは動画撮影に対応していません。写真撮影をお試しください。'); return; }
     const mimeType = findSupportedVideoMimeType();
     let recorder;
-    try { recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 8000000 }); }
+    let recorderStream = stream;
+
+    if (arEnabledRef.current) {
+      const canvas = document.createElement('canvas');
+      if (!composeCameraFrame(canvas)) { setError('動画撮影を開始できませんでした。'); return; }
+      if (typeof canvas.captureStream !== 'function') { setError('このブラウザーではAR動画の合成録画に対応していません。'); return; }
+      const renderStream = canvas.captureStream(30);
+      stream.getAudioTracks().forEach(track => renderStream.addTrack(track));
+      arCompositeStreamRef.current = renderStream;
+      recorderStream = renderStream;
+      const renderComposite = () => {
+        composeCameraFrame(canvas);
+        arCompositeRafRef.current = window.requestAnimationFrame(renderComposite);
+      };
+      arCompositeRafRef.current = window.requestAnimationFrame(renderComposite);
+    }
+
+    try { recorder = new MediaRecorder(recorderStream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 8000000 }); }
     catch {
-      try { recorder = new MediaRecorder(stream, { videoBitsPerSecond: 8000000 }); }
-      catch { setError('動画撮影を開始できませんでした。このブラウザーが動画録画に対応しているか確認してください。'); return; }
+      try { recorder = new MediaRecorder(recorderStream, { videoBitsPerSecond: 8000000 }); }
+      catch { stopArCompositeStream(); setError('動画撮影を開始できませんでした。このブラウザーが動画録画に対応しているか確認してください。'); return; }
     }
     recorderRef.current = recorder;
     chunksRef.current = [];
     recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunksRef.current.push(event.data); };
     recorder.onstop = () => {
       clearRecordTimer();
+      stopArCompositeStream();
       const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || 'video/webm' });
       chunksRef.current = [];
       if (mountedRef.current) { setRecording(false); setElapsedSeconds(0); setError(''); }
@@ -148,7 +494,7 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
     };
     recorder.onerror = () => { if (mountedRef.current) setError('動画撮影中にエラーが発生しました。'); };
     try { recorder.start(); }
-    catch { setError('動画撮影を開始できませんでした。'); return; }
+    catch { stopArCompositeStream(); setError('動画撮影を開始できませんでした。'); return; }
     setRecording(true); setElapsedSeconds(0); setError('');
     const startedAt = Date.now();
     clearRecordTimer();
@@ -161,6 +507,7 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== 'inactive') { recorder.onstop = null; recorder.ondataavailable = null; safeStopRecorder(recorder); }
     clearRecordTimer();
+    stopArCompositeStream();
     stopStream();
     onClose?.();
   };
@@ -168,8 +515,20 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
   const shutterAction = mode === 'photo' ? takePhoto : recording ? stopRecording : startRecording;
 
   return (
-    <div role="dialog" aria-modal="true" className="cruise-camera-overlay">
+      <div role="dialog" aria-modal="true" className="cruise-camera-overlay">
       <video ref={videoRef} autoPlay playsInline muted className="cruise-camera-video" />
+      {arEnabled && (
+        <canvas
+          ref={arCanvasRef}
+          className="cruise-ar-canvas"
+          preserveDrawingBuffer="true"
+          aria-label="ARマスコット"
+          onPointerDown={handleARPointerDown}
+          onPointerMove={handleARPointerMove}
+          onPointerUp={handleARPointerUp}
+          onPointerCancel={handleARPointerUp}
+        />
+      )}
       <div className="cruise-camera-scrim-top" aria-hidden="true" />
       <div className="cruise-camera-scrim-bottom" aria-hidden="true" />
       <div className="cruise-camera-top">
@@ -198,13 +557,26 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
           <button type="button" role="tab" aria-selected={mode === 'video'} className={`cruise-camera-mode${mode === 'video' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('video')}>動画</button>
         </div>
         <div className="cruise-camera-controls">
-          <button type="button" className="cruise-camera-close" aria-label="閉じる" onClick={handleClose}>×</button>
+          <button type="button" className={`cruise-camera-ar-toggle${arEnabled ? ' is-active' : ''}`} aria-label="AR" aria-pressed={arEnabled} title="ARマスコット" onClick={toggleARMascot}>AR</button>
           <button type="button" className={`cruise-camera-shutter${recording ? ' is-recording' : ''}${mode === 'video' ? ' is-video' : ''}`} aria-label={recording ? '録画停止' : mode === 'video' ? '録画開始' : '撮影する'} disabled={!ready} onClick={shutterAction}>
             <span className="cruise-camera-shutter-core" aria-hidden="true" />
           </button>
-          <span className="cruise-camera-controls-spacer" aria-hidden="true" />
+          <button type="button" className="cruise-camera-close" aria-label="閉じる" onClick={handleClose}>×</button>
         </div>
       </div>
+      {arEnabled && (
+        <div className="cruise-ar-panel">
+          <label className="cruise-ar-control cruise-ar-size-control">
+            <span>大きさ</span>
+            <input type="range" min={AR_MIN_SCALE} max={AR_MAX_SCALE} step={AR_SCALE_STEP} value={arScale} onChange={(event) => updateARScale(event.target.value)} />
+          </label>
+          <label className="cruise-ar-control cruise-ar-rotation-control">
+            <span>向き</span>
+            <input type="range" min={-180} max={180} step={1} value={arRotation} onChange={(event) => updateARRotation(event.target.value)} />
+          </label>
+          {arError && <p className="cruise-ar-error" role="alert">{arError}</p>}
+        </div>
+      )}
     </div>
   );
 }

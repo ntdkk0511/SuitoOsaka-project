@@ -53,18 +53,23 @@ const renderedWaterStatus = (map, lngLat) => {
   } catch { return 'unknown'; }
 };
 
-const getPixelRadiusFromMeters = (map, lngLat, meters) => {
-  if (!map || !lngLat) return 0;
-  const centerPixel = map.project(lngLat);
-  const lat = lngLat[1];
-  const deltaLng = meters / (111320 * Math.cos((lat * Math.PI) / 180));
-  const edgePixel = map.project([lngLat[0] + deltaLng, lat]);
+const EARTH_CIRCUMFERENCE_METERS = 40075016.686;
 
-  const dx = edgePixel.x - centerPixel.x;
-  const dy = edgePixel.y - centerPixel.y;
-  const radius = Math.sqrt(dx * dx + dy * dy);
+const getMetersPerPixel = map => {
+  if (!map) return 0;
+  const center = typeof map.getCenter === 'function' ? map.getCenter() : null;
+  const lat = Number.isFinite(center?.lat) ? center.lat : 0;
+  const zoom = typeof map.getZoom === 'function' && Number.isFinite(map.getZoom()) ? map.getZoom() : 0;
+  const metersPerPixel = (EARTH_CIRCUMFERENCE_METERS * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom + 8);
+  return Number.isFinite(metersPerPixel) ? metersPerPixel : 0;
+};
 
-  return isNaN(radius) ? 0 : radius;
+const getPixelRadiusFromMeters = (map, radiusMeters) => {
+  if (!map || !Number.isFinite(radiusMeters) || radiusMeters <= 0) return 0;
+  const metersPerPixel = getMetersPerPixel(map);
+  if (!metersPerPixel || metersPerPixel <= 0) return 0;
+  const radiusPx = radiusMeters / metersPerPixel;
+  return Number.isFinite(radiusPx) ? radiusPx : 0;
 };
 
 const haversineMeters = (a, b) => {
@@ -83,6 +88,84 @@ const simplifyTrail = (points, minDistanceMeters = 4) => {
     if (!result.length || haversineMeters(result[result.length - 1], point) >= minDistanceMeters) result.push(point);
   }
   return result;
+};
+
+const trailToLngLat = point => Array.isArray(point)
+  ? point
+  : point && Number.isFinite(Number(point.lng)) && Number.isFinite(Number(point.lat))
+    ? [Number(point.lng), Number(point.lat)]
+    : null;
+
+const WARP_GAP_METERS = 80;
+
+const renderContinuousTrail = (ctx, rawPoints, options = {}) => {
+  const {
+    map,
+    revealRadiusMeters,
+    isVisible = () => true,
+    isWalkingWater = null,
+    strokeStyle = 'rgba(0, 0, 0, 1)',
+    fillStyle = strokeStyle
+  } = options;
+  if (!ctx || !map || !Number.isFinite(revealRadiusMeters) || revealRadiusMeters <= 0) return;
+
+  const lineWidthPx = 2 * getPixelRadiusFromMeters(map, revealRadiusMeters);
+  if (!Number.isFinite(lineWidthPx) || lineWidthPx <= 0) return;
+
+  const pixels = simplifyTrail((Array.isArray(rawPoints) ? rawPoints : [])
+    .map(trailToLngLat)
+    .filter(point => point
+      && Number.isFinite(point[0])
+      && Number.isFinite(point[1])
+      && isVisible(point)
+      && !(isWalkingWater ? isWalkingWater(point) : false)))
+    .map(point => {
+      const pixel = map.project(point);
+      return { point, pixel };
+    })
+    .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
+
+  const subpaths = [];
+  let current = [];
+  for (const pixel of pixels) {
+    if (!current.length) {
+      current.push(pixel);
+      continue;
+    }
+    if (haversineMeters(current[current.length - 1].point, pixel.point) >= WARP_GAP_METERS) {
+      subpaths.push(current);
+      current = [pixel];
+    } else current.push(pixel);
+  }
+  if (current.length) subpaths.push(current);
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = lineWidthPx;
+  ctx.strokeStyle = strokeStyle;
+  ctx.fillStyle = fillStyle;
+
+  const strokedSubpaths = subpaths.filter(subpath => subpath.length >= 2);
+  if (strokedSubpaths.length) {
+    ctx.beginPath();
+    for (const subpath of strokedSubpaths) {
+      const first = subpath[0].pixel;
+      ctx.moveTo(first.x, first.y);
+      for (let i = 1; i < subpath.length; i++) {
+        const pixel = subpath[i].pixel;
+        ctx.lineTo(pixel.x, pixel.y);
+      }
+    }
+    ctx.stroke();
+  }
+
+  for (const subpath of subpaths) {
+    if (subpath.length !== 1) continue;
+    const pixel = subpath[0].pixel;
+    ctx.beginPath();
+    ctx.arc(pixel.x, pixel.y, lineWidthPx / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
 };
 
 const ensureSizedCanvas = (ref, width, height) => {
@@ -201,9 +284,9 @@ export function useFogOverlay({
     const center = map.getCenter();
     const view = { x: center.lng, y: center.lat, zoom: map.getZoom(), width, height };
     const previousView = lastViewRef.current;
-    if (previousView && Math.abs(view.zoom - previousView.zoom) < 0.012
-      && Math.abs(view.x - previousView.x) < 0.000015
-      && Math.abs(view.y - previousView.y) < 0.000015
+    if (previousView && view.zoom === previousView.zoom
+      && view.x === previousView.x
+      && view.y === previousView.y
       && view.width === previousView.width && view.height === previousView.height) return;
     lastViewRef.current = view;
 
@@ -246,23 +329,12 @@ export function useFogOverlay({
       const status = renderedWaterStatus(map, lngLat);
       return status === 'water' || (status === 'unknown' && isNearOsakaRiver(lngLat, 32));
     };
-    const trailToLngLat = point => Array.isArray(point)
-      ? point
-      : point && Number.isFinite(Number(point.lng)) && Number.isFinite(Number(point.lat))
-        ? [Number(point.lng), Number(point.lat)]
-        : null;
     const walkingTracks = buddyActive
       ? [
           { points: ownVisitedLocations || [] },
           ...peerTrails.map(peer => ({ points: peer.points || [] }))
         ]
       : [{ points: visitedLocations || [] }];
-
-    const cruisingPoints = (cruisedLocations || []).map(lngLat => ({
-      lngLat,
-      radiusMeters: 28,
-      waterBusReveal: true
-    }));
 
     const memberClearedSpots = buddyActive
       ? peerTrails.flatMap(peer => {
@@ -282,7 +354,6 @@ export function useFogOverlay({
     const allRevealPoints = [
       ...clearedSpotsData,
       ...memberClearedSpots,
-      ...cruisingPoints,
       ...currentLocPoint
     ].filter(item => isVisible(item.lngLat)
       // 歩行・スポットの解除円が河川にかかる場合は円ごと除外する。
@@ -292,38 +363,31 @@ export function useFogOverlay({
     // 2. クリア済み・歩行軌跡・現在地の霧を円形グラデーションでくり抜く
     ctx.globalCompositeOperation = 'destination-out';
 
-    // Punch walking paths as continuous 28 m bands instead of one circle per sample.
     for (const track of walkingTracks) {
-      const pixels = simplifyTrail((track.points || [])
-        .map(trailToLngLat)
-        .filter(point => point && isVisible(point) && !isWalkingWater(point)))
-        .map(point => ({ point, pixel: map.project(point) }))
-        .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
-      ctx.strokeStyle = 'rgba(0, 0, 0, 1)';
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (let i = 1; i < pixels.length; i++) {
-        const previous = pixels[i - 1];
-        const current = pixels[i];
-        if (haversineMeters(previous.point, current.point) >= 80) continue;
-        const midpoint = [
-          (previous.point[0] + current.point[0]) / 2,
-          (previous.point[1] + current.point[1]) / 2
-        ];
-        ctx.lineWidth = 2 * getPixelRadiusFromMeters(map, midpoint, 28);
-        ctx.beginPath();
-        ctx.moveTo(previous.pixel.x, previous.pixel.y);
-        ctx.lineTo(current.pixel.x, current.pixel.y);
-        ctx.stroke();
-      }
+      renderContinuousTrail(ctx, track.points || [], {
+        map,
+        revealRadiusMeters: 28,
+        isVisible,
+        isWalkingWater,
+        strokeStyle: 'rgba(0, 0, 0, 1)',
+        fillStyle: 'rgba(0, 0, 0, 1)'
+      });
     }
+
+    renderContinuousTrail(ctx, cruisedLocations || [], {
+      map,
+      revealRadiusMeters: 28,
+      isVisible,
+      strokeStyle: 'rgba(0, 0, 0, 1)',
+      fillStyle: 'rgba(0, 0, 0, 1)'
+    });
 
     for (const item of allRevealPoints) {
       const pixelPos = map.project(item.lngLat);
       if (!pixelPos || isNaN(pixelPos.x) || isNaN(pixelPos.y)) continue;
 
-      const radiusPx = getPixelRadiusFromMeters(map, item.lngLat, item.radiusMeters);
-      if (radiusPx < 0.5) continue;
+      const radiusPx = getPixelRadiusFromMeters(map, item.radiusMeters);
+      if (!Number.isFinite(radiusPx) || radiusPx <= 0) continue;
 
       const grad = ctx.createRadialGradient(
         pixelPos.x,
@@ -422,8 +486,8 @@ export function useFogOverlay({
         maskCtx.fillStyle = '#fff';
         SPOTS_DATA.filter(spot => ids.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
           const pixel = map.project(spot.lngLat);
-          const radiusPx = getPixelRadiusFromMeters(map, spot.lngLat, 80);
-          if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || radiusPx < 0.5) return;
+          const radiusPx = getPixelRadiusFromMeters(map, 80);
+          if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || !Number.isFinite(radiusPx) || radiusPx <= 0) return;
           maskCtx.beginPath();
           maskCtx.arc(pixel.x, pixel.y, radiusPx, 0, Math.PI * 2);
           maskCtx.fill();
@@ -440,26 +504,14 @@ export function useFogOverlay({
           if (!maskCtx) return mask;
           resetMaskCanvas(maskCtx);
           maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          maskCtx.fillStyle = '#fff';
-          maskCtx.strokeStyle = '#fff';
-          maskCtx.lineCap = 'round';
-          maskCtx.lineJoin = 'round';
-          const pixels = simplifyTrail((member.points || []).map(trailToLngLat).filter(point => point && isVisible(point) && !isWalkingWater(point)))
-            .map(point => ({ point, pixel: map.project(point) }))
-            .filter(item => item.pixel && Number.isFinite(item.pixel.x) && Number.isFinite(item.pixel.y));
-          for (let i = 1; i < pixels.length; i++) {
-            const previous = pixels[i - 1], current = pixels[i];
-            if (haversineMeters(previous.point, current.point) >= 80) continue;
-            const midpoint = [
-              (previous.point[0] + current.point[0]) / 2,
-              (previous.point[1] + current.point[1]) / 2
-            ];
-            maskCtx.lineWidth = 2 * getPixelRadiusFromMeters(map, midpoint, 28);
-            maskCtx.beginPath();
-            maskCtx.moveTo(previous.pixel.x, previous.pixel.y);
-            maskCtx.lineTo(current.pixel.x, current.pixel.y);
-            maskCtx.stroke();
-          }
+          renderContinuousTrail(maskCtx, member.points || [], {
+            map,
+            revealRadiusMeters: 28,
+            isVisible,
+            isWalkingWater,
+            strokeStyle: '#fff',
+            fillStyle: '#fff'
+          });
           renderMemberClearedSpots(maskCtx, member.clearedSpotIds);
           return mask;
         });

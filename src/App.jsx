@@ -56,6 +56,7 @@ import CornerMascotOverlay from './components/CornerMascotOverlay';
 mapboxgl.setAccessToken(import.meta.env.VITE_MAPBOX_TOKEN);
 
 const DEFAULT_CENTER = [135.5036, 34.6932];
+const DEFAULT_WALK_ZOOM = 16.5;
 const LAST_KNOWN_LOCATION_KEY = 'last_known_location';
 
 // 前回起動時に保存した現在地があれば、中央公会堂ではなくその座標を初期中心にする。
@@ -427,7 +428,12 @@ export default function App() {
     if (!target) return;
 
     initialPositionSettledRef.current = true;
-    map.jumpTo({ center: target });
+    map.jumpTo({
+      center: target,
+      zoom: DEFAULT_WALK_ZOOM,
+      pitch: 0,
+      bearing: 0
+    });
     const mascotLocation = mapCoordinate(target);
     if (mascotLayerRef.current && mascotLocation) mascotLayerRef.current.setLocation(mascotLocation, false);
     map.triggerRepaint();
@@ -816,7 +822,7 @@ export default function App() {
       container: mapContainerRef.current,
       style: 'mapbox://styles/mapbox/streets-v12',
       center: initialCenterRef.current,
-      zoom: 17,
+      zoom: DEFAULT_WALK_ZOOM,
       pitch: 0,
       bearing: 0,
       maxPitch: 0,
@@ -1027,7 +1033,12 @@ export default function App() {
       const map = mapRef.current;
       if (!location || !map) return false;
 
-      map.jumpTo({ center: location });
+      map.flyTo({
+        center: location,
+        zoom: DEFAULT_WALK_ZOOM,
+        pitch: 0,
+        bearing: 0
+      });
       mascotLayerRef.current?.setLocation(location, false);
       userMarkerRef.current?.setLngLat(location);
       latestUserLocationRef.current = location;
@@ -1037,7 +1048,9 @@ export default function App() {
       return true;
     };
 
-    const currentTarget = mapCoordinate(latestUserLocationRef.current) || readStoredUserLocation();
+    const currentTarget = mapCoordinate(latestUserLocationRef.current)
+      || readStoredUserLocation()
+      || mapCoordinate(initialCenterRef.current);
     if (currentTarget) applyLocationToMap(currentTarget);
     else updateFogPosition();
 
@@ -1245,7 +1258,12 @@ export default function App() {
   const handleRecenter = () => {
     if (mapRef.current) {
       const target = userLocation || currentSpot.lngLat;
-      mapRef.current.flyTo({ center: target, zoom: 17, pitch: 0 });
+      mapRef.current.flyTo({
+        center: target,
+        zoom: DEFAULT_WALK_ZOOM,
+        pitch: 0,
+        bearing: 0
+      });
     }
   };
 

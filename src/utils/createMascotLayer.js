@@ -22,6 +22,9 @@ export function createMascotLayer(id = 'current-location-mascot', options = {}) 
     camera: null,
     root: null,
     model: null,
+    overlayCanvas: null,
+    rendererWidth: 0,
+    rendererHeight: 0,
     bones: { legs: [], arms: [], ears: [] },
     baseRotations: new Map(),
     location: null,
@@ -38,7 +41,7 @@ export function createMascotLayer(id = 'current-location-mascot', options = {}) 
     renderLogged: false,
     visible: true,
 
-    onAdd(map, gl) {
+    onAdd(map, _gl) {
       this.map = map;
       this.handleRotateKey = event => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -64,8 +67,24 @@ export function createMascotLayer(id = 'current-location-mascot', options = {}) 
       fill.position.set(3, 2, -3);
       this.scene.add(fill);
 
-      this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
+      const canvas = document.createElement('canvas');
+      canvas.className = 'mascot-overlay-canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.position = 'absolute';
+      canvas.style.inset = '0';
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+      canvas.style.pointerEvents = 'none';
+      canvas.style.zIndex = '10000';
+      canvas.style.background = 'transparent';
+      const canvasContainer = map.getCanvasContainer();
+      if (canvasContainer) canvasContainer.appendChild(canvas);
+      this.overlayCanvas = canvas;
+
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
       this.renderer.autoClear = false;
+      this.renderer.setPixelRatio(1);
+      this.renderer.setClearColor(0x000000, 0);
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.NoToneMapping;
 
@@ -120,7 +139,22 @@ export function createMascotLayer(id = 'current-location-mascot', options = {}) 
       this.map?.triggerRepaint();
     },
 
+    syncRendererSize() {
+      if (!this.renderer || !this.map || !this.overlayCanvas) return;
+      const mapCanvas = this.map.getCanvas();
+      const width = mapCanvas?.width || Math.max(1, Math.round(mapCanvas?.clientWidth || 1));
+      const height = mapCanvas?.height || Math.max(1, Math.round(mapCanvas?.clientHeight || 1));
+      if (this.rendererWidth !== width || this.rendererHeight !== height) {
+        this.renderer.setSize(width, height, false);
+        this.rendererWidth = width;
+        this.rendererHeight = height;
+      }
+    },
+
     render(gl, matrix) {
+      if (!this.renderer) return;
+      this.syncRendererSize();
+      this.renderer.clear();
       if (!this.visible || !this.location || !this.root) return;
       const now = performance.now();
       const elapsed = (now - this.startedAt) / 1000;
@@ -179,7 +213,6 @@ export function createMascotLayer(id = 'current-location-mascot', options = {}) 
         this.renderLogged = true;
       }
       this.renderer.render(this.scene, this.camera);
-      this.renderer.resetState();
       this.map.triggerRepaint();
     },
 
@@ -195,6 +228,8 @@ export function createMascotLayer(id = 'current-location-mascot', options = {}) 
         if (object.geometry) object.geometry.dispose();
         if (object.material) (Array.isArray(object.material) ? object.material : [object.material]).forEach(material => material.dispose());
       });
+      if (this.overlayCanvas?.parentNode) this.overlayCanvas.parentNode.removeChild(this.overlayCanvas);
+      this.overlayCanvas = null;
       this.renderer = null;
       this.map = null;
     }
