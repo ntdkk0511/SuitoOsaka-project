@@ -13,77 +13,200 @@ export const CRUISE_SPOTS = [
 const cameraErrorMessage = (error) => {
   if (!window.isSecureContext) return 'カメラの利用にはHTTPS接続が必要です。';
   if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') return 'カメラへのアクセスが許可されていません。ブラウザーのサイト設定でカメラを許可してください。';
-  if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') return 'カメラが見つかりません。テスト用のダミー映像で撮影できます。';
+  if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') return 'カメラが見つかりません。';
   if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') return 'カメラをほかのアプリが使用中の可能性があります。使用中のアプリを閉じて再度お試しください。';
-  return 'カメラを起動できませんでした。カメラの許可・HTTPS接続を確認してください。テスト用のダミー映像も利用できます。';
+  return 'カメラを起動できませんでした。カメラの許可・HTTPS接続を確認してください。';
 };
 
-export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null }) {
-  const videoRef = useRef(null), streamRef = useRef(null), recorderRef = useRef(null), chunksRef = useRef([]), timerRef = useRef(null), dummyRef = useRef(null);
-  const [error, setError] = useState(''), [recording, setRecording] = useState(false), [progress, setProgress] = useState(0), [ready, setReady] = useState(false), [dummy, setDummy] = useState(false);
+const VIDEO_MIME_CANDIDATES = [
+  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+  'video/mp4',
+  'video/webm;codecs=vp9,opus',
+  'video/webm;codecs=vp8,opus',
+  'video/webm;codecs=vp9',
+  'video/webm;codecs=vp8',
+  'video/webm',
+];
+
+const findSupportedVideoMimeType = () => {
+  if (typeof window === 'undefined' || typeof window.MediaRecorder === 'undefined' || !window.MediaRecorder.isTypeSupported) return '';
+  return VIDEO_MIME_CANDIDATES.find(type => {
+    try { return window.MediaRecorder.isTypeSupported(type); } catch { return false; }
+  }) || '';
+};
+
+const safeStopRecorder = (recorder) => {
+  if (!recorder || recorder.state === 'inactive') return;
+  try { recorder.stop(); } catch { return; }
+};
+
+const acquireCameraStream = async () => {
+  const videoAttempts = [
+    { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+    { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    { facingMode: { ideal: 'environment' } },
+  ];
+  let lastError = null;
+  for (const videoConstraints of videoAttempts) {
+    for (const audio of [true, false]) {
+      try { return await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio }); }
+      catch (e) { lastError = e; }
+    }
+  }
+  throw lastError || new Error('CameraUnavailable');
+};
+
+const formatDuration = (totalSeconds) => `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
+
+export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null, approachSpot = null, onOpenQuiz, onDismissApproach }) {
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  const recordTimerRef = useRef(null);
+  const mountedRef = useRef(true);
+  const [mode, setMode] = useState(initialAction === 'video' ? 'video' : 'photo');
+  const [recording, setRecording] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+
+  const stopStream = () => {
+    const stream = streamRef.current;
+    if (stream) { stream.getTracks().forEach(track => track.stop()); streamRef.current = null; }
+  };
+
+  const clearRecordTimer = () => { if (recordTimerRef.current) { clearInterval(recordTimerRef.current); recordTimerRef.current = null; } };
+
+  const emitMemory = (blob, type) => {
+    if (!blob) return;
+    onSave?.({
+      id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`,
+      spot: spot?.name || '水上バスクルーズ',
+      type,
+      blob,
+      url: URL.createObjectURL(blob),
+      mimeType: blob.type || (type === 'photo' ? 'image/jpeg' : 'video/webm'),
+      capturedAt: new Date().toISOString(),
+    });
+  };
+
   useEffect(() => {
-    let mounted = true;
-    const attach = (stream, isDummy = false) => {
-      if (!mounted) { stream.getTracks().forEach(track => track.stop()); return; }
-      streamRef.current = stream; setDummy(isDummy); setReady(true);
-      if (videoRef.current) { videoRef.current.srcObject = stream; videoRef.current.play?.().catch(() => {}); }
-    };
+    mountedRef.current = true;
+    let active = true;
     const start = async () => {
-      if (!navigator.mediaDevices?.getUserMedia) { setError('この環境ではカメラを利用できません。HTTPS接続を確認するか、ダミー映像をお試しください。'); return; }
+      if (!navigator.mediaDevices?.getUserMedia) { setError('この環境ではカメラを利用できません。HTTPS接続とカメラの許可を確認してください。'); return; }
       try {
-        let stream;
-        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: true }); }
-        catch { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
-        attach(stream);
-      } catch (e) { setError(cameraErrorMessage(e)); }
+        const stream = await acquireCameraStream();
+        if (!active) { stream.getTracks().forEach(track => track.stop()); return; }
+        streamRef.current = stream;
+        if (videoRef.current) { videoRef.current.srcObject = stream; videoRef.current.play?.().catch(() => {}); }
+        if (mountedRef.current) { setReady(true); setError(''); }
+      } catch (e) { if (mountedRef.current) setError(cameraErrorMessage(e)); }
     };
     start();
-    return () => { mounted = false; clearInterval(timerRef.current); streamRef.current?.getTracks().forEach(track => track.stop()); if (dummyRef.current) cancelAnimationFrame(dummyRef.current); };
-  }, []);
-  const save = (blob, type) => onSave({ id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, spot: spot.name, type, blob, url: URL.createObjectURL(blob), capturedAt: new Date().toISOString() });
-  const photo = () => {
-    const v = videoRef.current;
-    if (!v?.videoWidth) { setError('映像の準備ができていません。少し待ってからお試しください。'); return; }
-    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext('2d').drawImage(v, 0, 0); c.toBlob(blob => blob && save(blob, 'photo'), 'image/jpeg', .92);
-  };
-  const record = () => {
-    const stream = streamRef.current;
-    if (!stream || !window.MediaRecorder) { setError('このブラウザーでは動画撮影に対応していません。写真撮影をお試しください。'); return; }
-    try {
-      const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type));
-      const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); recorderRef.current = recorder; chunksRef.current = [];
-      recorder.ondataavailable = e => { if (e.data.size) chunksRef.current.push(e.data); };
-      recorder.onstop = () => { const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' }); if (blob.size) save(blob, 'video'); setRecording(false); setProgress(0); };
-      recorder.start(); setRecording(true); const start = Date.now();
-      timerRef.current = setInterval(() => { const p = Math.min((Date.now() - start) / 5000 * 100, 100); setProgress(p); if (p >= 100) { clearInterval(timerRef.current); recorder.stop(); } }, 100);
-    } catch { setError('動画撮影を開始できませんでした。このブラウザーが動画録画に対応しているか確認してください。'); }
-  };
-  const autoActionStarted = useRef(false);
-  useEffect(() => {
-    if (!ready || dummy || !initialAction || autoActionStarted.current) return undefined;
-    autoActionStarted.current = true;
-    let timer;
-    let attempts = 0;
-    const startSelectedAction = () => {
-      if (initialAction === 'photo' && !videoRef.current?.videoWidth && attempts < 15) {
-        attempts += 1;
-        timer = window.setTimeout(startSelectedAction, 100);
-        return;
-      }
-      if (initialAction === 'photo') photo();
-      if (initialAction === 'video') record();
+    return () => {
+      active = false; mountedRef.current = false;
+      clearRecordTimer();
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== 'inactive') { recorder.onstop = null; recorder.ondataavailable = null; safeStopRecorder(recorder); }
+      stopStream();
     };
-    timer = window.setTimeout(startSelectedAction, 120);
-    return () => window.clearTimeout(timer);
-  }, [ready, dummy, initialAction]);
-  const startDummy = () => {
-    const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480; dummyRef.current = canvas;
-    const ctx = canvas.getContext('2d'); let frame = 0;
-    const draw = () => { frame += 1; const gradient = ctx.createLinearGradient(0, 0, 640, 480); gradient.addColorStop(0, '#075985'); gradient.addColorStop(1, '#7dd3fc'); ctx.fillStyle = gradient; ctx.fillRect(0, 0, 640, 480); ctx.fillStyle = 'rgba(255,255,255,.18)'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse((i * 170 + frame * 2) % 760 - 60, 330 + i * 18, 130, 14, 0, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 30px sans-serif'; ctx.fillText('テスト用ダミー映像', 320, 205); ctx.font = '20px sans-serif'; ctx.fillText(spot.name, 320, 245); dummyRef.current = requestAnimationFrame(draw); };
-    draw(); const stream = canvas.captureStream(24); attach(stream, true); setError('テスト用ダミー映像を表示中です。');
+  }, []);
+
+  const takePhoto = () => {
+    const v = videoRef.current;
+    if (!v?.videoWidth || !v?.videoHeight) { setError('映像の準備ができていません。少し待ってからお試しください。'); return; }
+    const canvas = document.createElement('canvas');
+    canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { setError('写真を保存できませんでした。'); return; }
+    ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(blob => { if (blob) { emitMemory(blob, 'photo'); if (mountedRef.current) setError(''); } }, 'image/jpeg', 0.95);
   };
-  return <div role="dialog" aria-modal="true" className="aquatic-modal-overlay" style={{ zIndex: 11000, padding: 12, alignItems: 'center' }}><section className="aquatic-modal-content" style={{ width: 'min(440px, 100%)', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', boxSizing: 'border-box', padding: 16, background: '#fff', border: '1px solid #cbd5e1', boxShadow: '0 18px 50px #0f172a55' }}><h3 style={{ marginTop: 4 }}>絶景スポットで撮影</h3><p>{spot.name}</p><video ref={videoRef} autoPlay playsInline muted style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', maxHeight: '45vh', objectFit: 'cover', background: '#0f172a', borderRadius: 14 }} />{dummy && <p style={{ margin: '6px 0', color: '#075985', fontWeight: 700 }}>テスト用映像</p>}{recording && <div aria-label="録画の進行状況" style={{ height: 8, background: '#dbeafe', borderRadius: 8 }}><div style={{ width: `${progress}%`, height: '100%', background: '#ef4444', borderRadius: 8 }} /></div>}{error && <p role="alert" style={{ color: '#9f1239', fontSize: 14 }}>{error}</p>}{!ready && !error && <p>カメラを起動しています…</p>}<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}><button disabled={!ready || recording} onClick={photo} style={tapButton}>写真を撮る</button><button disabled={!ready || recording} onClick={record} style={tapButton}>{recording ? '録画中…' : '5秒動画を撮る'}</button>{error && !dummy && <button onClick={startDummy} style={tapButton}>ダミー映像で試す</button>}<button onClick={onClose} style={tapButton}>閉じる</button></div></section></div>;
+
+  const startRecording = () => {
+    const stream = streamRef.current;
+    if (!stream || !ready) { setError('カメラの準備ができていません。少し待ってからお試しください。'); return; }
+    if (typeof window === 'undefined' || !window.MediaRecorder) { setError('このブラウザーでは動画撮影に対応していません。写真撮影をお試しください。'); return; }
+    const mimeType = findSupportedVideoMimeType();
+    let recorder;
+    try { recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 8000000 }); }
+    catch {
+      try { recorder = new MediaRecorder(stream, { videoBitsPerSecond: 8000000 }); }
+      catch { setError('動画撮影を開始できませんでした。このブラウザーが動画録画に対応しているか確認してください。'); return; }
+    }
+    recorderRef.current = recorder;
+    chunksRef.current = [];
+    recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunksRef.current.push(event.data); };
+    recorder.onstop = () => {
+      clearRecordTimer();
+      const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || 'video/webm' });
+      chunksRef.current = [];
+      if (mountedRef.current) { setRecording(false); setElapsedSeconds(0); setError(''); }
+      if (blob.size) emitMemory(blob, 'video');
+    };
+    recorder.onerror = () => { if (mountedRef.current) setError('動画撮影中にエラーが発生しました。'); };
+    try { recorder.start(); }
+    catch { setError('動画撮影を開始できませんでした。'); return; }
+    setRecording(true); setElapsedSeconds(0); setError('');
+    const startedAt = Date.now();
+    clearRecordTimer();
+    recordTimerRef.current = setInterval(() => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000)), 250);
+  };
+
+  const stopRecording = () => { clearRecordTimer(); safeStopRecorder(recorderRef.current); };
+
+  const handleClose = () => {
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== 'inactive') { recorder.onstop = null; recorder.ondataavailable = null; safeStopRecorder(recorder); }
+    clearRecordTimer();
+    stopStream();
+    onClose?.();
+  };
+
+  const shutterAction = mode === 'photo' ? takePhoto : recording ? stopRecording : startRecording;
+
+  return (
+    <div role="dialog" aria-modal="true" className="cruise-camera-overlay">
+      <video ref={videoRef} autoPlay playsInline muted className="cruise-camera-video" />
+      <div className="cruise-camera-scrim-top" aria-hidden="true" />
+      <div className="cruise-camera-scrim-bottom" aria-hidden="true" />
+      <div className="cruise-camera-top">
+        {approachSpot && (
+          <div className="cruise-camera-approach" role="status">
+            <button type="button" className="cruise-camera-approach-open" onClick={() => onOpenQuiz?.(approachSpot)}>
+              <span aria-hidden="true">✨</span> {approachSpot.name}エリアに接近中！ <span className="cruise-camera-approach-cta">クイズに挑戦 →</span>
+            </button>
+            {onDismissApproach && <button type="button" className="cruise-camera-approach-close" aria-label="通知を閉じる" onClick={() => onDismissApproach(approachSpot.id)}>×</button>}
+          </div>
+        )}
+        {recording && (
+          <div className="cruise-camera-rec" aria-live="polite">
+            <span className="cruise-camera-rec-dot" aria-hidden="true" />
+            <span className="cruise-camera-rec-label">REC</span>
+            <span className="cruise-camera-timer">{formatDuration(elapsedSeconds)}</span>
+          </div>
+        )}
+        {!ready && !error && <p className="cruise-camera-status">カメラを起動しています…</p>}
+        {error && <p className="cruise-camera-error" role="alert">{error}</p>}
+      </div>
+      <p className="cruise-camera-spot">{spot?.name || '水上バスクルーズ'}</p>
+      <div className="cruise-camera-bottom">
+        <div className="cruise-camera-modes" role="tablist" aria-label="撮影モード">
+          <button type="button" role="tab" aria-selected={mode === 'photo'} className={`cruise-camera-mode${mode === 'photo' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('photo')}>写真</button>
+          <button type="button" role="tab" aria-selected={mode === 'video'} className={`cruise-camera-mode${mode === 'video' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('video')}>動画</button>
+        </div>
+        <div className="cruise-camera-controls">
+          <button type="button" className="cruise-camera-close" aria-label="閉じる" onClick={handleClose}>×</button>
+          <button type="button" className={`cruise-camera-shutter${recording ? ' is-recording' : ''}${mode === 'video' ? ' is-video' : ''}`} aria-label={recording ? '録画停止' : mode === 'video' ? '録画開始' : '撮影する'} disabled={!ready} onClick={shutterAction}>
+            <span className="cruise-camera-shutter-core" aria-hidden="true" />
+          </button>
+          <span className="cruise-camera-controls-spacer" aria-hidden="true" />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function createProceduralPresent() {
@@ -283,6 +406,7 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
   const urlRef = useRef(''), digestPromiseRef = useRef(null);
   const [busy, setBusy] = useState(false), [url, setUrl] = useState(''), [error, setError] = useState(''), [step, setStep] = useState('present');
   const photos = memories.filter(memory => memory.type === 'photo');
+  const videos = memories.filter(memory => memory.type === 'video');
   const today = new Date();
   const dateLabel = today.toLocaleDateString('ja-JP');
   const steps = ['present', 'card', 'media'];
@@ -305,6 +429,17 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
   };
   const downloadAllPhotos = () => {
     photos.forEach((photo, index) => window.setTimeout(() => triggerDownload(photo.url, `suito-cruise-photo-${index + 1}.jpg`), index * 250));
+  };
+  const videoExtension = (memory) => {
+    const mime = String(memory.mimeType || memory.blob?.type || '').toLowerCase();
+    if (mime.includes('mp4')) return 'mp4';
+    if (mime.includes('ogg')) return 'ogv';
+    if (mime.includes('webm')) return 'webm';
+    if (mime.includes('quicktime')) return 'mov';
+    return 'webm';
+  };
+  const downloadAllVideos = () => {
+    videos.forEach((video, index) => window.setTimeout(() => triggerDownload(video.url, `suito-cruise-video-${index + 1}.${videoExtension(video)}`), index * 250));
   };
   const generate = () => {
     if (urlRef.current) return Promise.resolve(urlRef.current);
@@ -434,6 +569,22 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
                 </>
               ) : <p className="cruise-media-empty">今回の乗船では写真の撮影がありませんでした。</p>}
             </section>
+            <section className="cruise-media-panel">
+              <h3>撮影した動画 <span className="cruise-media-count">{videos.length}本</span></h3>
+              {videos.length ? (
+                <>
+                  <div className="cruise-video-grid">
+                    {videos.map((video, index) => (
+                      <figure key={video.id} className="cruise-video-thumb">
+                        <video src={video.url} controls playsInline preload="metadata" />
+                        <button type="button" onClick={() => triggerDownload(video.url, `suito-cruise-video-${index + 1}.${videoExtension(video)}`)}>保存</button>
+                      </figure>
+                    ))}
+                  </div>
+                  <button type="button" onClick={downloadAllVideos} className="cruise-btn-secondary cruise-btn-block">すべての動画をダウンロード</button>
+                </>
+              ) : <p className="cruise-media-empty">今回の乗船では動画の撮影がありませんでした。</p>}
+            </section>
             <button type="button" onClick={onClose} className="cruise-btn-primary cruise-btn-complete">完了してマップに戻る</button>
           </div>
         )}
@@ -441,5 +592,3 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
     </div>
   );
 }
-
-const tapButton = { minHeight: 48, padding: '12px 16px', borderRadius: 12, border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0f172a', fontWeight: 750, fontSize: 15, cursor: 'pointer', touchAction: 'manipulation' };

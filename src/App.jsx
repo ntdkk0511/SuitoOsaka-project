@@ -100,6 +100,14 @@ const CRUISE_ROUTE_ID_BY_LEGACY_SPOT = {
   'hall-water-view': 'route-central-hall',
   'oap-water-view': 'route-mint'
 };
+const checkpointAreaName = (name) => String(name || '').replace(/\s*[（(][^）)]*[）)]\s*$/u, '');
+const CRUISE_ROUTE_QUIZ_SPOT_IDS = {
+  'route-osaka-castle': 'osaka-castle',
+  'route-hachikenya': 'hachikenya-pier',
+  'route-nakanoshima': 'nakanishima-park',
+  'route-central-hall': 'central-hall',
+  'route-mint': 'zouheikyoku',
+};
 
 // 大阪市から枚方市までをカバーする表示領域を設定
 const OSAKA_HIRAKATA_BOUNDS = [
@@ -127,6 +135,25 @@ const COUPONS_DATA = [
   { id: 'aqualiner-10', title: '大阪水上バス（アクアライナー）乗船料 10%OFF', description: '大阪城港・八軒家浜船着場窓口で提示', price: 300, icon: '🛳️' },
   { id: 'hirakata-sweets', title: '枚方宿 歴史街道 お土産・和菓子 1品プレゼント', description: '枚方公園〜枚方市駅周辺の提携和菓子店で使用可能', price: 200, icon: '🍡' },
 ];
+
+function CruiseCameraTrigger({ onClick }) {
+  return (
+    <button
+      type="button"
+      className="cruise-camera-trigger"
+      onClick={onClick}
+      aria-label="カメラで撮影する"
+    >
+      <img
+        src="/images/camerabutton.png"
+        alt=""
+        aria-hidden="true"
+        className="cruise-camera-trigger-img"
+        draggable={false}
+      />
+    </button>
+  );
+}
 
 export default function App() {
   const mapContainerRef = useRef(null);
@@ -185,6 +212,7 @@ export default function App() {
   const [selectedCruiseCameraSpot,setSelectedCruiseCameraSpot]=useState(null);
   const [selectedCruiseCameraAction,setSelectedCruiseCameraAction]=useState(null);
   const [cruiseProgressIndex,setCruiseProgressIndex]=useState(-1);
+  const [dismissedApproachSpotId,setDismissedApproachSpotId]=useState(null);
   const prevLocationRef = useRef(null);
   const prevTimeRef = useRef(Date.now());
   const returningFromCruiseRef = useRef(false);
@@ -494,21 +522,75 @@ export default function App() {
     ? closestCruiseCheckpoint.id
     : nextCruiseCheckpoint?.id;
 
+  const challengeRadius = 40;
+  const approachingSpot = useMemo(() => {
+    if (!userLocation) return null;
+    const spotsById = new Map(SPOTS_DATA.map(spot => [spot.id, spot]));
+    const userLat = userLocation[1];
+    const userLng = userLocation[0];
+    const checkpoint = CRUISE_ROUTE_CHECKPOINTS
+      .map(point => ({ point, distance: getDistanceMeters(userLat, userLng, point.location[1], point.location[0]) }))
+      .filter(item => item.distance <= challengeRadius)
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (checkpoint) {
+      const mappedSpotId = CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpoint.point.id];
+      const mappedSpot = mappedSpotId ? spotsById.get(mappedSpotId) : null;
+      if (mappedSpot) return { ...mappedSpot, approachName: checkpoint.point.name };
+    }
+    return SPOTS_DATA
+      .filter(spot => !spot.testOnly && Array.isArray(spot.lngLat))
+      .map(spot => ({ spot, distance: getDistanceMeters(userLat, userLng, spot.lngLat[1], spot.lngLat[0]) }))
+      .filter(item => item.distance <= challengeRadius)
+      .sort((a, b) => a.distance - b.distance)[0]?.spot || null;
+  }, [userLocation, challengeRadius]);
+  const approachSpotName = approachingSpot ? checkpointAreaName(approachingSpot.approachName || approachingSpot.name) : '';
+  const showApproachBanner = Boolean(isCruising && approachingSpot && dismissedApproachSpotId !== approachingSpot.id);
+
+  useEffect(() => {
+    if (!approachingSpot) { if (dismissedApproachSpotId) setDismissedApproachSpotId(null); return; }
+    if (dismissedApproachSpotId && dismissedApproachSpotId !== approachingSpot.id) setDismissedApproachSpotId(null);
+  }, [approachingSpot, dismissedApproachSpotId]);
+
   const currentSpot = SPOTS_DATA.find(s => s.id === selectedSpotId) || SPOTS_DATA[0];
   const isCurrentCleared = clearedSpots.includes(selectedSpotId);
 
-  const challengeRadius = 40;
   const currentSpotDistance = isWithinRadius(userLocation, currentSpot.lngLat, challengeRadius);
-  const canAttemptMission = !distanceLimitEnabled || currentSpotDistance.isNear;
+  const canAttemptMission = !distanceLimitEnabled || currentSpotDistance.isNear || (isCruising && approachingSpot?.id === currentSpot.id);
   const remainingMissionDistance = currentSpotDistance.distance === null ? null : Math.max(0, currentSpotDistance.distance - challengeRadius);
   const isNearCurrentSpot = currentSpotDistance.isNear;
-  const nearestCruiseMissionSpot = userLocation ? SPOTS_DATA.filter(spot => !distanceLimitEnabled || !spot.testOnly).map(spot => ({
-    spot,
-    distance: getDistanceMeters(userLocation[1], userLocation[0], spot.lngLat[1], spot.lngLat[0])
-  })).sort((a, b) => a.distance - b.distance)[0] : null;
-  const canOpenCruiseMission = !distanceLimitEnabled || Boolean(nearestCruiseMissionSpot && nearestCruiseMissionSpot.distance <= challengeRadius);
   const cruiseCameraSpot = selectedCruiseCameraSpot || activeCruiseSpot;
+  const cameraSpotForRender = cruiseCameraSpot || featuredCruiseSpot || (nextCruiseCheckpoint ? { name: nextCruiseCheckpoint.name } : null) || { name: '水上バスクルーズ' };
+  const approachSpotForCamera = approachingSpot && dismissedApproachSpotId !== approachingSpot.id
+    ? { id: approachingSpot.id, name: approachSpotName }
+    : null;
   const autoOpenedSpotRef = useRef(null);
+
+  const openCruiseCamera = () => {
+    setSelectedCruiseCameraSpot(featuredCruiseSpot || null);
+    setSelectedCruiseCameraAction(null);
+    setShowCruiseCamera(true);
+  };
+  const closeCruiseCamera = () => { setShowCruiseCamera(false); setSelectedCruiseCameraSpot(null); setSelectedCruiseCameraAction(null); };
+  const openApproachQuiz = (spot) => {
+    if (!spot?.id) return;
+    setSelectedSpotId(spot.id);
+    setQuizFeedback('');
+    setQuizSelected(null);
+    setIsSubmittingAnswer(false);
+    answerLockRef.current = false;
+    setDismissedApproachSpotId(spot.id);
+    setShowCruiseCamera(false);
+    setSelectedCruiseCameraSpot(null);
+    setSelectedCruiseCameraAction(null);
+    setShowQuiz(true);
+  };
+  const handleCruiseMemorySave = (memory) => {
+    setCruiseMemories(items => [...items, memory]);
+    const spotId = cruiseCameraSpot?.id || selectedCruiseCameraSpot?.id || activeCruiseSpot?.id;
+    if (!spotId) return;
+    setVisitedCruiseSpots(items => Array.from(new Set([...items, spotId, CRUISE_ROUTE_ID_BY_LEGACY_SPOT[spotId]].filter(Boolean))));
+    if (activeCruiseSpot?.id === spotId) setActiveCruiseSpot(null);
+  };
 
   useEffect(() => {
     if (!userLocation) {
@@ -741,6 +823,8 @@ export default function App() {
       dragRotate: false,
       touchPitch: false,
       pitchWithRotate: false,
+      scrollZoom: true,
+      touchZoomRotate: true,
       // ズーム範囲と移動範囲を設定し、地図を表示領域内に保つ
       minZoom: 10.5,
       maxBounds: OSAKA_HIRAKATA_BOUNDS
@@ -997,8 +1081,9 @@ export default function App() {
     if (isCruising) {
       wasCruisingRef.current = true;
       map.dragPan.disable();
-      map.scrollZoom.disable();
-      map.touchZoomRotate.disable();
+      map.scrollZoom.enable();
+      map.touchZoomRotate.enable();
+      map.touchZoomRotate.disableRotation();
       if (map.isStyleLoaded()) prepareCruiseMap();
       else map.once('load', prepareCruiseMap);
       // 黒いステータスバー廃止で地図が上へ広がるため、描画直後とレイアウト確定後の両方でリサイズする。
@@ -1365,6 +1450,17 @@ export default function App() {
               {isCruising && (
                 <section className="cruise-top-panel">
                   <CruiseTimeline checkpoints={CRUISE_ROUTE_CHECKPOINTS} visitedIds={[...completedCruiseCheckpointIds]} currentCheckpointId={timelineCurrentCheckpointId} />
+                  {showApproachBanner && approachingSpot && (
+                    <div className="cruise-approach-banner" role="status" aria-live="polite">
+                      <p className="cruise-approach-message">
+                        <span aria-hidden="true">✨</span> <strong>{approachSpotName}エリアに接近中！</strong>
+                      </p>
+                      <div className="cruise-approach-actions">
+                        <button type="button" className="cruise-approach-quiz" onClick={() => openApproachQuiz(approachingSpot)}>クイズに挑戦 →</button>
+                        <button type="button" className="cruise-approach-close" aria-label="閉じる" onClick={() => setDismissedApproachSpotId(approachingSpot.id)}>×</button>
+                      </div>
+                    </div>
+                  )}
                 </section>
               )}
 
@@ -1421,10 +1517,7 @@ export default function App() {
                       <strong>{featuredCruiseSpot.name}</strong>
                       <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
                     </div>
-                    <div className="cruise-feature-actions">
-                      <button type="button" className="cruise-photo-action" onClick={() => { setSelectedCruiseCameraSpot(featuredCruiseSpot); setSelectedCruiseCameraAction('photo'); setShowCruiseCamera(true); }}>📸 写真を撮る</button>
-                      <button type="button" className="cruise-video-action" onClick={() => { setSelectedCruiseCameraSpot(featuredCruiseSpot); setSelectedCruiseCameraAction('video'); setShowCruiseCamera(true); }}>🎥 動画を撮る</button>
-                    </div>
+                    <CruiseCameraTrigger onClick={openCruiseCamera} />
                   </>
                 ) : (
                   <>
@@ -1434,12 +1527,7 @@ export default function App() {
                       <small>{nextCruiseCheckpoint ? `あと ${Math.round(nextCruiseCheckpoint.distance).toLocaleString()} m` : '下船してクルーズを完了できます'}</small>
                       <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
                     </div>
-                    <button type="button" className="cruise-mission-action" disabled={!canOpenCruiseMission} onClick={() => {
-                      if (!nearestCruiseMissionSpot || !canOpenCruiseMission) return;
-                      setSelectedSpotId(nearestCruiseMissionSpot.spot.id);
-                      setQuizFeedback('');
-                      setShowQuiz(true);
-                    }}>ミッションに挑戦</button>
+                    <CruiseCameraTrigger onClick={openCruiseCamera} />
                   </>
                 )}
               </section>}
@@ -1501,7 +1589,7 @@ export default function App() {
             )}
           </div>
 
-          {isCruising && showCruiseCamera && cruiseCameraSpot && <CruiseCameraModal spot={cruiseCameraSpot} initialAction={selectedCruiseCameraAction} onClose={()=>{setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);}} onSave={memory=>{setCruiseMemories(items=>[...items,memory]);setVisitedCruiseSpots(items=>Array.from(new Set([...items,cruiseCameraSpot.id,CRUISE_ROUTE_ID_BY_LEGACY_SPOT[cruiseCameraSpot.id]].filter(Boolean))));setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);if(activeCruiseSpot?.id===cruiseCameraSpot.id)setActiveCruiseSpot(null);}} />}
+          {isCruising && showCruiseCamera && <CruiseCameraModal spot={cameraSpotForRender} initialAction={selectedCruiseCameraAction} onClose={closeCruiseCamera} onSave={handleCruiseMemorySave} approachSpot={approachSpotForCamera} onOpenQuiz={openApproachQuiz} onDismissApproach={(id) => setDismissedApproachSpotId(id || approachingSpot?.id || null)} />}
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={closeCruiseGift} />}
 
           {(!showSplash || splashExiting) && <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />}

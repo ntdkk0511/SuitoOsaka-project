@@ -19,11 +19,12 @@
   color: var(--text-brown-dark);
 }
 
-body, html, #root {
+html, body, #root {
   margin: 0; padding: 0; width: 100%; height: 100%;
   background-color: var(--bg-blue-light);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  touch-action: pan-x pan-y;
 }
 
 :root {
@@ -305,8 +306,8 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 
 /* マップステージ */
 .map-stage-aquatic { position: absolute; inset: 0; z-index: 1; }
-.mapbox-container { width: 100%; height: 100%; position: absolute; inset: 0;}
-.map-fog-overlay { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: none/*rgba(255, 255, 255, 0.45)*/; backdrop-filter: none/*grayscale(100%) brightness(1.02) blur(5px)*/; -webkit-backdrop-filter: none/*grayscale(100%) brightness(1.02) blur(5px)*/; mask-size: cover; -webkit-mask-size: cover; }
+.mapbox-container { width: 100%; height: 100%; position: absolute; inset: 0; touch-action: none; }
+.map-fog-overlay { position: absolute; inset: 0; z-index: 5; pointer-events: none; touch-action: none; background: none/*rgba(255, 255, 255, 0.45)*/; backdrop-filter: none/*grayscale(100%) brightness(1.02) blur(5px)*/; -webkit-backdrop-filter: none/*grayscale(100%) brightness(1.02) blur(5px)*/; mask-size: cover; -webkit-mask-size: cover; }
 .mapboxgl-marker,.map-native-marker { z-index: 10 !important; }
 
 /* カスタムマーカー */
@@ -662,9 +663,10 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 /* Cruise-only screen composition; the map canvas and tracking logic remain shared. */
 .cruise-map-layout {
   display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(220px, 1fr) auto;
   gap: 8px;
-  overflow: hidden;
+  overflow: visible;
   padding: 6px 10px 9px;
   box-sizing: border-box;
   background: linear-gradient(180deg,#f6fdff,#e6f7fc 62%,#d7f0f8);
@@ -725,13 +727,13 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 .cruise-route-marker-label { padding: 3px 7px; border: 1px solid #fff; border-radius: 8px; background: rgba(255,255,255,.95); color: #174e68; font-size: 11px; font-weight: 800; line-height: 1.2; white-space: nowrap; box-shadow: 0 1px 4px rgba(20,69,91,.25); }
 .cruise-route-marker.is-passed .cruise-route-marker-label { color: #6b4e05; background: rgba(255,250,224,.96); border-color: #fde68a; }
 .cruise-route-marker.is-current .cruise-route-marker-label { color: #0b5a7a; background: rgba(224,246,255,.97); border-color: #7dd3fc; box-shadow: 0 1px 6px rgba(14,116,144,.3); }
-.cruise-bottom-panel { position: relative; z-index: 20; display: flex; min-height: 88px; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 14px; border: 1px solid rgba(255,255,255,.95); border-radius: 22px; background: radial-gradient(ellipse at 28% 0%,rgba(255,255,255,.95),transparent 72%),linear-gradient(115deg,#e2f9fc 0%,#c4edfa 58%,#addff5 100%); box-shadow: 0 7px 18px rgba(35,123,154,.16),inset 0 1px 0 #fff; }
-.cruise-feature-copy,.cruise-next-copy { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 3px; color: #164e6a; }
+.cruise-bottom-panel { position: relative; z-index: 20; display: flex; min-height: 88px; align-items: center; justify-content: space-between; gap: 10px; overflow: visible; padding: 13px 14px; border: 1px solid rgba(255,255,255,.95); border-radius: 22px; background: radial-gradient(ellipse at 28% 0%,rgba(255,255,255,.95),transparent 72%),linear-gradient(115deg,#e2f9fc 0%,#c4edfa 58%,#addff5 100%); box-shadow: 0 7px 18px rgba(35,123,154,.16),inset 0 1px 0 #fff; }
+.cruise-feature-copy,.cruise-next-copy { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 3px; padding-right: 170px; color: #164e6a; }
 .cruise-feature-copy span,.cruise-next-copy span { color: #3784a4; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
 .cruise-feature-copy strong { overflow: hidden; color: #103e59; font-size: clamp(19px,5.5vw,27px); font-weight: 900; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .cruise-next-copy strong { overflow: hidden; color: #174e68; font-size: clamp(12px,3.5vw,15px); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 .cruise-next-copy small { color: #3984a0; font-size: 12px; font-weight: 800; }
-.cruise-feature-actions { display: grid; flex: 0 0 52%; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.cruise-feature-actions { display: grid; flex: 0 0 52%; grid-template-columns: minmax(0,1fr); gap: 8px; }
 .cruise-feature-actions button { display: grid; min-height: 60px; place-items: center; padding: 7px 4px; border: 1px solid rgba(255,255,255,.96); border-radius: 16px; color: #fff; font-size: clamp(11px,3vw,14px); font-weight: 850; line-height: 1.2; box-shadow: 0 5px 12px rgba(33,94,122,.17),inset 0 1px 0 rgba(255,255,255,.5); cursor: pointer; }
 .cruise-photo-action { background: linear-gradient(145deg,#55b7e4,#1784bd); }
 .cruise-video-action { background: linear-gradient(145deg,#ffab72,#ed5b51); }
@@ -804,4 +806,102 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
   .cruise-feature-actions { flex-basis: 54%; gap: 5px; }
   .cruise-feature-actions button { min-height: 54px; border-radius: 13px; }
   .cruise-mission-action { max-width: 120px; padding: 8px 9px; font-size: 11px; }
+}
+
+.suito-header,
+.cruise-top-panel,
+.cruise-timeline-card,
+.cruise-bottom-panel,
+.integrated-bottom-dock,
+.embedded-story-card,
+.bottom-tab-bar,
+.cruise-map-controls {
+  touch-action: pan-x pan-y;
+}
+
+.map-fog-overlay,
+.corner-mascot-overlay,
+.corner-mascot-canvas,
+.corner-mascot-canvas canvas,
+.cruise-timeline-track,
+.cruise-timeline-icon,
+.cruise-timeline-dot,
+.cruise-mini-boat,
+.cruise-mini-boat img,
+.cruise-mini-boat span,
+.cruise-timeline-name,
+.cruise-timeline-index,
+.cruise-status-badges,
+.cruise-status-badge,
+.cruise-route-marker,
+.cruise-user-marker,
+.special-pier-aura,
+.tab-pill,
+.tab-ripple {
+  pointer-events: none;
+}
+
+.cruise-camera-trigger { position: absolute; right: 14px; bottom: 12px; z-index: 3; flex: 0 0 auto; display: block; box-sizing: border-box; width: 155px; height: auto; margin-top: 0; margin-right: 0; margin-bottom: 0; padding: 0; border: none; border-radius: 0; background: transparent; color: inherit; filter: drop-shadow(0 7px 9px rgba(7,59,82,.26)); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .18s ease, filter .18s ease; }
+.cruise-camera-trigger-img { display: block; width: 100%; height: auto; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; transform: translateY(-6px); }
+.cruise-camera-trigger:hover { transform: translateY(-2px); filter: drop-shadow(0 10px 12px rgba(7,59,82,.32)); }
+.cruise-camera-trigger:active { transform: scale(.95); filter: drop-shadow(0 4px 7px rgba(7,59,82,.26)); }
+
+.cruise-capture-action { border: 1px solid rgba(255,255,255,.94); border-radius: 13px; color: #fff; font-weight: 850; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
+.cruise-feature-actions button.cruise-capture-action { background: linear-gradient(145deg,#55b7e4,#1784bd); box-shadow: 0 5px 12px rgba(33,94,122,.17),inset 0 1px 0 rgba(255,255,255,.5); }
+.cruise-mission-action.cruise-capture-action { background: linear-gradient(145deg,#328fbd,#116994); box-shadow: 0 4px 10px rgba(20,98,130,.2); }
+.cruise-capture-action:active { transform: scale(.97); }
+
+.cruise-approach-banner { position: relative; z-index: 45; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; width: 100%; margin-top: 2px; padding: 11px 12px; border: 1px solid rgba(186,230,253,.95); border-radius: 16px; background: rgba(255,255,255,.94); box-shadow: 0 8px 24px rgba(20,98,130,.18),inset 0 1px 0 rgba(255,255,255,.9); backdrop-filter: blur(12px) saturate(120%); -webkit-backdrop-filter: blur(12px) saturate(120%); animation: cruiseApproachSlideIn .38s cubic-bezier(.22,1,.36,1) both; }
+.cruise-approach-message { flex: 1 1 auto; min-width: 0; margin: 0; color: #0b5a7a; font-size: clamp(12px,3.4vw,14px); font-weight: 800; line-height: 1.45; }
+.cruise-approach-message strong { color: #0b5a7a; }
+.cruise-approach-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; }
+.cruise-approach-quiz { min-height: 38px; padding: 8px 13px; border: 0; border-radius: 999px; background: linear-gradient(145deg,#328fbd,#116994); color: #fff; font-size: 12px; font-weight: 850; line-height: 1; white-space: nowrap; box-shadow: 0 4px 10px rgba(20,98,130,.22); cursor: pointer; touch-action: manipulation; }
+.cruise-approach-quiz:active { transform: scale(.97); }
+.cruise-approach-close { width: 30px; height: 30px; padding: 0; border: 1px solid rgba(186,230,253,.95); border-radius: 50%; background: rgba(255,255,255,.82); color: #3784a4; font-size: 17px; font-weight: 800; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.cruise-approach-close:active { transform: scale(.94); }
+@keyframes cruiseApproachSlideIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: translateY(0); } }
+
+.cruise-camera-overlay { position: fixed; inset: 0; z-index: 11000; overflow: hidden; background: #061a26; color: #f4fdff; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.cruise-camera-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #061a26; }
+.cruise-camera-scrim-top { position: absolute; inset: 0 0 auto; height: 24dvh; pointer-events: none; background: linear-gradient(180deg,rgba(3,20,30,.58),transparent); }
+.cruise-camera-scrim-bottom { position: absolute; inset: auto 0 0; height: 34dvh; pointer-events: none; background: linear-gradient(0deg,rgba(3,20,30,.62),transparent); }
+.cruise-camera-top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; z-index: 3; display: grid; gap: 9px; }
+.cruise-camera-approach { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; padding: 7px 8px 7px 13px; border: 1px solid rgba(186,230,253,.95); border-radius: 999px; background: rgba(255,255,255,.94); box-shadow: 0 6px 18px rgba(3,20,30,.22); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #0b5a7a; animation: cruiseApproachSlideIn .34s cubic-bezier(.22,1,.36,1) both; }
+.cruise-camera-approach-open { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 12px; font-weight: 800; line-height: 1.4; text-align: left; cursor: pointer; }
+.cruise-camera-approach-cta { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: linear-gradient(145deg,#328fbd,#116994); color: #fff; font-size: 11px; font-weight: 850; white-space: nowrap; }
+.cruise-camera-approach-close { flex: 0 0 auto; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: rgba(11,90,122,.08); color: #3784a4; font-size: 15px; line-height: 1; cursor: pointer; }
+.cruise-camera-rec { justify-self: center; display: inline-flex; align-items: center; gap: 7px; width: fit-content; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.94); color: #b91c1c; font-size: 12px; font-weight: 900; box-shadow: 0 4px 14px rgba(3,20,30,.25); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.cruise-camera-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; animation: cruiseRecBlink 1s ease-in-out infinite; }
+.cruise-camera-rec-label { letter-spacing: .08em; }
+.cruise-camera-timer { font-variant-numeric: tabular-nums; color: #7f1d1d; }
+@keyframes cruiseRecBlink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+.cruise-camera-status { justify-self: center; margin: 0; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.92); color: #0b5a7a; font-size: 12px; font-weight: 800; }
+.cruise-camera-error { justify-self: center; margin: 0; max-width: 92%; padding: 9px 13px; border-radius: 12px; background: rgba(255,255,255,.95); color: #9f1239; font-size: 12px; font-weight: 700; line-height: 1.55; text-align: center; }
+.cruise-camera-spot { position: absolute; left: 18px; right: 18px; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 132px); z-index: 2; margin: 0; color: rgba(244,253,255,.92); font-size: 12px; font-weight: 800; text-align: center; text-shadow: 0 1px 6px rgba(3,20,30,.7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cruise-camera-bottom { position: absolute; left: 14px; right: 14px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 4; display: grid; gap: 16px; }
+.cruise-camera-modes { justify-self: center; display: flex; gap: 4px; padding: 4px; border: 1px solid rgba(255,255,255,.38); border-radius: 999px; background: rgba(255,255,255,.14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.cruise-camera-mode { min-height: 40px; padding: 8px 30px; border: 0; border-radius: 999px; background: transparent; color: #e8fbff; font-size: 14px; font-weight: 850; cursor: pointer; }
+.cruise-camera-mode.is-active { background: rgba(255,255,255,.93); color: #0b5a7a; box-shadow: 0 2px 10px rgba(3,20,30,.18); }
+.cruise-camera-mode:disabled { opacity: .55; cursor: not-allowed; }
+.cruise-camera-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.cruise-camera-close { justify-self: start; width: 48px; height: 48px; padding: 0; border: 1px solid rgba(255,255,255,.45); border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font-size: 30px; font-weight: 400; line-height: 1; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer; }
+.cruise-camera-close:active { transform: scale(.94); }
+.cruise-camera-shutter { justify-self: center; display: grid; place-items: center; width: 78px; height: 78px; padding: 5px; border: 3px solid rgba(255,255,255,.96); border-radius: 50%; background: rgba(255,255,255,.18); box-shadow: 0 6px 22px rgba(3,20,30,.35),inset 0 1px 0 rgba(255,255,255,.4); cursor: pointer; touch-action: manipulation; }
+.cruise-camera-shutter:disabled { opacity: .5; cursor: not-allowed; }
+.cruise-camera-shutter-core { display: block; width: 58px; height: 58px; border-radius: 50%; background: #fff; transition: width .18s ease, height .18s ease, border-radius .18s ease, background .18s ease; }
+.cruise-camera-shutter.is-video .cruise-camera-shutter-core { background: #ef4444; }
+.cruise-camera-shutter.is-recording .cruise-camera-shutter-core { width: 30px; height: 30px; border-radius: 8px; background: #ef4444; }
+.cruise-camera-controls-spacer { width: 48px; height: 48px; justify-self: end; }
+
+.cruise-video-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 10px; }
+.cruise-video-thumb { position: relative; margin: 0; overflow: hidden; border: 1px solid #CBE8F5; border-radius: 14px; background: #0b2b3a; }
+.cruise-video-thumb video { display: block; width: 100%; max-height: 46vh; background: #0b2b3a; }
+.cruise-video-thumb button { position: absolute; right: 8px; bottom: 8px; padding: 4px 12px; border: 0; border-radius: 999px; background: rgba(27,94,122,.86); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; backdrop-filter: blur(4px); }
+
+@media(max-width:420px) {
+  .cruise-approach-banner { margin-top: 1px; padding: 9px 10px; gap: 7px; }
+  .cruise-approach-quiz { padding: 8px 11px; font-size: 11px; }
+  .cruise-camera-bottom { left: 10px; right: 10px; }
+  .cruise-camera-mode { padding: 8px 22px; }
+  .cruise-camera-spot { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 128px); }
 }
