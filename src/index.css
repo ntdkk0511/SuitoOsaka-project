@@ -697,7 +697,7 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 .cruise-route-map .mapbox-container { height: 100% !important; }
 
 .cruise-map-layout .cruise-map-controls { display: none !important; }
-.cruise-user-marker { position: relative; display: grid; width: 60px; height: 60px; place-items: center; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(13,55,79,.34)); }
+.cruise-user-marker { position: absolute; display: grid; width: 60px; height: 60px; place-items: center; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(13,55,79,.34)); }
 .cruise-user-marker img { width: 56px; height: 56px; object-fit: contain; }
 .user-marker-frames { position: absolute; inset: 2px; }
 .user-marker-frame { position: absolute; inset: 0; opacity: 0; animation: user-marker-flip 800ms steps(1, end) infinite; }
@@ -710,11 +710,11 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 .cruise-user-marker:not(.is-cruising) .user-marker-boat { display: none; }
 @keyframes user-marker-flip { 0%, 49.99% { opacity: 1; } 50%, 100% { opacity: 0; } }
 .cruise-user-marker span { font-size: 34px; line-height: 1; }
-.cruise-route-marker { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(20,69,91,.28)); }
+.cruise-route-marker { position: absolute; pointer-events: none; }
+.cruise-route-marker-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: max-content; filter: drop-shadow(0 2px 3px rgba(20,69,91,.28)); }
 .cruise-route-marker-icon { position: relative; isolation: isolate; display: grid; width: 46px; height: 46px; place-items: center; border: 0; background: transparent; }
 .cruise-route-marker-icon img { width: 46px; height: 46px; object-fit: contain; display: block; }
-.cruise-route-marker.is-current .cruise-route-marker-icon { width: 48px; height: 48px; }
-.cruise-route-marker.is-current .cruise-route-marker-icon img { width: 48px; height: 48px; animation: cruiseMarkerBob 1.8s ease-in-out infinite; }
+.cruise-route-marker.is-current .cruise-route-marker-icon img { animation: cruiseMarkerBob 1.8s ease-in-out infinite; }
 .cruise-route-marker.is-current .cruise-route-marker-icon::before {
   content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 66px; height: 66px;
   transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;

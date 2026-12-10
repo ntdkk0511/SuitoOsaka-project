@@ -109,6 +109,9 @@ const CRUISE_ROUTE_QUIZ_SPOT_IDS = {
   'route-central-hall': 'central-hall',
   'route-mint': 'zouheikyoku',
 };
+const CRUISE_ROUTE_ID_BY_QUIZ_SPOT = Object.fromEntries(
+  Object.entries(CRUISE_ROUTE_QUIZ_SPOT_IDS).map(([checkpointId, spotId]) => [spotId, checkpointId])
+);
 
 // 大阪市から枚方市までをカバーする表示領域を設定
 const OSAKA_HIRAKATA_BOUNDS = [
@@ -582,6 +585,7 @@ export default function App() {
     setSelectedSpotId(spot.id);
     setQuizFeedback('');
     setQuizSelected(null);
+    setFeedbackCorrect(false);
     setIsSubmittingAnswer(false);
     answerLockRef.current = false;
     setDismissedApproachSpotId(spot.id);
@@ -1074,6 +1078,7 @@ export default function App() {
 
     const prepareCruiseMap = () => {
       if (!isCruising || !map.isStyleLoaded()) return;
+      map.resize();
       const bounds = new mapboxgl.LngLatBounds();
       CRUISE_ROUTE_CHECKPOINTS.forEach(point => bounds.extend(point.location));
       map.fitBounds(bounds, { padding: { top: 32, right: 44, bottom: 30, left: 44 }, maxZoom: 15, duration: 850 });
@@ -1097,6 +1102,7 @@ export default function App() {
       map.scrollZoom.enable();
       map.touchZoomRotate.enable();
       map.touchZoomRotate.disableRotation();
+      resizeMapAndFog();
       if (map.isStyleLoaded()) prepareCruiseMap();
       else map.once('load', prepareCruiseMap);
       // 黒いステータスバー廃止で地図が上へ広がるため、描画直後とレイアウト確定後の両方でリサイズする。
@@ -1138,6 +1144,18 @@ export default function App() {
   }, [isCruising, recenterToCurrentLocation, updateFogPosition]);
 
   useEffect(() => {
+    if (!isCruising || activeTab !== 'map') return undefined;
+    const map = mapRef.current;
+    if (!map) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      map.resize();
+      updateFogPosition();
+      map.triggerRepaint();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isCruising, activeTab, showApproachBanner, updateFogPosition]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !isCruising) {
       cruiseRouteMarkersRef.current.forEach(marker => marker.remove());
@@ -1153,6 +1171,8 @@ export default function App() {
         const element = document.createElement('div');
         element.className = `cruise-route-marker${passed ? ' is-passed' : ''}${current ? ' is-current' : ''}`;
         element.setAttribute('aria-label', `${point.name} ${passed ? '通過済み' : current ? '次の目的地' : '未通過'}`);
+        const inner = document.createElement('div');
+        inner.className = 'cruise-route-marker-inner';
         const icon = document.createElement('span');
         icon.className = 'cruise-route-marker-icon';
         const image = document.createElement('img');
@@ -1166,7 +1186,8 @@ export default function App() {
         const label = document.createElement('span');
         label.className = 'cruise-route-marker-label';
         label.textContent = point.name;
-        element.append(icon, label);
+        inner.append(icon, label);
+        element.appendChild(inner);
         return new mapboxgl.Marker({ element, anchor: 'bottom' }).setLngLat(point.location).addTo(map);
       });
       cruiseRouteMarkersRef.current = markers;
@@ -1316,13 +1337,15 @@ export default function App() {
         const today = new Date();
         const obtainedAt = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
         const isBuddyClear = Boolean(buddy);
-        setObtainedCards(previous => ({ ...previous, [spotId]: { ...(previous[spotId] || {}), obtainedAt: previous[spotId]?.obtainedAt || obtainedAt, isBuddyClear: Boolean(previous[spotId]?.isBuddyClear || isBuddyClear) } }));
+        setObtainedCards(previous => ({ ...previous, [spotId]: { ...(previous[spotId] || {}), obtainedAt: previous[spotId]?.obtainedAt || obtainedAt, isBuddyClear: Boolean(previous[spotId]?.isBuddyClear || isBuddyClear), discovered: true } }));
         setPackSpotId(spotId);
         setPackBuddyClear(isBuddyClear);
-        fogRadiiRef.current[currentSpot.id] = 0;
+        fogRadiiRef.current[spotId] = 0;
         if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 0 });
-        animateFogReveal(currentSpot.id);
-        setClearedSpots(prev => Array.from(new Set([...prev, currentSpot.id])));
+        animateFogReveal(spotId);
+        setClearedSpots(prev => Array.from(new Set([...prev, spotId])));
+        const checkpointId = CRUISE_ROUTE_ID_BY_QUIZ_SPOT[spotId];
+        if (checkpointId) setVisitedCruiseSpots(items => Array.from(new Set([...items, checkpointId])));
         setShowQuiz(false);
         setQuizSelected(null);
         setQuizFeedback('');
@@ -1694,7 +1717,7 @@ export default function App() {
               quizFeedback={quizFeedback}
               feedbackCorrect={feedbackCorrect}
               isSubmitting={isSubmittingAnswer}
-              onClose={() => { setShowQuiz(false); setQuizSelected(null); setQuizFeedback(''); setIsSubmittingAnswer(false); answerLockRef.current = false; }}
+              onClose={() => { setShowQuiz(false); setQuizSelected(null); setQuizFeedback(''); setIsSubmittingAnswer(false); answerLockRef.current = false; if (!clearedSpots.includes(currentSpot.id)) setDismissedApproachSpotId(null); }}
               onSubmit={handleAnswerSubmit}
             />
           )}
