@@ -112,12 +112,24 @@ const CRUISE_ROUTE_ID_BY_LEGACY_SPOT = {
 };
 const checkpointAreaName = (name) => String(name || '').replace(/\s*[（(][^）)]*[）)]\s*$/u, '');
 const CRUISE_ROUTE_QUIZ_SPOT_IDS = {
+  'route-osaka-castle': 'cruise-osaka-castle',
+  'route-hachikenya': 'cruise-hachikenya-pier',
+  'route-nakanoshima': 'cruise-nakanishima-park',
+  'route-central-hall': 'cruise-central-hall',
+  'route-mint': 'cruise-zouheikyoku',
+};
+const CRUISE_ROUTE_SOURCE_SPOT_IDS = {
   'route-osaka-castle': 'osaka-castle',
   'route-hachikenya': 'hachikenya-pier',
   'route-nakanoshima': 'nakanishima-park',
   'route-central-hall': 'central-hall',
   'route-mint': 'zouheikyoku',
 };
+const CRUISE_SPOTS_DATA = Object.entries(CRUISE_ROUTE_SOURCE_SPOT_IDS).map(([checkpointId, sourceId]) => {
+  const source = SPOTS_DATA.find(spot => spot.id === sourceId);
+  return { ...source, id: CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpointId], checkpointId };
+}).filter(spot => spot.name && Array.isArray(spot.lngLat));
+const MAIN_SPOTS_DATA = SPOTS_DATA.filter(spot => !Object.values(CRUISE_ROUTE_SOURCE_SPOT_IDS).includes(spot.id));
 const CRUISE_ROUTE_ID_BY_QUIZ_SPOT = Object.fromEntries(
   Object.entries(CRUISE_ROUTE_QUIZ_SPOT_IDS).map(([checkpointId, spotId]) => [spotId, checkpointId])
 );
@@ -191,7 +203,7 @@ export default function App() {
   const userLocation = testLocation || gpsLocation;
 
   // 歩数を計測
-  const [isCruising, setIsCruising] = useState(false);
+  const [isCruising, setIsCruising] = useState(() => localStorage.getItem('tw_is_cruising') === 'true');
   const { steps } = useStepCounter(userLocation, isCruising, positionInfo);
 
   const prevProcessedStepsRef = useRef(
@@ -201,7 +213,13 @@ export default function App() {
   // 保存データを読み込み
   const [score, setScore] = useState(() => parseInt(localStorage.getItem('tw_score') || '420', 10));
   const scoreRef = useRef(score);
-  const [clearedSpots, setClearedSpots] = useState(() => JSON.parse(localStorage.getItem('tw_cleared_spots') || '["central-hall"]'));
+  const [mainClearedSpots, setMainClearedSpots] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('tw_cleared_spots') || '[]').filter(id => MAIN_SPOTS_DATA.some(spot => spot.id === id)); }
+    catch { return []; }
+  });
+  const [cruiseClearedSpots, setCruiseClearedSpots] = useState(() => JSON.parse(localStorage.getItem('tw_cruise_cleared_spots') || '[]'));
+  const clearedSpots = isCruising ? cruiseClearedSpots : mainClearedSpots;
+  const setClearedSpots = updater => (isCruising ? setCruiseClearedSpots : setMainClearedSpots)(updater);
   const [obtainedCards, setObtainedCards] = useState(() => {
     const saved = JSON.parse(localStorage.getItem('tw_obtained_cards') || '{}');
     const legacyCleared = JSON.parse(localStorage.getItem('tw_cleared_spots') || '["central-hall"]');
@@ -218,17 +236,19 @@ export default function App() {
   const isFollowingUserRef = useRef(true);
   const [currentSpeed, setCurrentSpeed] = useState(0);
   const [showWaterBusQR, setShowWaterBusQR] = useState(false);
-  const [cruiseStartedAt,setCruiseStartedAt]=useState(null);
-  const [cruiseMemories,setCruiseMemories]=useState([]);
+  const [cruiseStartedAt,setCruiseStartedAt]=useState(() => Number(localStorage.getItem('tw_cruise_started_at')) || null);
+  const [cruiseMemories,setCruiseMemories]=useState(() => { try { return JSON.parse(localStorage.getItem('tw_cruise_memories') || '[]'); } catch { return []; } });
   const [activeCruiseSpot,setActiveCruiseSpot]=useState(null);
   const [showCruiseCamera,setShowCruiseCamera]=useState(false);
   const [showCruiseGift,setShowCruiseGift]=useState(false);
   const [showDisembarkConfirm,setShowDisembarkConfirm]=useState(false);
-  const [visitedCruiseSpots,setVisitedCruiseSpots]=useState([]);
+  const [visitedCruiseSpots,setVisitedCruiseSpots]=useState(() => { try { return JSON.parse(localStorage.getItem('tw_cruise_visited_spots') || '[]'); } catch { return []; } });
   const [selectedCruiseCameraSpot,setSelectedCruiseCameraSpot]=useState(null);
   const [selectedCruiseCameraAction,setSelectedCruiseCameraAction]=useState(null);
   const [dismissedApproachSpotId,setDismissedApproachSpotId]=useState(null);
   const [cruiseToast,setCruiseToast]=useState(null);
+  const cruiseAudioContextRef = useRef(null);
+  const cruiseNotifiedCheckpointsRef = useRef(new Set((() => { try { return JSON.parse(localStorage.getItem('tw_cruise_notified_checkpoints') || '[]'); } catch { return []; } })()));
   useEffect(() => {
     if (!cruiseToast) return undefined;
     const timer = window.setTimeout(() => setCruiseToast(null), 3200);
@@ -238,7 +258,7 @@ export default function App() {
   const prevTimeRef = useRef(Date.now());
   const returningFromCruiseRef = useRef(false);
   const wasCruisingRef = useRef(false);
-  const prevSelectedSpotIdRef = useRef('central-hall');
+  const prevSelectedSpotIdRef = useRef(MAIN_SPOTS_DATA[0]?.id || 'central-hall');
 
   // タブの状態
   const [activeTab, setActiveTab] = useState('map');
@@ -256,7 +276,7 @@ export default function App() {
   const splashCheckRef = useRef(null);
   const initialGeolocationResolvedRef = useRef(false);
 
-  const [selectedSpotId, setSelectedSpotId] = useState('central-hall');
+  const [selectedSpotId, setSelectedSpotId] = useState(MAIN_SPOTS_DATA[0]?.id || 'central-hall');
   const [isManuallySelected, setIsManuallySelected] = useState(false);
   const [showQuiz, setShowQuiz] = useState(false);
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
@@ -321,9 +341,9 @@ export default function App() {
   }, [steps, buddy]);
 
   const { visitedLocations, setVisitedLocations, cruisedLocations, setCruisedLocations } = useVisitedLocations(userLocation, isCruising, mapRef);
-  const officialSpotIds = useMemo(() => new Set(SPOTS_DATA.map(spot => spot.id)), []);
-  const clearedCheckpointIds = useMemo(() => [...new Set((Array.isArray(clearedSpots) ? clearedSpots : [])
-    .filter(id => typeof id === 'string' && officialSpotIds.has(id)))], [clearedSpots, officialSpotIds]);
+  const officialSpotIds = useMemo(() => new Set(MAIN_SPOTS_DATA.map(spot => spot.id)), []);
+  const clearedCheckpointIds = useMemo(() => [...new Set((Array.isArray(mainClearedSpots) ? mainClearedSpots : [])
+    .filter(id => typeof id === 'string' && officialSpotIds.has(id)))], [mainClearedSpots, officialSpotIds]);
 
   const fogRadiiRef = useRef({
     'central-hall': clearedSpots.includes('central-hall') ? 80 : 0,
@@ -331,7 +351,7 @@ export default function App() {
     'osaka-castle-pier': clearedSpots.includes('osaka-castle-pier') ? 80 : 0
   });
   useEffect(() => {
-    fogRadiiRef.current = Object.fromEntries(SPOTS_DATA.map(spot => [spot.id, clearedSpots.includes(spot.id) ? 80 : 0]));
+    fogRadiiRef.current = Object.fromEntries([...MAIN_SPOTS_DATA, ...CRUISE_SPOTS_DATA].map(spot => [spot.id, clearedSpots.includes(spot.id) ? 80 : 0]));
     updateFogPosition?.();
   }, [clearedSpots]);
 
@@ -340,6 +360,8 @@ export default function App() {
     mapRef,
     fogOverlayRef,
     clearedSpots,
+    mainSpots: MAIN_SPOTS_DATA,
+    cruiseSpots: CRUISE_SPOTS_DATA,
     visitedLocations,
     ownVisitedLocations: visitedLocations,
     peerTrails: buddy?.peers?.map((peer, index) => ({
@@ -519,20 +541,32 @@ export default function App() {
   }, [userLocation, isCruising]);
 
   const startCruise=()=>{
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        cruiseAudioContextRef.current ||= new AudioContextClass();
+        cruiseAudioContextRef.current.resume();
+      }
+    } catch { /* Audio may be unavailable on this device. */ }
     enableUserFollowing();
     const location = mapCoordinate(userLocation);
     if (location && mapRef.current) mapRef.current.easeTo({ center: location, duration: 500, essential: true });
     returningFromCruiseRef.current=false;
     setCruiseMemories([]);
     setVisitedCruiseSpots([]);
+    setCruiseClearedSpots([]);
+    cruiseNotifiedCheckpointsRef.current = new Set();
+    localStorage.setItem('tw_cruise_notified_checkpoints', '[]');
     setDismissedApproachSpotId(null);
     setCruiseToast(null);
     setShowQuiz(false);
     setCruiseStartedAt(Date.now());
+    localStorage.setItem('tw_cruise_started_at', String(Date.now()));
     setCurrentSpeed(0);
     prevLocationRef.current=userLocation;
     prevTimeRef.current=Date.now();
     setIsCruising(true);
+    localStorage.setItem('tw_is_cruising', 'true');
   };
   const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);};
   const finishCruise=()=>{
@@ -542,6 +576,10 @@ export default function App() {
     returningFromCruiseRef.current=true;
     setShowDisembarkConfirm(false);
     setIsCruising(false);
+    localStorage.setItem('tw_is_cruising', 'false');
+    localStorage.removeItem('tw_cruise_started_at');
+    setCruiseStartedAt(null);
+    setSelectedSpotId(previous => MAIN_SPOTS_DATA.some(spot => spot.id === previous) ? previous : (MAIN_SPOTS_DATA[0]?.id || 'central-hall'));
     resetCruiseSpotState();
     setDismissedApproachSpotId(null);
     setCruiseToast(null);
@@ -552,6 +590,13 @@ export default function App() {
     setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));
     setShowCruiseGift(true);
   };
+  useEffect(() => { localStorage.setItem('tw_is_cruising', String(isCruising)); }, [isCruising]);
+  useEffect(() => { localStorage.setItem('tw_cruise_cleared_spots', JSON.stringify(cruiseClearedSpots)); }, [cruiseClearedSpots]);
+  useEffect(() => { localStorage.setItem('tw_cruise_visited_spots', JSON.stringify(visitedCruiseSpots)); }, [visitedCruiseSpots]);
+  useEffect(() => {
+    const savedMemories = cruiseMemories.map(({ id, spot, type, mimeType, capturedAt }) => ({ id, spot, type, mimeType, capturedAt }));
+    localStorage.setItem('tw_cruise_memories', JSON.stringify(savedMemories));
+  }, [cruiseMemories]);
   useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get('mode')==='cruise'){startCruise();params.delete('mode');const q=params.toString();window.history.replaceState({},'',window.location.pathname+(q?'?'+q:'')+window.location.hash);}},[]);
   useEffect(()=>{if(!isCruising){resetCruiseSpotState();return;}if(!userLocation)return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);setActiveCruiseSpot(near||null);},[userLocation,isCruising,visitedCruiseSpots]);
   const closestCruiseCheckpoint = useMemo(() => {
@@ -588,13 +633,35 @@ export default function App() {
     const userLat = userLocation[1];
     const userLng = userLocation[0];
     const passedCheckpoint = CRUISE_ROUTE_CHECKPOINTS.find(point => {
-      if (!CRUISE_AUTO_CLEAR_CHECKPOINT_IDS.has(point.id)) return false;
+      if (!CRUISE_AUTO_CLEAR_CHECKPOINT_IDS.has(point.id) && !CRUISE_QUIZ_CHECKPOINT_IDS.has(point.id)) return false;
       const distance = getDistanceMeters(userLat, userLng, point.location[1], point.location[0]);
       return distance <= challengeRadius;
     });
     if (!passedCheckpoint) return;
 
     const checkpointId = passedCheckpoint.id;
+    if (CRUISE_QUIZ_CHECKPOINT_IDS.has(checkpointId) && !cruiseNotifiedCheckpointsRef.current.has(checkpointId)) {
+      cruiseNotifiedCheckpointsRef.current.add(checkpointId);
+      localStorage.setItem('tw_cruise_notified_checkpoints', JSON.stringify([...cruiseNotifiedCheckpointsRef.current]));
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        const audio = cruiseAudioContextRef.current || (AudioContextClass ? new AudioContextClass() : null);
+        cruiseAudioContextRef.current = audio;
+        audio?.resume().then(() => [1046, 1318].forEach((frequency, index) => {
+          const oscillator = audio.createOscillator(); const gain = audio.createGain();
+          oscillator.type = 'sine'; oscillator.frequency.value = frequency;
+          gain.gain.setValueAtTime(0.0001, audio.currentTime + index * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.16, audio.currentTime + index * 0.16 + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + index * 0.16 + 0.32);
+          oscillator.connect(gain); gain.connect(audio.destination);
+          oscillator.start(audio.currentTime + index * 0.16); oscillator.stop(audio.currentTime + index * 0.16 + 0.34);
+        }));
+      } catch { /* Audio may be unavailable on this device. */ }
+    }
+    if (CRUISE_QUIZ_CHECKPOINT_IDS.has(checkpointId)) {
+      return;
+    }
     const spotId = CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpointId];
     if (!spotId) return;
 
@@ -617,7 +684,7 @@ export default function App() {
 
   const approachingSpot = useMemo(() => {
     if (!userLocation) return null;
-    const spotsById = new Map(SPOTS_DATA.map(spot => [spot.id, spot]));
+    const spotsById = new Map(CRUISE_SPOTS_DATA.map(spot => [spot.id, spot]));
     const userLat = userLocation[1];
     const userLng = userLocation[0];
     const checkpoint = CRUISE_ROUTE_CHECKPOINTS
@@ -641,7 +708,7 @@ export default function App() {
       }
     }
     if (isCruising) return null;
-    return SPOTS_DATA
+    return MAIN_SPOTS_DATA
       .filter(spot => !spot.testOnly && Array.isArray(spot.lngLat))
       .map(spot => ({ spot, distance: getDistanceMeters(userLat, userLng, spot.lngLat[1], spot.lngLat[0]) }))
       .filter(item => item.distance <= challengeRadius)
@@ -660,7 +727,8 @@ export default function App() {
     if (dismissedApproachSpotId && dismissedApproachSpotId !== approachingSpot.id) setDismissedApproachSpotId(null);
   }, [approachingSpot, dismissedApproachSpotId]);
 
-  const currentSpot = SPOTS_DATA.find(s => s.id === selectedSpotId) || SPOTS_DATA[0];
+  const activeSpotsData = isCruising ? CRUISE_SPOTS_DATA : MAIN_SPOTS_DATA;
+  const currentSpot = activeSpotsData.find(s => s.id === selectedSpotId) || activeSpotsData[0];
   const isCurrentCleared = clearedSpots.includes(selectedSpotId);
 
   const currentSpotDistance = isWithinRadius(userLocation, currentSpot.lngLat, challengeRadius);
@@ -716,7 +784,7 @@ export default function App() {
       autoOpenedSpotRef.current = null;
       return;
     }
-    const nearSpot = SPOTS_DATA.filter(spot => !distanceLimitEnabled || !spot.testOnly).find((spot) => {
+    const nearSpot = MAIN_SPOTS_DATA.filter(spot => !distanceLimitEnabled || !spot.testOnly).find((spot) => {
       const { isNear } = isWithinRadius(userLocation, spot.lngLat, 40);
       return isNear;
     });
@@ -735,7 +803,7 @@ export default function App() {
   const shouldShowDock = (isManuallySelected || isNearCurrentSpot) && !dockDismissed;
 
   useEffect(() => localStorage.setItem('tw_score', score.toString()), [score]);
-  useEffect(() => localStorage.setItem('tw_cleared_spots', JSON.stringify(clearedSpots)), [clearedSpots]);
+  useEffect(() => localStorage.setItem('tw_cleared_spots', JSON.stringify(mainClearedSpots)), [mainClearedSpots]);
   useEffect(() => localStorage.setItem('tw_obtained_cards', JSON.stringify(obtainedCards)), [obtainedCards]);
   useEffect(() => localStorage.setItem('tw_nickname', nickname), [nickname]);
   useEffect(() => localStorage.setItem('tw_user_points', String(userPoints)), [userPoints]);
@@ -868,19 +936,23 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       const nextUid = currentUser?.uid || null;
       if (authUidRef.current !== nextUid) {
+        const previousUid = authUidRef.current;
         authUidRef.current = nextUid;
         loadedProfileUidRef.current = null;
         setProfileLoaded(false);
-        setVisitedLocations([]);
-        setCruisedLocations([]);
-        setClearedSpots([]);
-        setObtainedCards({});
-        scoreRef.current = 0;
-        setScore(0);
-        setUserPoints(0);
-        fogRadiiRef.current = {};
-        for (const key of ['tw_visited_locations', 'tw_cloud_visited_locations', 'tw_cruised_locations', 'tw_cleared_spots', 'tw_obtained_cards']) localStorage.removeItem(key);
-        updateFogPosition();
+        if (previousUid) {
+          setVisitedLocations([]);
+          setCruisedLocations([]);
+          setMainClearedSpots([]);
+          setCruiseClearedSpots([]);
+          setObtainedCards({});
+          scoreRef.current = 0;
+          setScore(0);
+          setUserPoints(0);
+          fogRadiiRef.current = {};
+          for (const key of ['tw_visited_locations', 'tw_cloud_visited_locations', 'tw_cruised_locations', 'tw_cleared_spots', 'tw_cruise_cleared_spots', 'tw_cruise_visited_spots', 'tw_obtained_cards']) localStorage.removeItem(key);
+          updateFogPosition();
+        }
       }
       setUser(null);
       setProfileLoaded(false);
@@ -908,7 +980,7 @@ export default function App() {
           scoreRef.current = Number.isFinite(data.score) ? data.score : 0;
           setScore(scoreRef.current);
           if (Number.isFinite(data.userPoints)) setUserPoints(data.userPoints);
-          setClearedSpots(Array.isArray(data.clearedSpots) ? data.clearedSpots : []);
+          setMainClearedSpots(Array.isArray(data.clearedSpots) ? data.clearedSpots : []);
           setObtainedCards(data.obtainedCards && typeof data.obtainedCards === 'object' ? data.obtainedCards : {});
           if (data.nickname) setNickname(data.nickname);
           if (Array.isArray(data.visitedLocations)) {
@@ -922,7 +994,7 @@ export default function App() {
           updateFogPosition();
         } else {
           setUser(currentUser);
-          try { await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, isGuest: currentUser.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: [], cruisedLocations: [], lastUpdated: new Date() })); }
+          try { await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, isGuest: currentUser.isAnonymous, score, userPoints, clearedSpots: mainClearedSpots, obtainedCards, visitedLocations: [], cruisedLocations: [], lastUpdated: new Date() })); }
           catch (error) { console.warn('User profile creation failed', error); }
         }
         if (!active || auth.currentUser?.uid !== currentUser.uid) return;
@@ -952,10 +1024,10 @@ export default function App() {
 
   useEffect(() => {
     if (user?.uid && profileLoaded && loadedProfileUidRef.current === user.uid && auth.currentUser?.uid === user.uid) {
-      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, isGuest: user.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), cruisedLocations: normalizeCruisedLocations(cruisedLocations).slice(-500), lastUpdated: new Date() }), { merge: true })
+      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, isGuest: user.isAnonymous, score, userPoints, clearedSpots: mainClearedSpots, obtainedCards, visitedLocations: normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), cruisedLocations: normalizeCruisedLocations(cruisedLocations).slice(-500), lastUpdated: new Date() }), { merge: true })
         .catch(error => console.error('User profile save failed', error));
     }
-  }, [score, userPoints, clearedSpots, obtainedCards, nickname, visitedLocations, cruisedLocations, user, profileLoaded]);
+  }, [score, userPoints, mainClearedSpots, obtainedCards, nickname, visitedLocations, cruisedLocations, user, profileLoaded]);
 
   useEffect(() => {
     if (mapRef.current || !mapContainerRef.current) return;
@@ -1010,9 +1082,9 @@ export default function App() {
         const initialMascotLocation = mapCoordinate(latestUserLocationRef.current || userLocation);
         if (initialMascotLocation) mascotLayer.setLocation(initialMascotLocation, false);
       }
-      SPOTS_DATA.forEach(spot => {
+      MAIN_SPOTS_DATA.forEach(spot => {
         const el = document.createElement('div');
-        const isCleared = clearedSpots.includes(spot.id) || Boolean(obtainedCards[spot.id]);
+        const isCleared = clearedSpots.includes(spot.id);
         const isSpecialPier = isWaterBusPier(spot) && !isCleared;
         const labelsVisible = mapRef.current.getZoom() >= 16;
         el.className = `map-native-marker ${isCleared ? 'cleared' : 'locked'} ${isSpecialPier ? 'special-pier' : ''} ${labelsVisible ? 'labels-visible' : ''}`;
@@ -1034,6 +1106,7 @@ export default function App() {
         });
 
         const spotLngLat = mapCoordinate(spot.lngLat);
+        el.style.display = isCruising ? 'none' : (spot.testOnly && distanceLimitEnabled ? 'none' : '');
         if (spotLngLat) new mapboxgl.Marker({ element: el, anchor: 'center' }).setLngLat(spotLngLat).addTo(mapRef.current);
         markersRef.current[spot.id] = { element: el };
       });
@@ -1068,7 +1141,7 @@ export default function App() {
       });
       mapRef.current.once('idle', markMapReady);
     });
-  }, [obtainedCards, clearedSpots, distanceLimitEnabled, markMapReady, markMascotReady, updateFogPosition]);
+  }, [obtainedCards, clearedSpots, distanceLimitEnabled, markMapReady, markMascotReady, updateFogPosition, isCruising]);
 
   // マップコンテナのあらゆるサイズ変化（モード切替・ウィンドウリサイズ・
   // モバイルのアドレスバー開閉など）に追従して地図下部の白抜けを防ぐ。
@@ -1390,12 +1463,12 @@ export default function App() {
 
     Object.keys(markersRef.current).forEach(id => {
       const { element } = markersRef.current[id];
-      const spot = SPOTS_DATA.find(s => s.id === id);
-      const isCleared = clearedSpots.includes(id) || Boolean(obtainedCards[id]);
+      const spot = MAIN_SPOTS_DATA.find(s => s.id === id);
+      const isCleared = clearedSpots.includes(id);
       const isSpecialPier = isWaterBusPier(spot) && !isCleared;
       const isSelected = id === selectedSpotId;
       if (element) {
-        element.style.display = spot?.testOnly && distanceLimitEnabled ? 'none' : '';
+        element.style.display = isCruising || (spot?.testOnly && distanceLimitEnabled) ? 'none' : '';
         const labelsVisible = mapRef.current?.getZoom() >= 16;
         element.className = `map-native-marker mapboxgl-marker ${isCleared ? 'cleared' : 'locked'} ${isSpecialPier ? 'special-pier' : ''} ${isSelected ? 'active' : ''} ${labelsVisible ? 'labels-visible' : ''}`;
         const labelEl = element.querySelector('.marker-core-label');
@@ -1433,7 +1506,7 @@ export default function App() {
 
   const toggleTestMode = () => {
     if (!distanceLimitEnabled && currentSpot.testOnly) {
-      setSelectedSpotId(SPOTS_DATA.find(spot => !spot.testOnly)?.id || 'central-hall');
+      setSelectedSpotId(MAIN_SPOTS_DATA.find(spot => !spot.testOnly)?.id || MAIN_SPOTS_DATA[0]?.id || 'central-hall');
       setIsManuallySelected(false);
     }
     setDistanceLimitEnabled(enabled => !enabled);
@@ -1607,7 +1680,8 @@ export default function App() {
     await signOut(auth);
     setVisitedLocations([]);
     setCruisedLocations([]);
-    setClearedSpots([]);
+    setMainClearedSpots([]);
+    setCruiseClearedSpots([]);
     setObtainedCards({});
     setBuddy(null);
     fogRadiiRef.current = {};
@@ -1669,7 +1743,7 @@ export default function App() {
                   {buddy && <span aria-label="オンライン" style={{ position: 'absolute', top: '0px', right: '0px', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#22c55e', border: '2px solid #ffffff' }} />}
                 </button>}
                 {!isCruising && (
-                  <button onClick={() => setShowWaterBusQR(true)} aria-label="水上バス乗船" title="水上バス乗船" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+                  <button onClick={() => { try { const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (AudioContextClass) { cruiseAudioContextRef.current ||= new AudioContextClass(); cruiseAudioContextRef.current.resume(); } } catch { /* Audio may be unavailable. */ } setShowWaterBusQR(true); }} aria-label="水上バス乗船" title="水上バス乗船" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 16.5 5 9h14l2 7.5-4 3-5-3-5 3-4-3Z"/><path d="M8 9V5h8v4M2 21c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0 2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0 2.3 1 3.5 0"/></svg>
                   </button>
                 )}
@@ -1796,7 +1870,7 @@ export default function App() {
           {isCruising && showCruiseCamera && <CruiseCameraModal spot={cameraSpotForRender} initialAction={selectedCruiseCameraAction} onClose={closeCruiseCamera} onSave={handleCruiseMemorySave} approachSpot={approachSpotForCamera} onOpenQuiz={openApproachQuiz} onDismissApproach={(id) => setDismissedApproachSpotId(id || approachingSpot?.id || null)} />}
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={closeCruiseGift} />}
 
-          {(!showSplash || splashExiting) && <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />}
+          {(!showSplash || splashExiting) && !isCruising && <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />}
 
           {!showSplash && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
 
@@ -1808,7 +1882,7 @@ export default function App() {
 
           {showCardPack && packSpotId && (
             <CardPackModal
-              spot={SPOTS_DATA.find(spot => spot.id === packSpotId) || SPOTS_DATA[0]}
+              spot={[...MAIN_SPOTS_DATA, ...CRUISE_SPOTS_DATA].find(spot => spot.id === packSpotId) || MAIN_SPOTS_DATA[0]}
               isBuddyClear={packBuddyClear}
               onCollect={async () => {
                 const today = new Date();
@@ -1824,11 +1898,11 @@ export default function App() {
                 };
                 const nextClearedSpots = clearedSpots.includes(packSpotId) ? clearedSpots : [...clearedSpots, packSpotId];
                 localStorage.setItem('tw_obtained_cards', JSON.stringify(nextCards));
-                localStorage.setItem('tw_cleared_spots', JSON.stringify(nextClearedSpots));
+                localStorage.setItem(isCruising ? 'tw_cruise_cleared_spots' : 'tw_cleared_spots', JSON.stringify(nextClearedSpots));
                 setObtainedCards(nextCards);
                 setClearedSpots(nextClearedSpots);
                 if (user?.uid) {
-                  try { await setDoc(doc(db, 'users', user.uid), sanitizeBuddyData({ uid: user.uid, obtainedCards: nextCards, clearedSpots: nextClearedSpots, lastUpdated: new Date() }), { merge: true }); }
+                  try { await setDoc(doc(db, 'users', user.uid), sanitizeBuddyData({ uid: user.uid, obtainedCards: nextCards, clearedSpots: isCruising ? mainClearedSpots : nextClearedSpots, lastUpdated: new Date() }), { merge: true }); }
                   catch (error) { console.warn('Card progress save failed', error); }
                 }
               }}

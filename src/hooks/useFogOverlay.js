@@ -187,6 +187,8 @@ export function useFogOverlay({
   ownVisitedLocations = [],
   peerTrails = [],
   cruisedLocations,
+  mainSpots = SPOTS_DATA,
+  cruiseSpots = [],
   userLocation,
   fogRadiiRef,
   buddyActive = false,
@@ -315,11 +317,12 @@ export function useFogOverlay({
       return lat <= north && lat >= south && lng <= east && lng >= west;
     };
 
-    const officialSpotIds = new Set(SPOTS_DATA.map(spot => spot.id));
+    const activeSpotData = isCruising ? cruiseSpots : mainSpots;
+    const officialSpotIds = new Set(activeSpotData.map(spot => spot.id));
     const isOfficialCleared = ids => new Set((Array.isArray(ids) ? ids : [])
       .filter(id => typeof id === 'string' && officialSpotIds.has(id)));
     const clearedIds = isOfficialCleared(clearedSpots);
-    const clearedSpotsData = SPOTS_DATA
+    const clearedSpotsData = activeSpotData
       .filter(spot => clearedIds.has(spot.id))
       .map(spot => ({
         lngLat: spot.lngLat,
@@ -330,7 +333,7 @@ export function useFogOverlay({
       const status = renderedWaterStatus(map, lngLat);
       return status === 'water' || (status === 'unknown' && isNearOsakaRiver(lngLat, 32));
     };
-    const walkingTracks = buddyActive
+    const walkingTracks = isCruising ? [] : buddyActive
       ? [
           { points: ownVisitedLocations || [] },
           ...peerTrails.map(peer => ({ points: peer.points || [] }))
@@ -340,7 +343,7 @@ export function useFogOverlay({
     const memberClearedSpots = buddyActive
       ? peerTrails.flatMap(peer => {
           const ids = isOfficialCleared(peer.clearedSpotIds);
-          return SPOTS_DATA
+          return mainSpots
             .filter(spot => ids.has(spot.id))
             .map(spot => ({ lngLat: spot.lngLat, radiusMeters: 80 }));
         })
@@ -364,6 +367,42 @@ export function useFogOverlay({
     // 2. クリア済み・歩行軌跡・現在地の霧を円形グラデーションでくり抜く
     ctx.globalCompositeOperation = 'destination-out';
 
+    if (isCruising) {
+      // Clip cruise reveals to rendered Mapbox water polygons so the riverbank stays fogged.
+      try {
+        const waterFeatures = map.queryRenderedFeatures().filter(feature => {
+          const layerId = String(feature.layer?.id || '').toLowerCase();
+          return layerId.includes('water') && feature.geometry?.type && feature.geometry.coordinates;
+        });
+        if (waterFeatures.length) {
+          ctx.save();
+          ctx.beginPath();
+          const addRing = ring => ring.forEach((coordinate, index) => {
+            const point = map.project(coordinate);
+            if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+            if (index === 0) ctx.moveTo(point.x, point.y); else ctx.lineTo(point.x, point.y);
+          });
+          waterFeatures.forEach(feature => {
+            const { type, coordinates } = feature.geometry;
+            const polygons = type === 'Polygon' ? [coordinates] : type === 'MultiPolygon' ? coordinates : [];
+            polygons.forEach(polygon => polygon.forEach(addRing));
+          });
+          ctx.clip();
+          renderContinuousTrail(ctx, cruisedLocations || [], {
+            map, revealRadiusMeters: 95, warpGapMeters: 500,
+            isVisible, strokeStyle: 'rgba(0, 0, 0, 1)', fillStyle: 'rgba(0, 0, 0, 1)'
+          });
+          for (const item of currentLocPoint) {
+            const pixel = map.project(item.lngLat);
+            const radius = getPixelRadiusFromMeters(map, item.radiusMeters);
+            if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(radius) || radius <= 0) continue;
+            ctx.beginPath(); ctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
+          }
+          ctx.restore();
+        }
+      } catch { /* Keep the regular fog rendering if the current style has no queryable water. */ }
+    }
+
     for (const track of walkingTracks) {
       renderContinuousTrail(ctx, track.points || [], {
         map,
@@ -375,16 +414,13 @@ export function useFogOverlay({
       });
     }
 
-    renderContinuousTrail(ctx, cruisedLocations || [], {
-      map,
-      revealRadiusMeters: 90,
-      warpGapMeters: 500,
-      isVisible,
-      strokeStyle: 'rgba(0, 0, 0, 1)',
-      fillStyle: 'rgba(0, 0, 0, 1)'
+    if (!isCruising) renderContinuousTrail(ctx, cruisedLocations || [], {
+      map, revealRadiusMeters: 90, warpGapMeters: 500, isVisible,
+      strokeStyle: 'rgba(0, 0, 0, 1)', fillStyle: 'rgba(0, 0, 0, 1)'
     });
 
     for (const item of allRevealPoints) {
+      if (isCruising) continue;
       const pixelPos = map.project(item.lngLat);
       if (!pixelPos || isNaN(pixelPos.x) || isNaN(pixelPos.y)) continue;
 
@@ -486,7 +522,7 @@ export function useFogOverlay({
       const renderMemberClearedSpots = (maskCtx, spotIds) => {
         const ids = isOfficialCleared(spotIds);
         maskCtx.fillStyle = '#fff';
-        SPOTS_DATA.filter(spot => ids.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
+        mainSpots.filter(spot => ids.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
           const pixel = map.project(spot.lngLat);
           const radiusPx = getPixelRadiusFromMeters(map, 80);
           if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(pixel.y) || !Number.isFinite(radiusPx) || radiusPx <= 0) return;
@@ -581,7 +617,7 @@ export function useFogOverlay({
       mainCtx.clearRect(0, 0, pixelWidth, pixelHeight);
       mainCtx.drawImage(composeCanvas, 0, 0);
     }
-  }, [clearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
+  }, [clearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, mainSpots, cruiseSpots, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
 
   useEffect(() => {
     let attachFrame = null;
@@ -634,7 +670,7 @@ export function useFogOverlay({
   // Trail/profile changes must redraw even when the map camera has not moved.
   useEffect(() => {
     scheduleDraw(true);
-  }, [clearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, buddyActive, isCruising, fogRadiiRef, scheduleDraw]);
+  }, [clearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, mainSpots, cruiseSpots, buddyActive, isCruising, fogRadiiRef, scheduleDraw]);
 
   return { updateFogPosition };
 }
