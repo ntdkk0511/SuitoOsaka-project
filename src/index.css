@@ -919,3 +919,8 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
   .cruise-camera-mode { padding: 8px 22px; }
   .cruise-camera-spot { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 128px); }
 }
+
+@media (min-width: 768px) {
+  .cruise-map-layout { gap: 12px; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .cruise-bottom-panel { margin-bottom: 14px; }
+}

@@ -322,7 +322,7 @@ export function useFogOverlay({
       .filter(spot => clearedIds.has(spot.id))
       .map(spot => ({
         lngLat: spot.lngLat,
-        radiusMeters: 80
+        radiusMeters: isCruising ? 120 : 80
       }));
 
     const isWalkingWater = lngLat => {
@@ -341,14 +341,14 @@ export function useFogOverlay({
           const ids = isOfficialCleared(peer.clearedSpotIds);
           return SPOTS_DATA
             .filter(spot => ids.has(spot.id))
-            .map(spot => ({ lngLat: spot.lngLat, radiusMeters: 80 }));
+            .map(spot => ({ lngLat: spot.lngLat, radiusMeters: isCruising ? 120 : 80 }));
         })
       : [];
 
     const currentStatus = userLocation ? renderedWaterStatus(map, userLocation) : 'unknown';
     const isCurrentWater = userLocation && (currentStatus === 'water' || (currentStatus === 'unknown' && isNearOsakaRiver(userLocation, 32)));
     const currentLocPoint = userLocation && (isCruising || !isCurrentWater)
-      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 28 : 32, waterBusReveal: isCruising }]
+      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 42 : 32, waterBusReveal: isCruising }]
       : [];
 
     const allRevealPoints = [
@@ -376,7 +376,7 @@ export function useFogOverlay({
 
     renderContinuousTrail(ctx, cruisedLocations || [], {
       map,
-      revealRadiusMeters: 28,
+      revealRadiusMeters: isCruising ? 42 : 28,
       isVisible,
       strokeStyle: 'rgba(0, 0, 0, 1)',
       fillStyle: 'rgba(0, 0, 0, 1)'
