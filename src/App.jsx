@@ -533,7 +533,7 @@ export default function App() {
       distance: getDistanceMeters(userLocation[1], userLocation[0], point.location[1], point.location[0])
     })).sort((a, b) => a.distance - b.distance)[0] || null;
   }, [userLocation, completedCruiseCheckpointIds]);
-  const nearCruiseCheckpoint = closestCruiseCheckpoint && closestCruiseCheckpoint.distance <= 40 && !completedCruiseCheckpointIds.has(closestCruiseCheckpoint.id)
+  const nearCruiseCheckpoint = closestCruiseCheckpoint && closestCruiseCheckpoint.distance <= 150 && !completedCruiseCheckpointIds.has(closestCruiseCheckpoint.id)
     ? closestCruiseCheckpoint
     : null;
   const featuredCruiseSpot = nearCruiseCheckpoint || activeCruiseSpot;
@@ -541,7 +541,7 @@ export default function App() {
     ? closestCruiseCheckpoint.id
     : nextCruiseCheckpoint?.id;
 
-  const challengeRadius = 40;
+  const challengeRadius = isCruising ? 150 : 40;
 
   useEffect(() => {
     if (!isCruising || !userLocation) return;
@@ -1097,7 +1097,7 @@ export default function App() {
     }
 
     if (image) {
-      image.style.transform = isCruising ? 'rotate(90deg)' : '';
+      image.style.transform = isCruising ? 'rotate(-90deg)' : '';
     }
   }, [userLocation, isCruising]);
 
