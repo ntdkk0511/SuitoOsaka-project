@@ -124,8 +124,8 @@ const CRUISE_ROUTE_ID_BY_QUIZ_SPOT = Object.fromEntries(
 
 // 大阪市から枚方市までをカバーする表示領域を設定
 const OSAKA_HIRAKATA_BOUNDS = [
-  [135.42, 34.50], // 堺市南西部
-  [135.78, 34.87]  // 枚方市・京都市東部
+  [135.38, 34.48], // 堺市南西部
+  [135.82, 34.89]  // 枚方市・京都市東部
 ];
 
 // スプラッシュは最短1.5秒演出し、位置確定＋移動後描画完了（または最大6秒）でフェードアウトする。
@@ -175,6 +175,8 @@ export default function App() {
   const markersRef = useRef({});
   const userMarkerRef = useRef(null);
   const mascotLayerRef = useRef(null);
+  const cruiseHeadingRef = useRef(0);
+  const cruiseLastLocationRef = useRef(null);
   const cruiseRouteMarkersRef = useRef([]);
   const preloadedImagesRef = useRef([]);
 
@@ -495,6 +497,8 @@ export default function App() {
     setCurrentSpeed(0);
     prevLocationRef.current=userLocation;
     prevTimeRef.current=Date.now();
+    cruiseHeadingRef.current=0;
+    cruiseLastLocationRef.current=mapCoordinate(userLocation);
     setIsCruising(true);
   };
   const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);};
@@ -507,6 +511,8 @@ export default function App() {
     setCruiseToast(null);
     setShowQuiz(false);
     setCurrentSpeed(0);
+    cruiseHeadingRef.current=0;
+    cruiseLastLocationRef.current=null;
     const today=new Date();
     const date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;
     setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));
@@ -1060,32 +1066,67 @@ export default function App() {
     const validUserLocation = mapCoordinate(userLocation);
     if (!validUserLocation || !mapRef.current) return;
 
-    if (!userMarkerRef.current) {
-      const el = document.createElement('div');
-      el.className = 'cruise-user-marker';
-      el.innerHTML = '<img alt="" /><span hidden>🛥️</span>';
-      const image = el.querySelector('img');
-      image.src = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
-      image.onerror = () => { if (isCruising) { image.hidden = true; el.querySelector('span').hidden = false; } };
-      el.style.display = isCruising ? '' : 'none';
-
-      userMarkerRef.current = new mapboxgl.Marker({ element: el })
-      .setLngLat(validUserLocation)
-      .addTo(mapRef.current);
-    } else {
-      userMarkerRef.current.setLngLat(validUserLocation);
-      const element = userMarkerRef.current.getElement();
-      element.style.display = isCruising ? '' : 'none';
-      const image = element.querySelector('img');
-      const imageSrc = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
-      if (image && !image.src.endsWith(imageSrc)) {
-        image.hidden = false;
-        element.querySelector('span').hidden = true;
-        image.src = imageSrc;
-        image.onerror = () => { if (isCruising) { image.hidden = true; element.querySelector('span').hidden = false; } };
+    if (isCruising) {
+      const previousLocation = cruiseLastLocationRef.current;
+      if (previousLocation) {
+        const [previousLng, previousLat] = previousLocation;
+        const [nextLng, nextLat] = validUserLocation;
+        const meanLatRadians = (previousLat + nextLat) * Math.PI / 360;
+        const dLng = (nextLng - previousLng) * Math.cos(meanLatRadians);
+        const dLat = nextLat - previousLat;
+        if (Math.hypot(dLng, dLat) > 1e-8) {
+          cruiseHeadingRef.current = Math.atan2(dLng, dLat) * 180 / Math.PI;
+        }
       }
+      cruiseLastLocationRef.current = validUserLocation;
+    } else {
+      cruiseLastLocationRef.current = null;
     }
 
+    const markerSrc = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
+    let element;
+
+    if (!userMarkerRef.current) {
+      element = document.createElement('div');
+      element.className = 'cruise-user-marker';
+      element.innerHTML = '<span class="cruise-user-marker-pulse" aria-hidden="true"></span><img alt="" /><span class="cruise-user-marker-fallback" hidden>🛥️</span>';
+      const image = element.querySelector('img');
+      image.src = markerSrc;
+      image.onerror = () => {
+        image.hidden = true;
+        const fallback = element.querySelector('.cruise-user-marker-fallback');
+        if (fallback) fallback.hidden = false;
+      };
+      element.style.display = isCruising ? '' : 'none';
+      element.style.zIndex = '10001';
+      element.classList.toggle('is-cruising', isCruising);
+      userMarkerRef.current = new mapboxgl.Marker({ element })
+        .setLngLat(validUserLocation)
+        .addTo(mapRef.current);
+    } else {
+      userMarkerRef.current.setLngLat(validUserLocation);
+      element = userMarkerRef.current.getElement();
+      element.style.display = isCruising ? '' : 'none';
+      element.style.zIndex = '10001';
+      element.classList.toggle('is-cruising', isCruising);
+    }
+
+    const image = element.querySelector('img');
+    const fallback = element.querySelector('.cruise-user-marker-fallback');
+    if (image && image.getAttribute('src') !== markerSrc) {
+      image.hidden = false;
+      if (fallback) fallback.hidden = true;
+      image.src = markerSrc;
+    }
+
+    if (image) {
+      if (isCruising) {
+        const headingDegrees = Number.isFinite(cruiseHeadingRef.current) ? cruiseHeadingRef.current : 0;
+        image.style.transform = `rotate(${headingDegrees - 90}deg)`;
+      } else {
+        image.style.transform = '';
+      }
+    }
   }, [userLocation, isCruising]);
 
   useEffect(() => {
@@ -1167,7 +1208,7 @@ export default function App() {
 
     if (isCruising) {
       wasCruisingRef.current = true;
-      map.dragPan.disable();
+      map.dragPan.enable();
       map.scrollZoom.enable();
       map.touchZoomRotate.enable();
       map.touchZoomRotate.disableRotation();

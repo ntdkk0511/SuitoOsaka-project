@@ -697,8 +697,11 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
 .cruise-route-map .mapbox-container { height: 100% !important; }
 
 .cruise-map-layout .cruise-map-controls { display: none !important; }
-.cruise-user-marker { position: absolute; display: grid; width: 60px; height: 60px; place-items: center; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(13,55,79,.34)); }
-.cruise-user-marker img { width: 56px; height: 56px; object-fit: contain; }
+.cruise-user-marker { position: absolute; z-index: 10001 !important; display: grid; width: 60px; height: 60px; place-items: center; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(13,55,79,.34)); }
+.cruise-user-marker img { position: relative; z-index: 1; width: 56px; height: 56px; object-fit: contain; transform-origin: 50% 50%; transition: transform 120ms linear; }
+.cruise-user-marker-pulse { position: absolute; z-index: 0; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border: 2px solid rgba(255,255,255,.96); border-radius: 50%; background: rgba(14,165,233,.24); box-shadow: 0 0 0 4px rgba(14,165,233,.2),0 0 14px rgba(14,165,233,.42); animation: cruiseUserMarkerPulse 1.8s ease-in-out infinite; pointer-events: none; }
+.cruise-user-marker-fallback { position: relative; z-index: 1; }
+@keyframes cruiseUserMarkerPulse { 0%, 100% { transform: scale(.86); opacity: .58; } 50% { transform: scale(1.12); opacity: 1; } }
 .user-marker-frames { position: absolute; inset: 2px; }
 .user-marker-frame { position: absolute; inset: 0; opacity: 0; animation: user-marker-flip 800ms steps(1, end) infinite; }
 .user-marker-frame-two { animation-delay: 400ms; }
