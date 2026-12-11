@@ -1097,7 +1097,7 @@ export default function App() {
     }
 
     if (image) {
-      image.style.transform = isCruising ? 'rotate(-90deg)' : '';
+      image.style.transform = isCruising ? 'rotate(0deg)' : '';
     }
   }, [userLocation, isCruising]);
 
