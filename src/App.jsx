@@ -14,7 +14,7 @@ import {
   signInWithEmailAndPassword,
   signOut
 } from 'firebase/auth';
-import { doc, setDoc, updateDoc, getDoc, collection, query, orderBy, limit, onSnapshot, runTransaction } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, collection, query, where, orderBy, limit, onSnapshot, runTransaction } from 'firebase/firestore';
 
 import { SPOTS_DATA } from './constants/spots';
 import { isWithinRadius } from './utils/geo';
@@ -284,6 +284,7 @@ export default function App() {
   const authUidRef = useRef(null);
   const loadedProfileUidRef = useRef(null);
   const [ranking, setRanking] = useState([]);
+  const isRegisteredUser = Boolean(user && !user.isAnonymous && user.providerData?.length);
   const [showBuddyModal, setShowBuddyModal] = useState(false);
   const [buddy, setBuddy] = useState(null);
   const [initialJoinRoom, setInitialJoinRoom] = useState('');
@@ -932,9 +933,9 @@ export default function App() {
 
   useEffect(() => {
     if (!user?.uid || auth.currentUser?.uid !== user.uid) { setRanking([]); return undefined; }
-    const rankingQuery = query(collection(db, "users"), orderBy("score", "desc"), limit(10));
+    const rankingQuery = query(collection(db, "users"), where("isGuest", "==", false), orderBy("score", "desc"), limit(50));
     return onSnapshot(rankingQuery, snapshot => {
-      setRanking(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
+      setRanking(snapshot.docs.map(item => ({ id: item.id, ...item.data() })).filter(item => item.isGuest === false));
     }, error => {
       if (error.code !== 'permission-denied') console.error('Ranking listener failed', error);
     });
@@ -1755,11 +1756,16 @@ export default function App() {
             {activeTab === 'ranking' && (
               <div className="leaderboard">
                 <h2>スコアランキング</h2>
-                <div className="leader-list">{ranking.map((item,index)=>{const rank=index+1;const isMe=Boolean(user?.uid)&&item.uid===user.uid;return <div key={item.id||item.uid||index} className={`leader-row ${rank<=3?`leader-row-podium podium-${rank}`:'leader-row-standard'}${isMe?' me':''}`}>
+                {!isRegisteredUser ? <section style={{ margin: '18px 0', padding: 24, borderRadius: 20, background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', textAlign: 'center', color: '#0c4a6e' }}>
+                  <div aria-hidden="true" style={{ fontSize: 38, marginBottom: 8 }}>🏆</div>
+                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>アカウント登録してランキングに参加しよう</h3>
+                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>登録するとランキングに参加でき、今のスコアやポイントなどのデータを引き継いで、別の端末でも続きから遊べます。</p>
+                  <button type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>登録・データ引き継ぎへ</button>
+                </section> : <div className="leader-list">{ranking.map((item,index)=>{const rank=index+1;const isMe=Boolean(user?.uid)&&item.uid===user.uid;return <div key={item.id||item.uid||index} className={`leader-row ${rank<=3?`leader-row-podium podium-${rank}`:'leader-row-standard'}${isMe?' me':''}`}>
                   {rank<=3&&<span className="leader-medal"><RankRosette rank={rank} /></span>}
                   <span className="leader-rank">{rank}</span><span className="leader-name" title={item.nickname||'名無し'}>{item.nickname||'名無し'}</span>{isMe&&<span className="you-badge">あなた</span>}<span className="leader-score">{Number(item.score||0).toLocaleString()} <small>pt</small></span>
                   {rank>3&&<svg className="leader-ornament" viewBox="0 0 96 58" aria-hidden="true"><path d="M4 45C19 41 20 23 34 23c9 0 8 12 17 11 10-1 12-17 23-17 6 0 8 5 17 2M29 47c11-8 12-19 20-19m18 10c7-1 11-8 16-14"/><path d="m82 8 1.4 3.2 3.6.3-2.8 2.2.9 3.5-3.1-1.9-3 1.9.8-3.5-2.7-2.2 3.5-.3zM56 7l1 2.2 2.4.2-1.8 1.5.6 2.3-2.2-1.3-2 1.3.5-2.3-1.8-1.5 2.4-.2z"/><circle cx="16" cy="18" r="1.5"/><circle cx="91" cy="32" r="1.2"/></svg>}
-                </div>})}</div>
+                </div>})}</div>}
               </div>
             )}
             {/* マイページタブ */}
