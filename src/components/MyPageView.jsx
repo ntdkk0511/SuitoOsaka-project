@@ -38,6 +38,11 @@ export default function MyPageView({ userName, setUserName, userScore, userPoint
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 18 }}>
       {[["スコア", userScore, 'pt'], ['ポイント', userPoints, 'pt'], ['歩数', steps, '歩']].map(([label, value, unit]) => <div key={label} style={{ minWidth: 0, padding: '13px 8px', background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', borderRadius: 14, textAlign: 'center' }}><div style={{ color: '#64748b', fontSize: 11, fontWeight: 700 }}>{label}</div><div style={{ marginTop: 4, color: '#075985', fontSize: 20, fontWeight: 800 }}>{value}<small> {unit}</small></div></div>)}
     </div>
+    <aside aria-label="スコアとポイントのルール" style={{ padding: 16, marginBottom: 16, background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 14, color: '#334155', fontSize: 13, lineHeight: 1.75 }}>
+      <h3 style={{ margin: '0 0 6px', color: '#075985', fontSize: 15 }}>スコア・ポイントのルール</h3>
+      <p style={{ margin: 0 }}>クイズに正解してスポットを当日初めて獲得すると、スコアが通常100、バディ状態では150加算されます。歩数は10歩ごとに通常1、バディ状態では5スコア加算されます。</p>
+      <p style={{ margin: '6px 0 0' }}>スコアが100増えるごとに10ポイント獲得できます。ポイントはクーポンの交換に使います。</p>
+    </aside>
     {user?.isAnonymous ? <div style={{ padding: 18, background: '#effaff', border: '1px solid #7dd3fc', borderRadius: 18, marginBottom: 16 }}>
       <strong style={{ color: '#075985', lineHeight: 1.7 }}>ゲストプレイ中：IDとパスワードを設定してデータを引き継ぎましょう</strong>
       <p style={{ color: '#475569', fontSize: 13, lineHeight: 1.6 }}>今のデータをそのまま残して、いつでも続きから遊べます。</p>

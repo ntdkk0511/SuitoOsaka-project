@@ -200,6 +200,7 @@ export default function App() {
 
   // 保存データを読み込み
   const [score, setScore] = useState(() => parseInt(localStorage.getItem('tw_score') || '420', 10));
+  const scoreRef = useRef(score);
   const [clearedSpots, setClearedSpots] = useState(() => JSON.parse(localStorage.getItem('tw_cleared_spots') || '["central-hall"]'));
   const [obtainedCards, setObtainedCards] = useState(() => {
     const saved = JSON.parse(localStorage.getItem('tw_obtained_cards') || '{}');
@@ -299,19 +300,25 @@ export default function App() {
   };
 
   // 歩数をポイントに換算
+  const addScore = (amount) => {
+    const previousScore = scoreRef.current;
+    const nextScore = previousScore + amount;
+    scoreRef.current = nextScore;
+    setScore(nextScore);
+    const milestonesCrossed = Math.floor(nextScore / 100) - Math.floor(previousScore / 100);
+    if (milestonesCrossed > 0) setUserPoints((points) => points + milestonesCrossed * 10);
+  };
+
   useEffect(() => {
-    const STEP_PER_POINT = 10;
+    const STEPS_PER_SCORE = 10;
     const currentDiff = steps - prevProcessedStepsRef.current;
-
-    if (currentDiff >= STEP_PER_POINT) {
-      const earnedPoints = Math.floor(currentDiff / STEP_PER_POINT);
-      const consumedSteps = earnedPoints * STEP_PER_POINT;
-
-      setUserPoints((prev) => prev + earnedPoints);
-      prevProcessedStepsRef.current += consumedSteps;
+    if (currentDiff >= STEPS_PER_SCORE) {
+      const scoreUnits = Math.floor(currentDiff / STEPS_PER_SCORE);
+      prevProcessedStepsRef.current += scoreUnits * STEPS_PER_SCORE;
       localStorage.setItem('tw_processed_steps', prevProcessedStepsRef.current.toString());
+      addScore(scoreUnits * (buddy ? 5 : 1));
     }
-  }, [steps]);
+  }, [steps, buddy]);
 
   const { visitedLocations, setVisitedLocations, cruisedLocations, setCruisedLocations } = useVisitedLocations(userLocation, isCruising, mapRef);
   const officialSpotIds = useMemo(() => new Set(SPOTS_DATA.map(spot => spot.id)), []);
@@ -868,6 +875,7 @@ export default function App() {
         setCruisedLocations([]);
         setClearedSpots([]);
         setObtainedCards({});
+        scoreRef.current = 0;
         setScore(0);
         setUserPoints(0);
         fogRadiiRef.current = {};
@@ -897,7 +905,8 @@ export default function App() {
             try { await setDoc(userDocRef, { isGuest: currentUser.isAnonymous, lastUpdated: new Date() }, { merge: true }); }
             catch (error) { console.warn('User guest status sync failed', error); }
           }
-          setScore(Number.isFinite(data.score) ? data.score : 0);
+          scoreRef.current = Number.isFinite(data.score) ? data.score : 0;
+          setScore(scoreRef.current);
           if (Number.isFinite(data.userPoints)) setUserPoints(data.userPoints);
           setClearedSpots(Array.isArray(data.clearedSpots) ? data.clearedSpots : []);
           setObtainedCards(data.obtainedCards && typeof data.obtainedCards === 'object' ? data.obtainedCards : {});
@@ -1463,8 +1472,7 @@ export default function App() {
       if (canClaim) {
         recordSpotClaim(currentSpot.id);
         const reward = buddy ? 150 : 100;
-        setScore(prev => prev + reward);
-        setUserPoints(prev => prev + (buddy ? 75 : 50));
+        addScore(reward);
         setQuizFeedback('正解！エリアの霧が晴れました。100pt獲得！');
       } else {
         setQuizFeedback('正解！本日のポイントは獲得済みです。');
