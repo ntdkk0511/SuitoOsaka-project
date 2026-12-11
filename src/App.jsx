@@ -91,7 +91,7 @@ const readStoredUserLocation = () => {
 };
 const CRUISE_ROUTE_CHECKPOINTS = [
   { id: 'route-osaka-castle', name: '大阪城', location: [135.5265001, 34.6915609] },
-  { id: 'route-hachikenya', name: '八軒屋船着き場', location: [135.5165, 34.6902] },
+  { id: 'route-hachikenya', name: '八軒屋船着き場', location: [135.51637, 34.6911375] },
   { id: 'route-nakanoshima', name: '中之島公園', location: [135.5092, 34.6912] },
   { id: 'route-central-hall', name: '中央公会堂', location: [135.5040, 34.6923] },
   { id: 'route-mint', name: '造幣局', location: [135.5228, 34.6950] }
