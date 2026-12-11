@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 
 export const useGeolocation = () => {
   const [location, setLocation] = useState(null);
+  const [positionInfo, setPositionInfo] = useState(null);
   const [error, setError] = useState(null);
   const [resolved, setResolved] = useState(false);
 
@@ -19,6 +20,12 @@ export const useGeolocation = () => {
     const handlePosition = (position) => {
       if (cancelled) return;
       setLocation([position.coords.longitude, position.coords.latitude]);
+      setPositionInfo({
+        timestamp: Number.isFinite(position.timestamp) ? position.timestamp : Date.now(),
+        speed: Number.isFinite(position.coords.speed) && position.coords.speed >= 0
+          ? position.coords.speed
+          : null,
+      });
       setError(null);
       setResolved(true);
     };
@@ -77,5 +84,5 @@ export const useGeolocation = () => {
     };
   }, []);
 
-  return { location, error, resolved, setLocation };
+  return { location, positionInfo, error, resolved, setLocation };
 };

@@ -186,12 +186,13 @@ export default function App() {
   const isFirstRenderRef = useRef(true);
 
   // 初回は概算位置を素早く取得し、その後は高精度なwatchPositionで追従する。
-  const { location: gpsLocation, resolved: initialGeolocationResolved, setLocation: setGpsLocation } = useGeolocation();
+  const { location: gpsLocation, positionInfo, resolved: initialGeolocationResolved, setLocation: setGpsLocation } = useGeolocation();
   const [testLocation, setTestLocation] = useState(null);
   const userLocation = testLocation || gpsLocation;
 
   // 歩数を計測
-  const { steps } = useStepCounter(userLocation);
+  const [isCruising, setIsCruising] = useState(false);
+  const { steps } = useStepCounter(userLocation, isCruising, positionInfo);
 
   const prevProcessedStepsRef = useRef(
     parseInt(localStorage.getItem('tw_processed_steps') || '0', 10)
@@ -212,7 +213,6 @@ export default function App() {
   const [userPoints, setUserPoints] = useState(() => Number(localStorage.getItem('tw_user_points') ?? 120));
 
   // 水上バスの状態
-  const [isCruising, setIsCruising] = useState(false);
   const [isFollowingUser, setIsFollowingUser] = useState(true);
   const isFollowingUserRef = useRef(true);
   const [currentSpeed, setCurrentSpeed] = useState(0);
