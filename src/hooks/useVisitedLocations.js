@@ -3,6 +3,18 @@ import { isWithinRadius } from '../utils/geo';
 import { normalizeLocations } from '../utils/buddyData';
 import { isNearOsakaRiver } from '../utils/waterRoute';
 
+export const normalizeCruisedLocations = list => normalizeLocations(list)
+  .map(point => ({ lng: Number(point.lng), lat: Number(point.lat), radius: 90 }))
+  .filter(point => Number.isFinite(point.lng) && Number.isFinite(point.lat));
+
+const readCruisedLocations = () => {
+  try {
+    return normalizeCruisedLocations(JSON.parse(localStorage.getItem('tw_cruised_locations') || '[]'));
+  } catch {
+    return [];
+  }
+};
+
 /**
  * GPS現在地を監視し、移動に応じて徒歩/水上バスの軌跡を記録・保存するフック
  */
@@ -16,11 +28,7 @@ export function useVisitedLocations(userLocation, isCruising, mapRef) {
 
   // 🚢 水上バスの軌跡 (新たに追加)
   const [cruisedLocations, setCruisedLocations] = useState(() => {
-    const stored = JSON.parse(localStorage.getItem('tw_cruised_locations') || '[]');
-    return (Array.isArray(stored) ? stored : []).map(point => {
-      if (Array.isArray(point)) return { lng: Number(point[0]), lat: Number(point[1]), radius: 90 };
-      return { ...point, radius: Number(point?.radius) || 90 };
-    }).filter(point => Number.isFinite(point.lng) && Number.isFinite(point.lat));
+    return readCruisedLocations();
   });
 
   // LocalStorageに自動保存
@@ -29,7 +37,7 @@ export function useVisitedLocations(userLocation, isCruising, mapRef) {
   }, [visitedLocations]);
 
   useEffect(() => {
-    localStorage.setItem('tw_cruised_locations', JSON.stringify(cruisedLocations));
+    localStorage.setItem('tw_cruised_locations', JSON.stringify(normalizeCruisedLocations(cruisedLocations)));
   }, [cruisedLocations]);
 
   // 移動するごとに軌跡を追加
@@ -73,5 +81,5 @@ export function useVisitedLocations(userLocation, isCruising, mapRef) {
     }
   }, [userLocation, isCruising, mapRef]);
 
-  return { visitedLocations, setVisitedLocations, cruisedLocations };
+  return { visitedLocations, setVisitedLocations, cruisedLocations, setCruisedLocations };
 }

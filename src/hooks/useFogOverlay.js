@@ -631,5 +631,10 @@ export function useFogOverlay({
     if (isActive) scheduleDraw(true);
   }, [isActive, scheduleDraw]);
 
+  // Trail/profile changes must redraw even when the map camera has not moved.
+  useEffect(() => {
+    scheduleDraw(true);
+  }, [clearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, buddyActive, isCruising, fogRadiiRef, scheduleDraw]);
+
   return { updateFogPosition };
 }

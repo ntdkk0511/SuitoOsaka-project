@@ -19,7 +19,7 @@ import { doc, setDoc, updateDoc, getDoc, collection, query, orderBy, limit, onSn
 import { SPOTS_DATA } from './constants/spots';
 import { isWithinRadius } from './utils/geo';
 import { useGeolocation } from './hooks/useGeolocation';
-import { useVisitedLocations } from './hooks/useVisitedLocations';
+import { normalizeCruisedLocations, useVisitedLocations } from './hooks/useVisitedLocations';
 import { getBuddyMemberColor, useFogOverlay } from './hooks/useFogOverlay';
 import { useStepCounter } from './hooks/useStepCounter';
 import { canClaimSpotPoints, recordSpotClaim } from './utils/cooldown';
@@ -281,6 +281,8 @@ export default function App() {
   // Firebase
   const [user, setUser] = useState(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const authUidRef = useRef(null);
+  const loadedProfileUidRef = useRef(null);
   const [ranking, setRanking] = useState([]);
   const [showBuddyModal, setShowBuddyModal] = useState(false);
   const [buddy, setBuddy] = useState(null);
@@ -310,7 +312,7 @@ export default function App() {
     }
   }, [steps]);
 
-  const { visitedLocations, setVisitedLocations, cruisedLocations } = useVisitedLocations(userLocation, isCruising, mapRef);
+  const { visitedLocations, setVisitedLocations, cruisedLocations, setCruisedLocations } = useVisitedLocations(userLocation, isCruising, mapRef);
   const officialSpotIds = useMemo(() => new Set(SPOTS_DATA.map(spot => spot.id)), []);
   const clearedCheckpointIds = useMemo(() => [...new Set((Array.isArray(clearedSpots) ? clearedSpots : [])
     .filter(id => typeof id === 'string' && officialSpotIds.has(id)))], [clearedSpots, officialSpotIds]);
@@ -320,6 +322,10 @@ export default function App() {
     'nakanishima-park': clearedSpots.includes('nakanishima-park') ? 80 : 0,
     'osaka-castle-pier': clearedSpots.includes('osaka-castle-pier') ? 80 : 0
   });
+  useEffect(() => {
+    fogRadiiRef.current = Object.fromEntries(SPOTS_DATA.map(spot => [spot.id, clearedSpots.includes(spot.id) ? 80 : 0]));
+    updateFogPosition?.();
+  }, [clearedSpots]);
 
   // 霧の表示を更新
   const { updateFogPosition } = useFogOverlay({
@@ -818,13 +824,14 @@ export default function App() {
   }, [buddy?.roomId, user?.uid]);
 
   useEffect(() => {
-    if (!user?.uid || !profileLoaded) return;
+    if (!user?.uid || !profileLoaded || auth.currentUser?.uid !== user.uid || loadedProfileUidRef.current !== user.uid) return;
     const savedRoomId = localStorage.getItem('tw_active_room_id');
     if (!savedRoomId) return;
     getDoc(doc(db, 'buddies', savedRoomId)).then(snapshot => {
+      if (auth.currentUser?.uid !== user.uid || loadedProfileUidRef.current !== user.uid) return;
       if (!snapshot.exists() || !(snapshot.data().participants || []).includes(user.uid)) {
         localStorage.removeItem('tw_active_room_id');
-        updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(error => console.warn('Active room cleanup failed', error));
+        setDoc(doc(db, 'users', user.uid), { uid: user.uid, activeRoomId: '', lastUpdated: new Date() }, { merge: true }).catch(error => console.warn('Active room cleanup failed', error));
         return;
       }
       const data = snapshot.data();
@@ -833,11 +840,11 @@ export default function App() {
   }, [user?.uid, profileLoaded]);
 
   useEffect(() => {
-    if (!user?.uid || !profileLoaded) return;
+    if (!user?.uid || !profileLoaded || auth.currentUser?.uid !== user.uid || loadedProfileUidRef.current !== user.uid) return;
     const activeRoomId = buddy?.roomId || '';
     if (activeRoomId) localStorage.setItem('tw_active_room_id', activeRoomId);
     else localStorage.removeItem('tw_active_room_id');
-    updateDoc(doc(db, 'users', user.uid), { activeRoomId }).catch(error => console.warn('Active room sync failed', error));
+    setDoc(doc(db, 'users', user.uid), { uid: user.uid, activeRoomId, lastUpdated: new Date() }, { merge: true }).catch(error => console.warn('Active room sync failed', error));
   }, [buddy?.roomId, user?.uid, profileLoaded]);
 
   useEffect(() => {
@@ -851,6 +858,21 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      const nextUid = currentUser?.uid || null;
+      if (authUidRef.current !== nextUid) {
+        authUidRef.current = nextUid;
+        loadedProfileUidRef.current = null;
+        setProfileLoaded(false);
+        setVisitedLocations([]);
+        setCruisedLocations([]);
+        setClearedSpots([]);
+        setObtainedCards({});
+        setScore(0);
+        setUserPoints(0);
+        fogRadiiRef.current = {};
+        for (const key of ['tw_visited_locations', 'tw_cloud_visited_locations', 'tw_cruised_locations', 'tw_cleared_spots', 'tw_obtained_cards']) localStorage.removeItem(key);
+        updateFogPosition();
+      }
       setUser(null);
       setProfileLoaded(false);
       if (currentUser) {
@@ -859,7 +881,10 @@ export default function App() {
         try { userDoc = await getDoc(userDocRef); }
         catch (error) {
           if (error.code !== 'permission-denied') console.error('User profile load failed', error);
-          if (active && auth.currentUser?.uid === currentUser.uid) { setUser(currentUser); setProfileLoaded(true); }
+          // Keep profile saving disabled until a successful read establishes the
+          // state for this UID. A failed read must never turn cleared defaults
+          // into a Firestore overwrite.
+          if (active && auth.currentUser?.uid === currentUser.uid) setUser(currentUser);
           return;
         }
         if (!active || auth.currentUser?.uid !== currentUser.uid) return;
@@ -871,27 +896,35 @@ export default function App() {
             try { await setDoc(userDocRef, { isGuest: currentUser.isAnonymous, lastUpdated: new Date() }, { merge: true }); }
             catch (error) { console.warn('User guest status sync failed', error); }
           }
-          if (data.score > score) setScore(data.score);
+          setScore(Number.isFinite(data.score) ? data.score : 0);
           if (Number.isFinite(data.userPoints)) setUserPoints(data.userPoints);
-          if (data.clearedSpots && data.clearedSpots.length > clearedSpots.length) setClearedSpots(data.clearedSpots);
-          if (data.obtainedCards) setObtainedCards(previous => ({ ...previous, ...data.obtainedCards }));
+          setClearedSpots(Array.isArray(data.clearedSpots) ? data.clearedSpots : []);
+          setObtainedCards(data.obtainedCards && typeof data.obtainedCards === 'object' ? data.obtainedCards : {});
           if (data.nickname) setNickname(data.nickname);
-          if (Array.isArray(data.visitedLocations) && data.visitedLocations.length) {
+          if (Array.isArray(data.visitedLocations)) {
             const cloudTrail = normalizeLocations(data.visitedLocations).map(point => [point.lng, point.lat]);
             localStorage.setItem('tw_cloud_visited_locations', JSON.stringify(cloudTrail));
             setVisitedLocations(previous => [...new Map([...cloudTrail, ...normalizeLocations(previous).map(point => [point.lng, point.lat])].map(point => [`${point[0]}:${point[1]}`, point])).values()]);
           }
+          const cloudCruiseTrail = normalizeCruisedLocations(data.cruisedLocations);
+          localStorage.setItem('tw_cruised_locations', JSON.stringify(cloudCruiseTrail));
+          setCruisedLocations(cloudCruiseTrail);
+          updateFogPosition();
         } else {
           setUser(currentUser);
-          try { await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, isGuest: currentUser.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), lastUpdated: new Date() })); }
+          try { await setDoc(userDocRef, sanitizeBuddyData({ uid: currentUser.uid, nickname, isGuest: currentUser.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: [], cruisedLocations: [], lastUpdated: new Date() })); }
           catch (error) { console.warn('User profile creation failed', error); }
         }
+        if (!active || auth.currentUser?.uid !== currentUser.uid) return;
+        loadedProfileUidRef.current = currentUser.uid;
         setProfileLoaded(true);
       } else {
+        loadedProfileUidRef.current = null;
         setUser(null);
         setProfileLoaded(false);
         signInAnonymously(auth).catch((err) => console.error(err));
       }
+      updateFogPosition();
     });
 
     return () => { active = false; unsubscribe(); };
@@ -908,11 +941,11 @@ export default function App() {
   }, [user?.uid]);
 
   useEffect(() => {
-    if (user && profileLoaded) {
-      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, isGuest: user.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), lastUpdated: new Date() }), { merge: true })
+    if (user?.uid && profileLoaded && loadedProfileUidRef.current === user.uid && auth.currentUser?.uid === user.uid) {
+      setDoc(doc(db, "users", user.uid), sanitizeBuddyData({ uid: user.uid, nickname, isGuest: user.isAnonymous, score, userPoints, clearedSpots, obtainedCards, visitedLocations: normalizeLocations(visitedLocations).slice(-500).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), cruisedLocations: normalizeCruisedLocations(cruisedLocations).slice(-500), lastUpdated: new Date() }), { merge: true })
         .catch(error => console.error('User profile save failed', error));
     }
-  }, [score, userPoints, clearedSpots, obtainedCards, nickname, visitedLocations, user, profileLoaded]);
+  }, [score, userPoints, clearedSpots, obtainedCards, nickname, visitedLocations, cruisedLocations, user, profileLoaded]);
 
   useEffect(() => {
     if (mapRef.current || !mapContainerRef.current) return;
@@ -1502,7 +1535,7 @@ export default function App() {
     const roomId = requestedRoomId || buddy?.roomId;
     setBuddy(null);
     localStorage.removeItem('tw_active_room_id');
-    if (user?.uid) updateDoc(doc(db, 'users', user.uid), { activeRoomId: '' }).catch(error => console.warn('Active room cleanup failed', error));
+    if (user?.uid && auth.currentUser?.uid === user.uid) setDoc(doc(db, 'users', user.uid), { uid: user.uid, activeRoomId: '', lastUpdated: new Date() }, { merge: true }).catch(error => console.warn('Active room cleanup failed', error));
     setShowBuddyModal(false);
     Object.keys(markersRef.current).filter(id => id.startsWith('buddy-')).forEach(id => { markersRef.current[id].remove(); delete markersRef.current[id]; });
   };
@@ -1563,6 +1596,14 @@ export default function App() {
   };
   const handleLogout = async () => {
     await signOut(auth);
+    setVisitedLocations([]);
+    setCruisedLocations([]);
+    setClearedSpots([]);
+    setObtainedCards({});
+    setBuddy(null);
+    fogRadiiRef.current = {};
+    for (const key of ['tw_visited_locations', 'tw_cloud_visited_locations', 'tw_cruised_locations', 'tw_cleared_spots', 'tw_obtained_cards']) localStorage.removeItem(key);
+    updateFogPosition();
     setActiveTab('map');
   };
   const handleNicknameSave = async nextNickname => {

@@ -3,23 +3,25 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function owns(uid) { return signedIn() && request.auth.uid == uid; }
-    function validTrail(data) {
-      return !('visitedLocations' in data)
-        || (data.visitedLocations is list && data.visitedLocations.size() <= 400);
+    function validTrails(data) {
+      return (!('visitedLocations' in data)
+          || (data.visitedLocations is list && data.visitedLocations.size() <= 500))
+        && (!('cruisedLocations' in data)
+          || (data.cruisedLocations is list && data.cruisedLocations.size() <= 500));
     }
 
     match /users/{uid} {
       allow read: if signedIn();
       allow create: if owns(uid)
         && request.resource.data.uid == uid
-        && validTrail(request.resource.data);
+        && validTrails(request.resource.data);
       allow update: if owns(uid)
         && request.resource.data.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'uid', 'nickname', 'userId', 'isGuest', 'score', 'userPoints',
-          'clearedSpots', 'obtainedCards', 'visitedLocations', 'activeRoomId', 'lastUpdated'
+          'clearedSpots', 'obtainedCards', 'visitedLocations', 'cruisedLocations', 'activeRoomId', 'lastUpdated'
         ])
-        && validTrail(request.resource.data);
+        && validTrails(request.resource.data);
       allow delete: if false;
     }
 
@@ -48,7 +50,7 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create, update: if owns(memberUid)
           && request.resource.data.uid == memberUid
-          && validTrail(request.resource.data);
+          && validTrails(request.resource.data);
         allow delete: if owns(memberUid);
       }
     }
