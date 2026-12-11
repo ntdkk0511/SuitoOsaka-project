@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as mapboxgl from 'mapbox-gl/esm';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
@@ -213,6 +213,8 @@ export default function App() {
 
   // 水上バスの状態
   const [isCruising, setIsCruising] = useState(false);
+  const [isFollowingUser, setIsFollowingUser] = useState(true);
+  const isFollowingUserRef = useRef(true);
   const [currentSpeed, setCurrentSpeed] = useState(0);
   const [showWaterBusQR, setShowWaterBusQR] = useState(false);
   const [cruiseStartedAt,setCruiseStartedAt]=useState(null);
@@ -361,6 +363,24 @@ export default function App() {
     latestUserLocationRef.current = userLocation;
   }, [userLocation]);
 
+  const enableUserFollowing = useCallback(() => {
+    isFollowingUserRef.current = true;
+    setIsFollowingUser(true);
+  }, []);
+
+  useEffect(() => {
+    isFollowingUserRef.current = isFollowingUser;
+  }, [isFollowingUser]);
+
+  // Keep the current location centered while preserving the user's camera settings.
+  useEffect(() => {
+    const map = mapRef.current;
+    const center = mapCoordinate(userLocation);
+    if (!map || !center || !isFollowingUserRef.current || !mapReady) return;
+    if (map.getCenter().distanceTo(center) < 0.5) return;
+    map.easeTo({ center, duration: 500, essential: true });
+  }, [userLocation, mapReady]);
+
   useEffect(() => {
     initialGeolocationResolvedRef.current = initialGeolocationResolved;
     if (initialGeolocationResolved) splashCheckRef.current?.();
@@ -485,6 +505,9 @@ export default function App() {
   }, [userLocation, isCruising]);
 
   const startCruise=()=>{
+    enableUserFollowing();
+    const location = mapCoordinate(userLocation);
+    if (location && mapRef.current) mapRef.current.easeTo({ center: location, duration: 500, essential: true });
     returningFromCruiseRef.current=false;
     setCruiseMemories([]);
     setVisitedCruiseSpots([]);
@@ -499,6 +522,9 @@ export default function App() {
   };
   const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);};
   const finishCruise=()=>{
+    enableUserFollowing();
+    const location = mapCoordinate(userLocation);
+    if (location && mapRef.current) mapRef.current.easeTo({ center: location, duration: 500, essential: true });
     returningFromCruiseRef.current=true;
     setShowDisembarkConfirm(false);
     setIsCruising(false);
@@ -917,6 +943,11 @@ export default function App() {
       applyCozyMapStyle(mapRef.current);
     });
 
+    mapRef.current.on('dragstart', () => {
+      isFollowingUserRef.current = false;
+      setIsFollowingUser(false);
+    });
+
     mapRef.current.on('load', () => {
       applyCozyMapStyle(mapRef.current);
       mapRef.current.touchZoomRotate.disableRotation();
@@ -1119,12 +1150,7 @@ export default function App() {
       const map = mapRef.current;
       if (!location || !map) return false;
 
-      map.flyTo({
-        center: location,
-        zoom: DEFAULT_WALK_ZOOM,
-        pitch: 0,
-        bearing: 0
-      });
+      map.easeTo({ center: location, duration: 500, essential: true });
       mascotLayerRef.current?.setLocation(location, false);
       userMarkerRef.current?.setLngLat(location);
       latestUserLocationRef.current = location;
@@ -1161,9 +1187,8 @@ export default function App() {
     const prepareCruiseMap = () => {
       if (!isCruising || !map.isStyleLoaded()) return;
       map.resize();
-      const bounds = new mapboxgl.LngLatBounds();
-      CRUISE_ROUTE_CHECKPOINTS.forEach(point => bounds.extend(point.location));
-      map.fitBounds(bounds, { padding: { top: 32, right: 44, bottom: 30, left: 44 }, maxZoom: 15, duration: 850 });
+      const location = mapCoordinate(latestUserLocationRef.current);
+      if (location && isFollowingUserRef.current) map.easeTo({ center: location, duration: 500, essential: true });
     };
 
     // Mapbox の内部キャンバスと霧オーバーレイを現在のコンテナサイズへ合わせる
@@ -1350,7 +1375,7 @@ export default function App() {
       const spotChanged = prevSelectedSpotIdRef.current !== selectedSpotId;
       if (isFirstRenderRef.current) {
         isFirstRenderRef.current = false;
-      } else if (spotChanged && !splashVisibleRef.current && !isCruising && !returningFromCruiseRef.current) {
+      } else if (spotChanged && !isFollowingUserRef.current && !splashVisibleRef.current && !isCruising && !returningFromCruiseRef.current) {
         mapRef.current.easeTo({ center: currentSpot.lngLat, pitch: 0, duration: 600 });
       }
       prevSelectedSpotIdRef.current = selectedSpotId;
@@ -1359,15 +1384,8 @@ export default function App() {
   }, [selectedSpotId, clearedSpots, obtainedCards, mapReady, distanceLimitEnabled, isCruising]);
 
   const handleRecenter = () => {
-    if (mapRef.current) {
-      const target = userLocation || currentSpot.lngLat;
-      mapRef.current.flyTo({
-        center: target,
-        zoom: DEFAULT_WALK_ZOOM,
-        pitch: 0,
-        bearing: 0
-      });
-    }
+    enableUserFollowing();
+    recenterToCurrentLocation();
   };
 
   const toggleTestMode = () => {
