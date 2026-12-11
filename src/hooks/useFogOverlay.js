@@ -105,7 +105,8 @@ const renderContinuousTrail = (ctx, rawPoints, options = {}) => {
     isVisible = () => true,
     isWalkingWater = null,
     strokeStyle = 'rgba(0, 0, 0, 1)',
-    fillStyle = strokeStyle
+    fillStyle = strokeStyle,
+    warpGapMeters = WARP_GAP_METERS
   } = options;
   if (!ctx || !map || !Number.isFinite(revealRadiusMeters) || revealRadiusMeters <= 0) return;
 
@@ -132,7 +133,7 @@ const renderContinuousTrail = (ctx, rawPoints, options = {}) => {
       current.push(pixel);
       continue;
     }
-    if (haversineMeters(current[current.length - 1].point, pixel.point) >= WARP_GAP_METERS) {
+    if (haversineMeters(current[current.length - 1].point, pixel.point) >= warpGapMeters) {
       subpaths.push(current);
       current = [pixel];
     } else current.push(pixel);
@@ -348,7 +349,7 @@ export function useFogOverlay({
     const currentStatus = userLocation ? renderedWaterStatus(map, userLocation) : 'unknown';
     const isCurrentWater = userLocation && (currentStatus === 'water' || (currentStatus === 'unknown' && isNearOsakaRiver(userLocation, 32)));
     const currentLocPoint = userLocation && (isCruising || !isCurrentWater)
-      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 28 : 32, waterBusReveal: isCruising }]
+      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 90 : 32, waterBusReveal: isCruising }]
       : [];
 
     const allRevealPoints = [
@@ -376,7 +377,8 @@ export function useFogOverlay({
 
     renderContinuousTrail(ctx, cruisedLocations || [], {
       map,
-      revealRadiusMeters: 28,
+      revealRadiusMeters: 90,
+      warpGapMeters: 500,
       isVisible,
       strokeStyle: 'rgba(0, 0, 0, 1)',
       fillStyle: 'rgba(0, 0, 0, 1)'

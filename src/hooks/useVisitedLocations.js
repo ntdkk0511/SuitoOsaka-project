@@ -16,7 +16,11 @@ export function useVisitedLocations(userLocation, isCruising, mapRef) {
 
   // 🚢 水上バスの軌跡 (新たに追加)
   const [cruisedLocations, setCruisedLocations] = useState(() => {
-    return JSON.parse(localStorage.getItem('tw_cruised_locations') || '[]');
+    const stored = JSON.parse(localStorage.getItem('tw_cruised_locations') || '[]');
+    return (Array.isArray(stored) ? stored : []).map(point => {
+      if (Array.isArray(point)) return { lng: Number(point[0]), lat: Number(point[1]), radius: 90 };
+      return { ...point, radius: Number(point?.radius) || 90 };
+    }).filter(point => Number.isFinite(point.lng) && Number.isFinite(point.lat));
   });
 
   // LocalStorageに自動保存
@@ -35,11 +39,13 @@ export function useVisitedLocations(userLocation, isCruising, mapRef) {
     if (isCruising) {
       // ✨ 水上バス乗船中: cruisedLocations に記録 (20m移動ごと)
       setCruisedLocations(prev => {
-        if (prev.length === 0) return [userLocation];
+        const cruisePoint = { lng: userLocation[0], lat: userLocation[1], radius: 90 };
+        if (prev.length === 0) return [cruisePoint];
         const lastLoc = prev[prev.length - 1];
-        const { isNear } = isWithinRadius(userLocation, lastLoc, 20);
+        const lastCoordinate = Array.isArray(lastLoc) ? lastLoc : [lastLoc.lng, lastLoc.lat];
+        const { isNear } = isWithinRadius(userLocation, lastCoordinate, 20);
         if (!isNear) {
-          return [...prev, userLocation];
+          return [...prev, cruisePoint];
         }
         return prev;
       });
