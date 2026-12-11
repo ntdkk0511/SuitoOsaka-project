@@ -32,7 +32,7 @@ export default function MyPageView({ userName, setUserName, userScore, userPoint
     finally { setIsSaving(false); }
   };
 
-  return <section className="my-page-view" style={{ maxWidth: 520, margin: '0 auto', padding: '20px 16px 100px', color: '#0c4a6e', boxSizing: 'border-box' }}>
+  return <section className="my-page-view" style={{ width: '100%', minHeight: '100%', margin: 0, padding: '20px 16px 100px', color: '#0c4a6e', boxSizing: 'border-box' }}>
     <h2 style={{ margin: '0 0 8px', fontSize: 22, color: '#075985' }}>マイページ</h2>
     <p style={{ margin: '0 0 16px', color: '#475569', fontWeight: 600 }}>{userName}</p>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 18 }}>
