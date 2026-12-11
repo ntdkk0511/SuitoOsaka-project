@@ -96,6 +96,15 @@ const CRUISE_ROUTE_CHECKPOINTS = [
   { id: 'route-central-hall', name: '中央公会堂', location: [135.5040, 34.6923] },
   { id: 'route-mint', name: '造幣局', location: [135.5230, 34.6962] }
 ];
+const CRUISE_QUIZ_CHECKPOINT_IDS = new Set([
+  'route-osaka-castle',
+  'route-hachikenya',
+  'route-mint',
+]);
+const CRUISE_AUTO_CLEAR_CHECKPOINT_IDS = new Set([
+  'route-nakanoshima',
+  'route-central-hall',
+]);
 const CRUISE_ROUTE_ID_BY_LEGACY_SPOT = {
   'castle-water-view': 'route-osaka-castle',
   'hall-water-view': 'route-central-hall',
@@ -215,8 +224,13 @@ export default function App() {
   const [visitedCruiseSpots,setVisitedCruiseSpots]=useState([]);
   const [selectedCruiseCameraSpot,setSelectedCruiseCameraSpot]=useState(null);
   const [selectedCruiseCameraAction,setSelectedCruiseCameraAction]=useState(null);
-  const [cruiseProgressIndex,setCruiseProgressIndex]=useState(-1);
   const [dismissedApproachSpotId,setDismissedApproachSpotId]=useState(null);
+  const [cruiseToast,setCruiseToast]=useState(null);
+  useEffect(() => {
+    if (!cruiseToast) return undefined;
+    const timer = window.setTimeout(() => setCruiseToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [cruiseToast]);
   const prevLocationRef = useRef(null);
   const prevTimeRef = useRef(Date.now());
   const returningFromCruiseRef = useRef(false);
@@ -474,7 +488,9 @@ export default function App() {
     returningFromCruiseRef.current=false;
     setCruiseMemories([]);
     setVisitedCruiseSpots([]);
-    setCruiseProgressIndex(-1);
+    setDismissedApproachSpotId(null);
+    setCruiseToast(null);
+    setShowQuiz(false);
     setCruiseStartedAt(Date.now());
     setCurrentSpeed(0);
     prevLocationRef.current=userLocation;
@@ -487,6 +503,9 @@ export default function App() {
     setShowDisembarkConfirm(false);
     setIsCruising(false);
     resetCruiseSpotState();
+    setDismissedApproachSpotId(null);
+    setCruiseToast(null);
+    setShowQuiz(false);
     setCurrentSpeed(0);
     const today=new Date();
     const date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;
@@ -503,19 +522,10 @@ export default function App() {
       distance: getDistanceMeters(userLocation[1], userLocation[0], point.location[1], point.location[0])
     })).sort((a, b) => a.distance - b.distance)[0] || null;
   }, [userLocation]);
-  useEffect(() => {
-    if (!isCruising) {
-      setCruiseProgressIndex(-1);
-      return;
-    }
-    if (closestCruiseCheckpoint && closestCruiseCheckpoint.distance <= 150) {
-      setCruiseProgressIndex(index => Math.max(index, closestCruiseCheckpoint.index));
-    }
-  }, [isCruising, closestCruiseCheckpoint]);
-  const completedCruiseCheckpointIds = useMemo(() => new Set([
-    ...visitedCruiseSpots,
-    ...CRUISE_ROUTE_CHECKPOINTS.slice(0, Math.max(0, cruiseProgressIndex)).map(point => point.id)
-  ]), [visitedCruiseSpots, cruiseProgressIndex]);
+  const completedCruiseCheckpointIds = useMemo(() => new Set(
+    (Array.isArray(visitedCruiseSpots) ? visitedCruiseSpots : [])
+      .filter(id => CRUISE_ROUTE_CHECKPOINTS.some(point => point.id === id))
+  ), [visitedCruiseSpots]);
   const nextCruiseCheckpoint = useMemo(() => {
     if (!userLocation) return null;
     return CRUISE_ROUTE_CHECKPOINTS.filter(point => !completedCruiseCheckpointIds.has(point.id)).map(point => ({
@@ -532,6 +542,39 @@ export default function App() {
     : nextCruiseCheckpoint?.id;
 
   const challengeRadius = 40;
+
+  useEffect(() => {
+    if (!isCruising || !userLocation) return;
+    const userLat = userLocation[1];
+    const userLng = userLocation[0];
+    const passedCheckpoint = CRUISE_ROUTE_CHECKPOINTS.find(point => {
+      if (!CRUISE_AUTO_CLEAR_CHECKPOINT_IDS.has(point.id)) return false;
+      const distance = getDistanceMeters(userLat, userLng, point.location[1], point.location[0]);
+      return distance <= challengeRadius;
+    });
+    if (!passedCheckpoint) return;
+
+    const checkpointId = passedCheckpoint.id;
+    const spotId = CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpointId];
+    if (!spotId) return;
+
+    const checkpointCompleted = completedCruiseCheckpointIds.has(checkpointId);
+    const spotCleared = Array.isArray(clearedSpots) && clearedSpots.includes(spotId);
+    if (checkpointCompleted && spotCleared) return;
+
+    setVisitedCruiseSpots(items => {
+      const current = Array.isArray(items) ? items : [];
+      return current.includes(checkpointId) ? current : [...current, checkpointId];
+    });
+    setClearedSpots(items => {
+      const current = Array.isArray(items) ? items : [];
+      return current.includes(spotId) ? current : [...current, spotId];
+    });
+    fogRadiiRef.current[spotId] = Math.max(Number(fogRadiiRef.current[spotId]) || 0, 80);
+    setCruiseToast({ id: `${checkpointId}-${Date.now()}`, name: passedCheckpoint.name });
+    updateFogPosition();
+  }, [isCruising, userLocation, completedCruiseCheckpointIds, clearedSpots, challengeRadius, updateFogPosition]);
+
   const approachingSpot = useMemo(() => {
     if (!userLocation) return null;
     const spotsById = new Map(SPOTS_DATA.map(spot => [spot.id, spot]));
@@ -542,18 +585,35 @@ export default function App() {
       .filter(item => item.distance <= challengeRadius)
       .sort((a, b) => a.distance - b.distance)[0];
     if (checkpoint) {
-      const mappedSpotId = CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpoint.point.id];
+      const checkpointId = checkpoint.point.id;
+      const mappedSpotId = CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpointId];
       const mappedSpot = mappedSpotId ? spotsById.get(mappedSpotId) : null;
-      if (mappedSpot) return { ...mappedSpot, approachName: checkpoint.point.name };
+      if (mappedSpot) {
+        return {
+          ...mappedSpot,
+          approachName: checkpoint.point.name,
+          checkpointId,
+          checkpointName: checkpoint.point.name,
+          checkpointDistance: checkpoint.distance,
+          isQuizCheckpoint: CRUISE_QUIZ_CHECKPOINT_IDS.has(checkpointId),
+          isAutoClearCheckpoint: CRUISE_AUTO_CLEAR_CHECKPOINT_IDS.has(checkpointId),
+        };
+      }
     }
+    if (isCruising) return null;
     return SPOTS_DATA
       .filter(spot => !spot.testOnly && Array.isArray(spot.lngLat))
       .map(spot => ({ spot, distance: getDistanceMeters(userLat, userLng, spot.lngLat[1], spot.lngLat[0]) }))
       .filter(item => item.distance <= challengeRadius)
       .sort((a, b) => a.distance - b.distance)[0]?.spot || null;
-  }, [userLocation, challengeRadius]);
+  }, [userLocation, challengeRadius, isCruising]);
   const approachSpotName = approachingSpot ? checkpointAreaName(approachingSpot.approachName || approachingSpot.name) : '';
-  const showApproachBanner = Boolean(isCruising && approachingSpot && dismissedApproachSpotId !== approachingSpot.id);
+  const showApproachBanner = Boolean(
+    isCruising
+    && approachingSpot?.isQuizCheckpoint
+    && !completedCruiseCheckpointIds.has(approachingSpot.checkpointId)
+    && dismissedApproachSpotId !== approachingSpot.id
+  );
 
   useEffect(() => {
     if (!approachingSpot) { if (dismissedApproachSpotId) setDismissedApproachSpotId(null); return; }
@@ -569,7 +629,7 @@ export default function App() {
   const isNearCurrentSpot = currentSpotDistance.isNear;
   const cruiseCameraSpot = selectedCruiseCameraSpot || activeCruiseSpot;
   const cameraSpotForRender = cruiseCameraSpot || featuredCruiseSpot || (nextCruiseCheckpoint ? { name: nextCruiseCheckpoint.name } : null) || { name: '水上バスクルーズ' };
-  const approachSpotForCamera = approachingSpot && dismissedApproachSpotId !== approachingSpot.id
+  const approachSpotForCamera = approachingSpot?.isQuizCheckpoint && dismissedApproachSpotId !== approachingSpot.id
     ? { id: approachingSpot.id, name: approachSpotName }
     : null;
   const autoOpenedSpotRef = useRef(null);
@@ -581,7 +641,9 @@ export default function App() {
   };
   const closeCruiseCamera = () => { setShowCruiseCamera(false); setSelectedCruiseCameraSpot(null); setSelectedCruiseCameraAction(null); };
   const openApproachQuiz = (spot) => {
-    if (!spot?.id) return;
+    if (!spot?.id || spot?.isAutoClearCheckpoint) return;
+    const checkpointId = spot?.checkpointId || CRUISE_ROUTE_ID_BY_QUIZ_SPOT[spot.id];
+    if (checkpointId && !CRUISE_QUIZ_CHECKPOINT_IDS.has(checkpointId)) return;
     setSelectedSpotId(spot.id);
     setQuizFeedback('');
     setQuizSelected(null);
@@ -598,7 +660,14 @@ export default function App() {
     setCruiseMemories(items => [...items, memory]);
     const spotId = cruiseCameraSpot?.id || selectedCruiseCameraSpot?.id || activeCruiseSpot?.id;
     if (!spotId) return;
-    setVisitedCruiseSpots(items => Array.from(new Set([...items, spotId, CRUISE_ROUTE_ID_BY_LEGACY_SPOT[spotId]].filter(Boolean))));
+    setVisitedCruiseSpots(items => {
+      const checkpointId = CRUISE_ROUTE_CHECKPOINTS.some(point => point.id === spotId)
+        ? spotId
+        : CRUISE_ROUTE_ID_BY_LEGACY_SPOT[spotId];
+      const checkpointAddition = checkpointId && !CRUISE_QUIZ_CHECKPOINT_IDS.has(checkpointId) ? checkpointId : null;
+      const spotAddition = CRUISE_ROUTE_CHECKPOINTS.some(point => point.id === spotId) ? null : spotId;
+      return Array.from(new Set([...items, spotAddition, checkpointAddition].filter(Boolean)));
+    });
     if (activeCruiseSpot?.id === spotId) setActiveCruiseSpot(null);
   };
 
@@ -1310,7 +1379,11 @@ export default function App() {
   };
 
   const handleAnswerSubmit = (selectedIdx) => {
-    if (answerLockRef.current || clearedSpots.includes(currentSpot.id)) return;
+    if (answerLockRef.current) return;
+    const activeCheckpointId = CRUISE_ROUTE_ID_BY_QUIZ_SPOT[currentSpot.id];
+    if (isCruising && activeCheckpointId && !CRUISE_QUIZ_CHECKPOINT_IDS.has(activeCheckpointId)) return;
+    const checkpointCompleted = Boolean(activeCheckpointId && visitedCruiseSpots.includes(activeCheckpointId));
+    if (clearedSpots.includes(currentSpot.id) && (!activeCheckpointId || checkpointCompleted || !isCruising)) return;
     if (!canAttemptMission) {
       setShowQuiz(false);
       setQuizFeedback('チェックポイントに近づくとミッションに挑戦できます。');
@@ -1344,8 +1417,7 @@ export default function App() {
         if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 0 });
         animateFogReveal(spotId);
         setClearedSpots(prev => Array.from(new Set([...prev, spotId])));
-        const checkpointId = CRUISE_ROUTE_ID_BY_QUIZ_SPOT[spotId];
-        if (checkpointId) setVisitedCruiseSpots(items => Array.from(new Set([...items, checkpointId])));
+        if (activeCheckpointId) setVisitedCruiseSpots(items => Array.from(new Set([...items, activeCheckpointId])));
         setShowQuiz(false);
         setQuizSelected(null);
         setQuizFeedback('');
@@ -1500,6 +1572,11 @@ export default function App() {
                         <button type="button" className="cruise-approach-quiz" onClick={() => openApproachQuiz(approachingSpot)}>クイズに挑戦 →</button>
                         <button type="button" className="cruise-approach-close" aria-label="閉じる" onClick={() => setDismissedApproachSpotId(approachingSpot.id)}>×</button>
                       </div>
+                    </div>
+                  )}
+                  {cruiseToast && (
+                    <div className="cruise-pass-toast" role="status" aria-live="polite" key={cruiseToast.id}>
+                      <span aria-hidden="true">✨</span> {cruiseToast.name}を通過しました！
                     </div>
                   )}
                 </section>
