@@ -90,7 +90,7 @@ const readStoredUserLocation = () => {
   return null;
 };
 const CRUISE_ROUTE_CHECKPOINTS = [
-  { id: 'route-osaka-castle', name: '大阪城', location: [135.5268, 34.6900] },
+  { id: 'route-osaka-castle', name: '大阪城', location: [135.5268, 34.6910] },
   { id: 'route-hachikenya', name: '八軒屋船着き場', location: [135.5165, 34.6902] },
   { id: 'route-nakanoshima', name: '中之島公園', location: [135.5092, 34.6912] },
   { id: 'route-central-hall', name: '中央公会堂', location: [135.5040, 34.6923] },
@@ -175,8 +175,6 @@ export default function App() {
   const markersRef = useRef({});
   const userMarkerRef = useRef(null);
   const mascotLayerRef = useRef(null);
-  const cruiseHeadingRef = useRef(0);
-  const cruiseLastLocationRef = useRef(null);
   const cruiseRouteMarkersRef = useRef([]);
   const preloadedImagesRef = useRef([]);
 
@@ -497,8 +495,6 @@ export default function App() {
     setCurrentSpeed(0);
     prevLocationRef.current=userLocation;
     prevTimeRef.current=Date.now();
-    cruiseHeadingRef.current=0;
-    cruiseLastLocationRef.current=mapCoordinate(userLocation);
     setIsCruising(true);
   };
   const resetCruiseSpotState=()=>{setActiveCruiseSpot(null);setShowCruiseCamera(false);setSelectedCruiseCameraSpot(null);setSelectedCruiseCameraAction(null);};
@@ -511,8 +507,6 @@ export default function App() {
     setCruiseToast(null);
     setShowQuiz(false);
     setCurrentSpeed(0);
-    cruiseHeadingRef.current=0;
-    cruiseLastLocationRef.current=null;
     const today=new Date();
     const date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;
     setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));
@@ -1066,23 +1060,6 @@ export default function App() {
     const validUserLocation = mapCoordinate(userLocation);
     if (!validUserLocation || !mapRef.current) return;
 
-    if (isCruising) {
-      const previousLocation = cruiseLastLocationRef.current;
-      if (previousLocation) {
-        const [previousLng, previousLat] = previousLocation;
-        const [nextLng, nextLat] = validUserLocation;
-        const meanLatRadians = (previousLat + nextLat) * Math.PI / 360;
-        const dLng = (nextLng - previousLng) * Math.cos(meanLatRadians);
-        const dLat = nextLat - previousLat;
-        if (Math.hypot(dLng, dLat) > 1e-8) {
-          cruiseHeadingRef.current = Math.atan2(dLng, dLat) * 180 / Math.PI;
-        }
-      }
-      cruiseLastLocationRef.current = validUserLocation;
-    } else {
-      cruiseLastLocationRef.current = null;
-    }
-
     const markerSrc = isCruising ? '/images/aqualiner.png' : '/images/user-pin.png';
     let element;
 
@@ -1120,12 +1097,7 @@ export default function App() {
     }
 
     if (image) {
-      if (isCruising) {
-        const headingDegrees = Number.isFinite(cruiseHeadingRef.current) ? cruiseHeadingRef.current : 0;
-        image.style.transform = `rotate(${headingDegrees - 90}deg)`;
-      } else {
-        image.style.transform = '';
-      }
+      image.style.transform = isCruising ? 'rotate(90deg)' : '';
     }
   }, [userLocation, isCruising]);
 
