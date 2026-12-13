@@ -28,6 +28,7 @@ import { isUsableCoordinate, locationForMap, mapCoordinate, normalizeLocation, n
 import { playSpotArrivalFeedback } from './utils/feedbackSound';
 import { createMascotLayer } from './utils/createMascotLayer';
 import { applyCozyMapStyle } from './utils/mapStyle';
+import { drawBuildingArtLayer } from './utils/createBuildingArtLayer';
 
 const isWaterBusPier = (spot) => Boolean(spot && (
   spot.id === 'osaka-castle-pier' ||
@@ -184,6 +185,8 @@ export default function App() {
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const fogOverlayRef = useRef(null);
+  const buildingArtCanvasRef = useRef(null);
+  const buildingPaperRef = useRef(null);
   const markersRef = useRef({});
   const userMarkerRef = useRef(null);
   const mascotLayerRef = useRef(null);
@@ -380,6 +383,48 @@ export default function App() {
     isActive: activeTab === 'map',
     isCruising
   });
+
+  useEffect(() => {
+    let stopped = false;
+    let frame = 0;
+    let plateauFeatures = [];
+    let attachedMap = null;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:6;width:100%;height:100%';
+    const paper = document.createElement('div');
+    paper.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:7;background-image:url('/images/paper-texture.jpg');background-size:420px auto;background-repeat:repeat;mix-blend-mode:multiply;opacity:.36";
+    buildingArtCanvasRef.current = canvas;
+    buildingPaperRef.current = paper;
+    const draw = () => {
+      if (stopped) return;
+      const container = mapRef.current?.getCanvasContainer();
+      if (container && paper.parentElement === container && paper.nextSibling) {
+        container.appendChild(canvas); container.appendChild(paper);
+      }
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => drawBuildingArtLayer(canvas, mapRef.current, visitedLocations,
+        MAIN_SPOTS_DATA.filter(spot => clearedSpots.includes(spot.id)).map(spot => spot.lngLat), plateauFeatures));
+    };
+    const attach = () => {
+      const map = mapRef.current;
+      if (!map) { frame = requestAnimationFrame(attach); return; }
+      attachedMap = map;
+      const container = map.getCanvasContainer();
+      if (fogOverlayRef.current?.parentElement !== container) container.appendChild(fogOverlayRef.current);
+      container.appendChild(canvas); container.appendChild(paper);
+      ['render','move','resize','moveend','zoomend','style.load','idle','load'].forEach(event => map.on(event, draw));
+      draw();
+    };
+    fetch('/research/plateau-osaka-2025/plateau-buildings-evaluation.json').then(r => r.ok ? r.json() : null)
+      .then(data => { if (!stopped) { plateauFeatures = Array.isArray(data) ? data : data?.features || []; draw(); } }).catch(() => {});
+    attach();
+    return () => {
+      stopped = true; cancelAnimationFrame(frame);
+      if (attachedMap) ['render','move','resize','moveend','zoomend','style.load','idle','load'].forEach(event => attachedMap.off(event, draw));
+      canvas.remove(); paper.remove();
+      buildingArtCanvasRef.current = null; buildingPaperRef.current = null;
+    };
+  }, [visitedLocations, clearedSpots]);
 
   // 地図の初回描画・霧の初回描画が終わったらスプラッシュ終了判定を進める。
   const markMapReady = useCallback(() => {

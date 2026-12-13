@@ -1,172 +1,102 @@
 const HIDDEN_LAYER_PATTERNS = [
-  /^building/,
-  /-building/,
-  /building-number/,
-  /^block-number-label$/,
-  /oneway-arrow/,
-  /road-number/,
-  /road-exit-shield/,
-  /^admin-/,
-  /^road-intersection$/,
-  /^path-pedestrian-label$/,
-  /^golf-hole-(line|label)$/,
-  /^crosswalks$/,
-  /^level-crossing$/,
-  /^turning-feature/,
-  /^water-depth$/
+  /building-number/, /^block-number-label$/, /oneway-arrow/,
+  /road-number/, /road-exit-shield/, /^admin-/, /^road-intersection$/, /^path-pedestrian-label$/,
+  /^golf-hole-(line|label)$/, /^crosswalks$/, /^level-crossing$/, /^turning-feature/, /^water-depth$/,
+  /^road-label-small$/, /^poi-label-small$/, /^road-(minor|minor-link|street)-.*-case$/
 ];
-
 const ROAD_CASE_PATTERN = /^(road|bridge|tunnel)-.*-case$/;
-const MAJOR_ROAD_PATTERN = /(motorway|trunk|primary)/;
-
+const ROAD_LINE_PATTERN = /^(road|bridge|tunnel)-.*$/;
 const ROAD_FILL_LAYERS = [
-  'tunnel-minor',
-  'tunnel-minor-link',
-  'tunnel-major-link',
-  'tunnel-street',
-  'tunnel-street-low',
-  'tunnel-secondary-tertiary',
-  'tunnel-primary',
-  'tunnel-motorway-trunk',
-  'road-minor',
-  'road-minor-link',
-  'road-major-link',
-  'road-street',
-  'road-street-low',
-  'road-secondary-tertiary',
-  'road-primary',
-  'road-motorway-trunk',
-  'road-construction',
-  'bridge-minor',
-  'bridge-minor-link',
-  'bridge-major-link',
-  'bridge-street',
-  'bridge-street-low',
-  'bridge-secondary-tertiary',
-  'bridge-primary',
-  'bridge-motorway-trunk',
-  'bridge-major-link-2',
-  'bridge-motorway-trunk-2'
+  'tunnel-minor','tunnel-minor-link','tunnel-major-link','tunnel-street','tunnel-street-low',
+  'tunnel-secondary-tertiary','tunnel-primary','tunnel-motorway-trunk','road-minor','road-minor-link',
+  'road-major-link','road-street','road-street-low','road-secondary-tertiary','road-primary',
+  'road-motorway-trunk','road-construction','bridge-minor','bridge-minor-link','bridge-major-link',
+  'bridge-street','bridge-street-low','bridge-primary','bridge-motorway-trunk','bridge-major-link-2','bridge-motorway-trunk-2'
 ];
-
-const PARK_CLASSES = ['park', 'garden', 'playground', 'golf', 'cemetery', 'national_park', 'nature_reserve'];
-const PARK_TYPES = ['park', 'garden', 'playground', 'golf', 'golf_course', 'cemetery'];
-
-const LANDUSE_COLOR = [
-  'match',
-  ['get', 'class'],
-  'park', '#7AD674',
-  'grass', '#7AD674',
-  'wood', '#7AD674',
-  'scrub', '#7AD674',
-  'pitch', '#7AD674',
-  'golf', '#7AD674',
-  'cemetery', '#8FD98B',
-  'national_park', '#7AD674',
-  'airport', '#DCE9F5',
-  'hospital', '#F7D6DC',
-  'school', '#F7E9BE',
-  'commercial_area', '#F4E4C1',
-  'residential', '#ECE6D4',
-  'facility', '#E3E7DF',
-  'industrial', '#E3E7DF',
-  '#E6EED6'
+const PARK_CLASSES = ['park','garden','playground','golf','cemetery','national_park','nature_reserve'];
+const PARK_TYPES = ['park','garden','playground','golf','golf_course','cemetery'];
+const BUILDING_COLORS = [
+  '#F28B82','#F8AD78','#FACE6C','#F7E07D','#A4D686','#88D4B2',
+  '#7ECCE2','#8EB8EC','#A8A6EA','#CAA4E4','#EE9CBA','#E4987C'
 ];
-
-const LANDCOVER_COLOR = [
-  'match',
-  ['get', 'class'],
-  'wood', '#6ECB68',
-  'scrub', '#7AD674',
-  'grass', '#7AD674',
-  'crop', '#CFE4A8',
-  'snow', '#EAF6FB',
-  '#7AD674'
-];
-
-const shouldHideLayer = (id) => HIDDEN_LAYER_PATTERNS.some(pattern => pattern.test(id));
+const BUILDING_COLOR_INDEX = ['%', ['coalesce', ['id'], ['round', ['*', ['coalesce', ['get', 'height'], 10], 13]], 0], 12];
+const BUILDING_COLOR_EXPRESSION = ['match', BUILDING_COLOR_INDEX, ...BUILDING_COLORS.flatMap((color, index) => [index, color]), BUILDING_COLORS[0]];
+const hidden = id => HIDDEN_LAYER_PATTERNS.some(pattern => pattern.test(id));
 
 export function applyCozyMapStyle(map) {
-  if (!map || !map.getStyle) return;
+  if (!map?.getStyle) return;
   const layers = map.getStyle()?.layers || [];
-
   layers.forEach(layer => {
     const id = layer.id;
-
-    if (shouldHideLayer(id)) {
-      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
-      return;
+    if (hidden(id)) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); return; }
+    if (layer.type === 'line' && ROAD_LINE_PATTERN.test(id)) {
+      map.setLayoutProperty(id, 'line-cap', 'butt');
+      map.setLayoutProperty(id, 'line-join', 'miter');
+      map.setPaintProperty(id, 'line-color', 'rgba(148, 154, 160, 0.36)');
+      map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
     }
-
     if (ROAD_CASE_PATTERN.test(id)) {
-      const edgeColor = MAJOR_ROAD_PATTERN.test(id) ? '#FCD34D' : '#C9BFA8';
-      map.setPaintProperty(id, 'line-color', edgeColor);
+      map.setPaintProperty(id, 'line-color', 'rgba(148, 154, 160, 0.36)');
+      map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
       return;
     }
-
     if (ROAD_FILL_LAYERS.includes(id)) {
-      map.setPaintProperty(id, 'line-color', '#FFFFFF');
+      map.setPaintProperty(id, 'line-color', 'rgba(148, 154, 160, 0.36)');
+      map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
+    }
+    if (layer.type === 'line' && /boundary|admin/.test(id)) map.setPaintProperty(id, 'line-color', '#B9BDBD');
+    if (layer.type === 'fill' && /building/.test(id)) {
+      map.setPaintProperty(id, 'fill-color', BUILDING_COLOR_EXPRESSION);
+      map.setPaintProperty(id, 'fill-opacity', 0.85);
+      map.setPaintProperty(id, 'fill-outline-color', 'rgba(110, 102, 95, 0.65)');
+      const shadowId = `${id}-soft-shadow`;
+      if (map.getLayer(shadowId)) map.setLayoutProperty(shadowId, 'visibility', 'none');
+      const outlineId = `${id}-pencil-outline`;
+      if (!map.getLayer(outlineId) && layer.source) {
+        const layerIndex = layers.findIndex(candidate => candidate.id === id);
+        const nextLayerId = layers[layerIndex + 1]?.id;
+        const outline = { id: outlineId, type: 'line', source: layer.source, ...(layer['source-layer'] ? { 'source-layer': layer['source-layer'] } : {}), ...(layer.filter ? { filter: layer.filter } : {}), minzoom: 16.2, paint: { 'line-color': 'rgba(130, 136, 142, 0.45)', 'line-width': 0.7 } };
+        if (nextLayerId) map.addLayer(outline, nextLayerId);
+        else map.addLayer(outline);
+      }
+      if (map.getLayer(outlineId)) {
+        map.setLayerZoomRange(outlineId, 16.2, 24);
+        map.setPaintProperty(outlineId, 'line-color', 'rgba(130, 136, 142, 0.45)');
+        map.setPaintProperty(outlineId, 'line-width', 0.7);
+      }
+    }
+    if (layer.type === 'fill-extrusion' && /building/.test(id)) {
+      map.setPaintProperty(id, 'fill-extrusion-color', BUILDING_COLOR_EXPRESSION);
+      map.setPaintProperty(id, 'fill-extrusion-opacity', 0.85);
     }
   });
-
-  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#ECE6D4');
-  if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#E6EED6');
-  if (map.getLayer('national-park')) map.setPaintProperty('national-park', 'fill-color', '#7AD674');
-  if (map.getLayer('landcover')) map.setPaintProperty('landcover', 'fill-color', LANDCOVER_COLOR);
+  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#F5EBD6');
+  if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#F5EBD6');
+  layers.filter(layer => ROAD_FILL_LAYERS.includes(layer.id)).forEach(layer => {
+    if (map.getLayer(layer.id)) map.setPaintProperty(layer.id, 'line-color', 'rgba(148, 154, 160, 0.36)');
+  });
+  if (map.getLayer('landcover')) map.setPaintProperty('landcover', 'fill-color', '#A8DF98');
   if (map.getLayer('landuse')) {
-    map.setPaintProperty('landuse', 'fill-color', LANDUSE_COLOR);
+    map.setPaintProperty('landuse', 'fill-color', ['match', ['get', 'class'], ['park', 'grass', 'wood', 'pitch', 'garden', 'cemetery'], '#A8DF98', '#F3F7EE']);
     map.setPaintProperty('landuse', 'fill-opacity', 1);
   }
+  if (map.getLayer('water')) {
+    map.setPaintProperty('water', 'fill-color', '#7CCCE5');
+    map.setPaintProperty('water', 'fill-opacity', 1);
+    map.setPaintProperty('water', 'fill-outline-color', '#66747B');
+  }
+  for (const id of ['waterway','waterway-shadow']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', '#66747B');
+  for (const id of ['water-shadow']) if (map.getLayer(id)) map.setPaintProperty(id, 'fill-color', '#F3F7EE');
 
-  if (map.getLayer('water')) map.setPaintProperty('water', 'fill-color', '#3EC1F3');
-  if (map.getLayer('waterway')) map.setPaintProperty('waterway', 'line-color', '#3EC1F3');
-  if (map.getLayer('water-shadow')) map.setPaintProperty('water-shadow', 'fill-color', '#2FB4E6');
-  if (map.getLayer('waterway-shadow')) map.setPaintProperty('waterway-shadow', 'line-color', '#2FB4E6');
-
-  // 地名・駅名などのラベルを濃いネイビー＋白フチで読みやすくする
   layers.forEach(layer => {
-    if (layer.type !== 'symbol') return;
-    if (!layer.layout || !layer.layout['text-field']) return;
-    if (!map.getLayer(layer.id)) return;
-    map.setPaintProperty(layer.id, 'text-color', '#1E3A5F');
+    if (layer.type !== 'symbol' || !layer.layout?.['text-field'] || !map.getLayer(layer.id)) return;
+    map.setPaintProperty(layer.id, 'text-color', '#626C72');
     map.setPaintProperty(layer.id, 'text-halo-color', '#FFFFFF');
-    map.setPaintProperty(layer.id, 'text-halo-width', 1.3);
-    map.setPaintProperty(layer.id, 'text-halo-blur', 0.15);
+    map.setPaintProperty(layer.id, 'text-halo-width', 1.2);
+    map.setPaintProperty(layer.id, 'text-halo-blur', 0.2);
   });
-
-  if (map.getLayer('poi-label')) {
-    map.setFilter('poi-label', [
-      'any',
-      ['match', ['get', 'class'], PARK_CLASSES, true, false],
-      ['match', ['get', 'type'], PARK_TYPES, true, false]
-    ]);
-  }
-
-  if (map.getLayer('transit-label')) {
-    map.setFilter('transit-label', [
-      'all',
-      ['<=', ['get', 'filterrank'], 4],
-      ['match', ['get', 'mode'], ['rail', 'metro_rail', 'light_rail', 'ferry'], true, false],
-      ['!=', ['get', 'stop_type'], 'entrance']
-    ]);
-  }
-
-  if (map.getLayer('road-label')) {
-    map.setFilter('road-label', [
-      'all',
-      ['has', 'name'],
-      ['any',
-        ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false],
-        ['==', ['get', 'structure'], 'bridge']
-      ]
-    ]);
-  }
-
-  if (map.getLayer('waterway-label')) {
-    map.setFilter('waterway-label', [
-      'all',
-      ['match', ['get', 'class'], ['canal', 'river', 'disputed_canal', 'disputed_river'], true, false],
-      ['==', ['geometry-type'], 'LineString']
-    ]);
-  }
+  if (map.getLayer('poi-label')) map.setFilter('poi-label', ['any', ['match',['get','class'],PARK_CLASSES,true,false], ['match',['get','type'],PARK_TYPES,true,false]]);
+  if (map.getLayer('transit-label')) map.setFilter('transit-label', ['all',['<=',['get','filterrank'],4],['match',['get','mode'],['rail','metro_rail','light_rail','ferry'],true,false],['!=',['get','stop_type'],'entrance']]);
+  if (map.getLayer('road-label')) map.setFilter('road-label', ['all',['has','name'],['any',['match',['get','class'],['motorway','trunk','primary','secondary'],true,false],['==',['get','structure'],'bridge']]]);
+  if (map.getLayer('waterway-label')) map.setFilter('waterway-label', ['all',['match',['get','class'],['canal','river','disputed_canal','disputed_river'],true,false],['==',['geometry-type'],'LineString']]);
 }

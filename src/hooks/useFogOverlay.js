@@ -98,6 +98,46 @@ const trailToLngLat = point => Array.isArray(point)
 
 const WARP_GAP_METERS = 80;
 
+const coordinateRandom = (point, salt = 0) => {
+  let seed = (Math.round(point[0] * 1e6) ^ Math.round(point[1] * 1e6) ^ salt) >>> 0;
+  return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+};
+
+// A trail point has stable, coordinate-derived watercolor edges. Keep the
+// normalized geometry so camera moves only need to scale and position it.
+const blobGeometryCache = new Map();
+const getBlobGeometry = (point, salt) => {
+  const key = `${Math.round(point[0] * 1e6)}:${Math.round(point[1] * 1e6)}:${salt}`;
+  const cached = blobGeometryCache.get(key);
+  if (cached) return cached;
+  const random = coordinateRandom(point, salt);
+  const geometry = [];
+  for (let i = 0; i < 5; i++) {
+    const angle = random() * Math.PI * 2;
+    const distance = i === 0 ? 0 : 0.38 + random() * 0.48;
+    const rx = i === 0 ? 0.78 + random() * 0.22 : 0.22 + random() * 0.22;
+    const ry = i === 0 ? 0.76 + random() * 0.24 : 0.20 + random() * 0.20;
+    const rotation = random() * Math.PI;
+    geometry.push([
+      Math.cos(angle) * distance, Math.sin(angle) * distance,
+      Math.cos(rotation), Math.sin(rotation), rx, ry
+    ]);
+  }
+  // Bound memory for long sessions while keeping recently visited points hot.
+  if (blobGeometryCache.size >= 12000) blobGeometryCache.delete(blobGeometryCache.keys().next().value);
+  blobGeometryCache.set(key, geometry);
+  return geometry;
+};
+
+const stampWatercolorBlob = (ctx, x, y, radius, point, salt = 0) => {
+  for (const [offsetX, offsetY, cos, sin, rxRatio, ryRatio] of getBlobGeometry(point, salt)) {
+    const rx = radius * rxRatio, ry = radius * ryRatio;
+    ctx.save();
+    ctx.transform(cos * rx, sin * rx, -sin * ry, cos * ry, x + radius * offsetX, y + radius * offsetY);
+    ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+};
+
 const renderContinuousTrail = (ctx, rawPoints, options = {}) => {
   const {
     map,
@@ -140,33 +180,11 @@ const renderContinuousTrail = (ctx, rawPoints, options = {}) => {
   }
   if (current.length) subpaths.push(current);
 
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = lineWidthPx;
   ctx.strokeStyle = strokeStyle;
   ctx.fillStyle = fillStyle;
-
-  const strokedSubpaths = subpaths.filter(subpath => subpath.length >= 2);
-  if (strokedSubpaths.length) {
-    ctx.beginPath();
-    for (const subpath of strokedSubpaths) {
-      const first = subpath[0].pixel;
-      ctx.moveTo(first.x, first.y);
-      for (let i = 1; i < subpath.length; i++) {
-        const pixel = subpath[i].pixel;
-        ctx.lineTo(pixel.x, pixel.y);
-      }
-    }
-    ctx.stroke();
-  }
-
-  for (const subpath of subpaths) {
-    if (subpath.length !== 1) continue;
-    const pixel = subpath[0].pixel;
-    ctx.beginPath();
-    ctx.arc(pixel.x, pixel.y, lineWidthPx / 2, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  subpaths.forEach(subpath => subpath.forEach((item, index) => {
+    stampWatercolorBlob(ctx, item.pixel.x, item.pixel.y, lineWidthPx / 2, item.point, index);
+  }));
 };
 
 const ensureSizedCanvas = (ref, width, height) => {
@@ -177,6 +195,53 @@ const ensureSizedCanvas = (ref, width, height) => {
     canvas.height = height;
   }
   return canvas;
+};
+
+const drawPencilLinework = (ctx, map) => {
+  if (!ctx || !map?.isStyleLoaded?.()) return;
+  const showBuildingDetails = map.getZoom() >= 16.2;
+  const lineworkLayers = (map.getStyle()?.layers || [])
+    .filter(layer => ['line', 'fill'].includes(layer.type)
+      && /(building|road|bridge|waterway)/i.test(layer.id)
+      && (showBuildingDetails || !/building/i.test(layer.id)))
+    .map(layer => layer.id);
+  if (!lineworkLayers.length) return;
+  let features = [];
+  try { features = map.queryRenderedFeatures({ layers: lineworkLayers }); } catch { return; }
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = '#55585A';
+  ctx.lineWidth = 0.65;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const drawPath = coordinates => {
+    if (!Array.isArray(coordinates) || coordinates.length < 2) return;
+    const first = coordinates[0];
+    if (!Array.isArray(first) || !Number.isFinite(first[0]) || !Number.isFinite(first[1])) return;
+    const firstPixel = map.project(first);
+    if (!Number.isFinite(firstPixel?.x) || !Number.isFinite(firstPixel?.y)) return;
+    ctx.beginPath();
+    ctx.moveTo(firstPixel.x, firstPixel.y);
+    for (let index = 1; index < coordinates.length; index++) {
+      const coordinate = coordinates[index];
+      if (!Array.isArray(coordinate) || !Number.isFinite(coordinate[0]) || !Number.isFinite(coordinate[1])) continue;
+      const pixel = map.project(coordinate);
+      if (Number.isFinite(pixel?.x) && Number.isFinite(pixel?.y)) ctx.lineTo(pixel.x, pixel.y);
+    }
+    ctx.stroke();
+  };
+
+  for (const feature of features) {
+    const layerId = String(feature.layer?.id || '').toLowerCase();
+    if (!/(building|road|bridge|waterway)/.test(layerId)) continue;
+    const geometry = feature.geometry;
+    if (!geometry) continue;
+    if (geometry.type === 'LineString') drawPath(geometry.coordinates);
+    else if (geometry.type === 'MultiLineString') geometry.coordinates.forEach(drawPath);
+    else if (geometry.type === 'Polygon') geometry.coordinates.forEach(drawPath);
+    else if (geometry.type === 'MultiPolygon') geometry.coordinates.forEach(polygon => polygon.forEach(drawPath));
+  }
+  ctx.restore();
 };
 
 export function useFogOverlay({
@@ -196,6 +261,7 @@ export function useFogOverlay({
   isActive = true
 }) {
   const canvasRef = useRef(null);
+  const paperTextureLayerRef = useRef(null);
   const composeCanvasRef = useRef(null);
   const buddyCanvasesRef = useRef([]);
   const frameRef = useRef(null);
@@ -227,7 +293,7 @@ export function useFogOverlay({
     const map = mapRef.current;
     const overlay = fogOverlayRef.current;
 
-    // オーバーレイ要素のCSS干渉を無効化し、クリック透過・全面配置を保証
+    // 繧ｪ繝ｼ繝舌・繝ｬ繧､隕∫ｴ縺ｮCSS蟷ｲ貂峨ｒ辟｡蜉ｹ蛹悶＠縲√け繝ｪ繝・け騾城℃繝ｻ蜈ｨ髱｢驟咲ｽｮ繧剃ｿ晁ｨｼ
     overlay.style.pointerEvents = 'none';
     overlay.style.background = 'none';
     overlay.style.webkitMaskImage = 'none';
@@ -236,7 +302,8 @@ export function useFogOverlay({
     overlay.style.inset = '0';
     overlay.style.zIndex = '5';
 
-    // 内部に描画用Canvasを1度だけ生成
+    // Load the supplied watercolor paper once, then redraw when it is ready.
+    // 蜀・Κ縺ｫ謠冗判逕ｨCanvas繧・蠎ｦ縺縺醍函謌・
     if (!canvasRef.current) {
       const canvas = document.createElement('canvas');
       canvas.style.position = 'absolute';
@@ -244,8 +311,21 @@ export function useFogOverlay({
       canvas.style.width = '100%';
       canvas.style.height = '100%';
       canvas.style.pointerEvents = 'none';
+      canvas.style.mixBlendMode = 'normal';
+      canvas.style.opacity = '1';
       overlay.innerHTML = '';
       overlay.appendChild(canvas);
+      const paperTextureLayer = document.createElement('div');
+      paperTextureLayer.style.position = 'absolute';
+      paperTextureLayer.style.inset = '0';
+      paperTextureLayer.style.pointerEvents = 'none';
+      paperTextureLayer.style.backgroundImage = "url('/images/paper-texture.jpg')";
+      paperTextureLayer.style.backgroundSize = '420px auto';
+      paperTextureLayer.style.backgroundRepeat = 'repeat';
+      paperTextureLayer.style.mixBlendMode = 'multiply';
+      paperTextureLayer.style.opacity = '0.36';
+      overlay.appendChild(paperTextureLayer);
+      paperTextureLayerRef.current = paperTextureLayer;
       canvasRef.current = canvas;
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserverRef.current?.disconnect();
@@ -296,208 +376,62 @@ export function useFogOverlay({
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 1. 画面全体を落ち着いたブルーグレーの霧で塗りつぶし、解放後の鮮やかな色との差を強める
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(176, 198, 222, 0.88)';
-    ctx.fillRect(0, 0, width, height);
-
-    // 表示領域の簡易カリング
     const bounds = map.getBounds();
     const latMargin = (bounds.getNorth() - bounds.getSouth()) * 0.25;
     const lngMargin = (bounds.getEast() - bounds.getWest()) * 0.25;
-    const north = bounds.getNorth() + latMargin;
-    const south = bounds.getSouth() - latMargin;
-    const east = bounds.getEast() + lngMargin;
-    const west = bounds.getWest() - lngMargin;
-
-    const isVisible = (lngLat) => {
-      if (!Array.isArray(lngLat) || lngLat.length < 2) return false;
-      const [lng, lat] = lngLat;
-      return lat <= north && lat >= south && lng <= east && lng >= west;
-    };
-
+    const north = bounds.getNorth() + latMargin, south = bounds.getSouth() - latMargin;
+    const east = bounds.getEast() + lngMargin, west = bounds.getWest() - lngMargin;
+    const isVisible = lngLat => Array.isArray(lngLat) && lngLat[1] <= north && lngLat[1] >= south && lngLat[0] <= east && lngLat[0] >= west;
     const activeSpotData = isCruising ? cruiseSpots : mainSpots;
     const officialSpotIds = new Set(activeSpotData.map(spot => spot.id));
-    const isOfficialCleared = ids => new Set((Array.isArray(ids) ? ids : [])
-      .filter(id => typeof id === 'string' && officialSpotIds.has(id)));
-    const clearedIds = isOfficialCleared(clearedSpots);
-    const clearedSpotsData = activeSpotData
-      .filter(spot => clearedIds.has(spot.id))
-      .map(spot => ({
-        lngLat: spot.lngLat,
-        radiusMeters: 80
-      }));
-
+    const clearedIds = new Set((Array.isArray(clearedSpots) ? clearedSpots : []).filter(id => typeof id === 'string' && officialSpotIds.has(id)));
     const isWalkingWater = lngLat => {
       const status = renderedWaterStatus(map, lngLat);
       return status === 'water' || (status === 'unknown' && isNearOsakaRiver(lngLat, 32));
     };
-    const walkingTracks = isCruising ? [] : buddyActive
-      ? [
-          { points: ownVisitedLocations || [] },
-          ...peerTrails.map(peer => ({ points: peer.points || [] }))
-        ]
-      : [{ points: visitedLocations || [] }];
 
-    const memberClearedSpots = buddyActive
-      ? peerTrails.flatMap(peer => {
-          const ids = isOfficialCleared(peer.clearedSpotIds);
-          return mainSpots
-            .filter(spot => ids.has(spot.id))
-            .map(spot => ({ lngLat: spot.lngLat, radiusMeters: 80 }));
-        })
-      : [];
-
-    const currentStatus = userLocation ? renderedWaterStatus(map, userLocation) : 'unknown';
-    const isCurrentWater = userLocation && (currentStatus === 'water' || (currentStatus === 'unknown' && isNearOsakaRiver(userLocation, 32)));
-    const currentLocPoint = userLocation && (isCruising || !isCurrentWater)
-      ? [{ lngLat: userLocation, radiusMeters: isCruising ? 90 : 32, waterBusReveal: isCruising }]
-      : [];
-
-    const allRevealPoints = [
-      ...clearedSpotsData,
-      ...memberClearedSpots,
-      ...currentLocPoint
-    ].filter(item => isVisible(item.lngLat)
-      // 歩行・スポットの解除円が河川にかかる場合は円ごと除外する。
-      // 水上バスの記録点だけが河川上の霧を解除できる。
-      && (item.waterBusReveal || !isWalkingWater(item.lngLat)));
-
-    // 2. クリア済み・歩行軌跡・現在地の霧を円形グラデーションでくり抜く
-    ctx.globalCompositeOperation = 'destination-out';
-
-    if (isCruising) {
-      // Clip cruise reveals to rendered Mapbox water polygons so the riverbank stays fogged.
-      try {
-        const waterFeatures = map.queryRenderedFeatures().filter(feature => {
-          const layerId = String(feature.layer?.id || '').toLowerCase();
-          return layerId.includes('water') && feature.geometry?.type && feature.geometry.coordinates;
-        });
-        if (waterFeatures.length) {
-          ctx.save();
-          ctx.beginPath();
-          const addRing = ring => ring.forEach((coordinate, index) => {
-            const point = map.project(coordinate);
-            if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
-            if (index === 0) ctx.moveTo(point.x, point.y); else ctx.lineTo(point.x, point.y);
-          });
-          waterFeatures.forEach(feature => {
-            const { type, coordinates } = feature.geometry;
-            const polygons = type === 'Polygon' ? [coordinates] : type === 'MultiPolygon' ? coordinates : [];
-            polygons.forEach(polygon => polygon.forEach(addRing));
-          });
-          ctx.clip();
-          renderContinuousTrail(ctx, cruisedLocations || [], {
-            map, revealRadiusMeters: 95, warpGapMeters: 500,
-            isVisible, strokeStyle: 'rgba(0, 0, 0, 1)', fillStyle: 'rgba(0, 0, 0, 1)'
-          });
-          for (const item of currentLocPoint) {
-            const pixel = map.project(item.lngLat);
-            const radius = getPixelRadiusFromMeters(map, item.radiusMeters);
-            if (!pixel || !Number.isFinite(pixel.x) || !Number.isFinite(radius) || radius <= 0) continue;
-            ctx.beginPath(); ctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
-          }
-          ctx.restore();
-        }
-      } catch { /* Keep the regular fog rendering if the current style has no queryable water. */ }
+    // Union GPS trails into one opaque silhouette before cutting the paper veil.
+    const revealCanvas = ensureSizedCanvas(glowMaskRef, pixelWidth, pixelHeight);
+    const revealCtx = revealCanvas.getContext('2d');
+    if (!revealCtx) return;
+    revealCtx.setTransform(1, 0, 0, 1, 0, 0);
+    revealCtx.globalCompositeOperation = 'source-over';
+    revealCtx.globalAlpha = 1;
+    revealCtx.clearRect(0, 0, pixelWidth, pixelHeight);
+    revealCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    revealCtx.fillStyle = '#fff';
+    revealCtx.strokeStyle = '#fff';
+    if (!isCruising) {
+      const tracks = buddyActive ? [{ points: ownVisitedLocations || [] }, ...peerTrails.map(peer => ({ points: peer.points || [] }))] : [{ points: visitedLocations || [] }];
+      tracks.forEach(track => renderContinuousTrail(revealCtx, track.points, {
+        map, revealRadiusMeters: 28, isVisible, isWalkingWater, strokeStyle: '#fff', fillStyle: '#fff'
+      }));
     }
-
-    for (const track of walkingTracks) {
-      renderContinuousTrail(ctx, track.points || [], {
-        map,
-        revealRadiusMeters: 28,
-        isVisible,
-        isWalkingWater,
-        strokeStyle: 'rgba(0, 0, 0, 1)',
-        fillStyle: 'rgba(0, 0, 0, 1)'
-      });
-    }
-
-    if (!isCruising) renderContinuousTrail(ctx, cruisedLocations || [], {
-      map, revealRadiusMeters: 90, warpGapMeters: 500, isVisible,
-      strokeStyle: 'rgba(0, 0, 0, 1)', fillStyle: 'rgba(0, 0, 0, 1)'
+    renderContinuousTrail(revealCtx, cruisedLocations || [], {
+      map, revealRadiusMeters: 90, isVisible, warpGapMeters: 500, strokeStyle: '#fff', fillStyle: '#fff'
+    });
+    activeSpotData.filter(spot => clearedIds.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
+      const point = map.project(spot.lngLat), radius = getPixelRadiusFromMeters(map, 80);
+      if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y) || !(radius > 0)) return;
+      stampWatercolorBlob(revealCtx, point.x, point.y, radius, spot.lngLat, 80);
     });
 
-    for (const item of allRevealPoints) {
-      if (isCruising) continue;
-      const pixelPos = map.project(item.lngLat);
-      if (!pixelPos || isNaN(pixelPos.x) || isNaN(pixelPos.y)) continue;
 
-      const radiusPx = getPixelRadiusFromMeters(map, item.radiusMeters);
-      if (!Number.isFinite(radiusPx) || radiusPx <= 0) continue;
-
-      const grad = ctx.createRadialGradient(
-        pixelPos.x,
-        pixelPos.y,
-        radiusPx * 0.45,
-        pixelPos.x,
-        pixelPos.y,
-        radiusPx
-      );
-      grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-      grad.addColorStop(0.55, 'rgba(0, 0, 0, 1)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(pixelPos.x, pixelPos.y, radiusPx, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 3. クリア領域の境界に淡い光彩を重ね、切り開いたエリアを立体的に際立たせる
-    const glowScale = 0.5;
-    const glowWidth = Math.max(1, Math.round(pixelWidth * glowScale));
-    const glowHeight = Math.max(1, Math.round(pixelHeight * glowScale));
-    const glowMask = ensureSizedCanvas(glowMaskRef, glowWidth, glowHeight);
-    const glowBlur = ensureSizedCanvas(glowBlurRef, glowWidth, glowHeight);
-    const glowEdge = ensureSizedCanvas(glowEdgeRef, glowWidth, glowHeight);
-    const glowMaskCtx = glowMask.getContext('2d');
-    const glowBlurCtx = glowBlur.getContext('2d');
-    const glowEdgeCtx = glowEdge.getContext('2d');
-    if (glowMaskCtx && glowBlurCtx && glowEdgeCtx) {
-      // クリア領域（穴の部分）を白で抽出する
-      glowMaskCtx.setTransform(1, 0, 0, 1, 0, 0);
-      glowMaskCtx.globalCompositeOperation = 'source-over';
-      glowMaskCtx.clearRect(0, 0, glowWidth, glowHeight);
-      glowMaskCtx.fillStyle = '#FFFFFF';
-      glowMaskCtx.fillRect(0, 0, glowWidth, glowHeight);
-      glowMaskCtx.globalCompositeOperation = 'destination-out';
-      glowMaskCtx.drawImage(composeCanvas, 0, 0, glowWidth, glowHeight);
-      glowMaskCtx.globalCompositeOperation = 'source-over';
-
-      // ぼかしたマスクとの差分で境界の内側だけをリング状に残す
-      glowBlurCtx.setTransform(1, 0, 0, 1, 0, 0);
-      glowBlurCtx.globalCompositeOperation = 'source-over';
-      glowBlurCtx.clearRect(0, 0, glowWidth, glowHeight);
-      if ('filter' in glowBlurCtx) glowBlurCtx.filter = 'blur(5px)';
-      glowBlurCtx.drawImage(glowMask, 0, 0);
-      glowBlurCtx.filter = 'none';
-
-      glowEdgeCtx.setTransform(1, 0, 0, 1, 0, 0);
-      glowEdgeCtx.globalCompositeOperation = 'source-over';
-      glowEdgeCtx.clearRect(0, 0, glowWidth, glowHeight);
-      glowEdgeCtx.drawImage(glowMask, 0, 0);
-      glowEdgeCtx.globalCompositeOperation = 'destination-out';
-      glowEdgeCtx.drawImage(glowBlur, 0, 0);
-      glowEdgeCtx.globalCompositeOperation = 'source-in';
-      glowEdgeCtx.fillStyle = '#DDF2FF';
-      glowEdgeCtx.fillRect(0, 0, glowWidth, glowHeight);
-      glowEdgeCtx.globalCompositeOperation = 'source-over';
-
-      // 画面端の直線的な光彩を避けるため、わずかに内側へクリップして描画する
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.save();
-      const glowInset = 4;
-      ctx.beginPath();
-      ctx.rect(glowInset, glowInset, Math.max(0, width - glowInset * 2), Math.max(0, height - glowInset * 2));
-      ctx.clip();
-      ctx.globalAlpha = 0.7;
-      ctx.drawImage(glowEdge, 0, 0, width, height);
-      ctx.restore();
-    }
-
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.fillRect(0, 0, pixelWidth, pixelHeight);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPencilLinework(ctx, map);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(revealCanvas, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
     if (buddyActive) {
       const members = [
         { uid: '__self__', points: ownVisitedLocations || [], clearedSpotIds: [...clearedIds] },
@@ -674,3 +608,5 @@ export function useFogOverlay({
 
   return { updateFogPosition };
 }
+
+
