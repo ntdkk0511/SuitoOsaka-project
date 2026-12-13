@@ -21,6 +21,13 @@ const BUILDING_COLORS = [
 ];
 const BUILDING_COLOR_INDEX = ['%', ['coalesce', ['id'], ['round', ['*', ['coalesce', ['get', 'height'], 10], 13]], 0], 12];
 const BUILDING_COLOR_EXPRESSION = ['match', BUILDING_COLOR_INDEX, ...BUILDING_COLORS.flatMap((color, index) => [index, color]), BUILDING_COLORS[0]];
+const LANDMARK_BUILDING_FILTER = ['any',
+  ['>=', ['coalesce', ['to-number', ['get', 'height']], 0], 12],
+  ['in', ['get', 'type'], ['literal', ['commercial', 'public', 'school', 'university', 'hospital', 'train_station', 'industrial', 'office', 'civic', 'apartments']]]
+];
+const withLandmarkBuildingFilter = filter => filter
+  ? ['all', filter, LANDMARK_BUILDING_FILTER]
+  : LANDMARK_BUILDING_FILTER;
 const hidden = id => HIDDEN_LAYER_PATTERNS.some(pattern => pattern.test(id));
 
 export function applyCozyMapStyle(map) {
@@ -32,19 +39,22 @@ export function applyCozyMapStyle(map) {
     if (layer.type === 'line' && ROAD_LINE_PATTERN.test(id)) {
       map.setLayoutProperty(id, 'line-cap', 'butt');
       map.setLayoutProperty(id, 'line-join', 'miter');
-      map.setPaintProperty(id, 'line-color', 'rgba(148, 154, 160, 0.36)');
+      map.setPaintProperty(id, 'line-color', 'rgba(140, 146, 152, 0.38)');
       map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
     }
     if (ROAD_CASE_PATTERN.test(id)) {
-      map.setPaintProperty(id, 'line-color', 'rgba(148, 154, 160, 0.36)');
+      map.setPaintProperty(id, 'line-color', 'rgba(140, 146, 152, 0.38)');
       map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
       return;
     }
     if (ROAD_FILL_LAYERS.includes(id)) {
-      map.setPaintProperty(id, 'line-color', 'rgba(148, 154, 160, 0.36)');
+      map.setPaintProperty(id, 'line-color', 'rgba(140, 146, 152, 0.38)');
       map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
     }
     if (layer.type === 'line' && /boundary|admin/.test(id)) map.setPaintProperty(id, 'line-color', '#B9BDBD');
+    if (/building/.test(id) && ['fill', 'fill-extrusion', 'line'].includes(layer.type)) {
+      map.setFilter(id, withLandmarkBuildingFilter(layer.filter));
+    }
     if (layer.type === 'fill' && /building/.test(id)) {
       map.setPaintProperty(id, 'fill-color', BUILDING_COLOR_EXPRESSION);
       map.setPaintProperty(id, 'fill-opacity', 0.85);
@@ -55,12 +65,13 @@ export function applyCozyMapStyle(map) {
       if (!map.getLayer(outlineId) && layer.source) {
         const layerIndex = layers.findIndex(candidate => candidate.id === id);
         const nextLayerId = layers[layerIndex + 1]?.id;
-        const outline = { id: outlineId, type: 'line', source: layer.source, ...(layer['source-layer'] ? { 'source-layer': layer['source-layer'] } : {}), ...(layer.filter ? { filter: layer.filter } : {}), minzoom: 16.2, paint: { 'line-color': 'rgba(130, 136, 142, 0.45)', 'line-width': 0.7 } };
+        const outline = { id: outlineId, type: 'line', source: layer.source, ...(layer['source-layer'] ? { 'source-layer': layer['source-layer'] } : {}), filter: withLandmarkBuildingFilter(layer.filter), minzoom: 16.2, paint: { 'line-color': 'rgba(130, 136, 142, 0.45)', 'line-width': 0.7 } };
         if (nextLayerId) map.addLayer(outline, nextLayerId);
         else map.addLayer(outline);
       }
       if (map.getLayer(outlineId)) {
         map.setLayerZoomRange(outlineId, 16.2, 24);
+        map.setFilter(outlineId, withLandmarkBuildingFilter(layer.filter));
         map.setPaintProperty(outlineId, 'line-color', 'rgba(130, 136, 142, 0.45)');
         map.setPaintProperty(outlineId, 'line-width', 0.7);
       }
@@ -73,7 +84,7 @@ export function applyCozyMapStyle(map) {
   if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#F5EBD6');
   if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#F5EBD6');
   layers.filter(layer => ROAD_FILL_LAYERS.includes(layer.id)).forEach(layer => {
-    if (map.getLayer(layer.id)) map.setPaintProperty(layer.id, 'line-color', 'rgba(148, 154, 160, 0.36)');
+    if (map.getLayer(layer.id)) map.setPaintProperty(layer.id, 'line-color', 'rgba(140, 146, 152, 0.38)');
   });
   if (map.getLayer('landcover')) map.setPaintProperty('landcover', 'fill-color', '#A8DF98');
   if (map.getLayer('landuse')) {

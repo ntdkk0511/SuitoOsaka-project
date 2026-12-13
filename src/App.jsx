@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as mapboxgl from 'mapbox-gl/esm';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
@@ -40,7 +40,7 @@ import Header from './components/Header';
 import BottomDock from './components/BottomDock';
 import QuizModal from './components/QuizModal';
 //import ARViewport from './components/ARViewport';
-import BottomTabBar from './components/BottomTabBar';
+import LiquidGlassDock from './components/LiquidGlassDock';
 import MyPageView from './components/MyPageView';
 import { EncyclopediaModal } from './components/EncyclopediaModal';
 import CouponUseModal from './components/CouponUseModal';
@@ -1915,7 +1915,7 @@ export default function App() {
           {isCruising && showCruiseCamera && <CruiseCameraModal spot={cameraSpotForRender} initialAction={selectedCruiseCameraAction} onClose={closeCruiseCamera} onSave={handleCruiseMemorySave} approachSpot={approachSpotForCamera} onOpenQuiz={openApproachQuiz} onDismissApproach={(id) => setDismissedApproachSpotId(id || approachingSpot?.id || null)} />}
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={closeCruiseGift} />}
 
-          {(!showSplash || splashExiting) && !isCruising && <BottomTabBar activeTab={activeTab} setActiveTab={handleTabChange} />}
+          {(!showSplash || splashExiting) && !isCruising && <LiquidGlassDock activeTab={activeTab} setActiveTab={handleTabChange} />}
 
           {!showSplash && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
 

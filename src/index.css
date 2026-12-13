@@ -260,6 +260,64 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
 
+/* Paper, watercolor, and colored-pencil finish. Visual properties only. */
+:root {
+  --paper-ivory: rgba(252, 250, 245, 0.92);
+  --paper-line: rgba(120, 112, 102, 0.18);
+  --pencil-brown: #5A534A;
+  --pencil-muted: #7E766C;
+  --watercolor-teal: #2E6F84;
+  --watercolor-wash: linear-gradient(135deg, rgba(126, 204, 226, 0.28), rgba(164, 214, 232, 0.16));
+  --paper-shadow: 0 3px 10px rgba(90, 80, 68, 0.08);
+}
+
+*, *::before, *::after, button, span, strong, div, p, h1, h2, h3, h4, h5, h6, a, input, select, textarea {
+  font-family: 'Zen Maru Gothic', 'Quicksand', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif !important;
+}
+
+html, body, #root, body { background-color: #FCFAF5; }
+.suito-header, .aquatic-header-minimal, .integrated-bottom-dock, .embedded-story-card,
+.ranking-item, .aquatic-modal-content, .bottom-tab-bar, .map-floating-button {
+  background: var(--paper-ivory) !important;
+  border-color: rgba(120, 112, 102, 0.24) !important;
+  box-shadow: var(--paper-shadow) !important;
+}
+.suito-header, .aquatic-header-minimal { border-bottom: 1px solid var(--paper-line) !important; }
+.bottom-tab-bar, .integrated-bottom-dock { border-top: 1px solid var(--paper-line) !important; }
+.suito-brand, .suito-brand strong, .header-logo, .card-title, .header-score,
+.suito-user, .suito-header-meta, .map-floating-button { color: var(--pencil-brown) !important; }
+.bottom-tab { color: var(--pencil-muted); }
+.bottom-tab.is-active { color: var(--watercolor-teal) !important; }
+.tab-pill, .suito-score, .header-score, .header-player-profile {
+  background: var(--watercolor-wash) !important;
+  color: var(--watercolor-teal) !important;
+}
+.suito-score, .suito-buddy { border: 1px solid rgba(120, 112, 102, 0.24); }
+.suito-user, .suito-buddy { background-color: rgba(245, 235, 214, 0.75) !important; color: var(--pencil-brown) !important; }
+.map-floating-button { color: var(--pencil-brown) !important; }
+.cruise-map-controls button[aria-label] {
+  background: var(--paper-ivory) !important;
+  border: 1px solid rgba(120, 112, 102, 0.24) !important;
+  box-shadow: var(--paper-shadow) !important;
+  color: var(--pencil-brown) !important;
+}
+button[aria-pressed] {
+  border-color: rgba(120, 112, 102, 0.24) !important;
+  background: rgba(252, 250, 245, 0.92) !important;
+  color: var(--pencil-brown) !important;
+  box-shadow: var(--paper-shadow) !important;
+}
+.corner-mascot-overlay { filter: drop-shadow(0 8px 10px rgba(90, 80, 68, .12)); }
+.corner-mascot-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(126, 204, 226, 0.22) 0%, rgba(245, 235, 214, 0.14) 50%, transparent 75%);
+}
+.map-native-marker .marker-core-label { background: rgba(252, 250, 245, .78); color: var(--pencil-brown); border-color: rgba(120,112,102,.24); box-shadow: var(--paper-shadow); }
+.splash-screen { background: radial-gradient(circle at center, #FCFAF5 0%, #f4efe3 100%); }
+
 /* 🌊 スプラッシュ */
 .splash-screen {
   position: fixed; inset: 0; z-index: 10000;

@@ -224,3 +224,10 @@ html, body, div, span, p, a, button, input, select, textarea, h1, h2, h3, h4, h5
 .map-floating-button { position: relative; box-sizing: border-box; width: 48px; height: 48px; padding: 0; border: 1px solid rgba(14,165,233,.35); border-radius: 50%; display: grid; place-items: center; color: #0369a1; background: rgba(255,255,255,.94); box-shadow: 0 4px 14px rgba(2,132,199,.2); cursor: pointer; }
 .map-floating-button:active { transform: scale(.94); }
 .buddy-online-dot { position: absolute; top: 1px; right: 1px; width: 10px; height: 10px; border: 2px solid white; border-radius: 50%; background: #22c55e; }
+
+.map-floating-button {
+  color: #5A534A !important;
+  background: rgba(252, 250, 245, 0.92) !important;
+  border-color: rgba(120, 112, 102, 0.24) !important;
+  box-shadow: 0 3px 10px rgba(90, 80, 68, 0.08) !important;
+}
