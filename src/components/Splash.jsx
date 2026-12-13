@@ -10,7 +10,7 @@ export default function Splash({ exiting = false }) {
       </div>
       <div className="splash-logo-zone">
         <p className="splash-eyebrow">AQUATIC DIGITAL RALLY</p>
-        <h1 className="splash-title">Suito Time-Walk</h1>
+        <h1 className="splash-title">水都大阪</h1>
       </div>
     </div>
   );

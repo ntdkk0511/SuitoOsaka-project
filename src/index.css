@@ -986,3 +986,29 @@ button[aria-pressed] {
   .integrated-bottom-dock .card-title { max-width: calc(100% - 44px); font-size: 16px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
   .integrated-bottom-dock .embedded-story-card { min-width: 0; }
 }
+
+/* Shared watercolor paper wash; backgrounds only, keeping every layout rule intact. */
+:root {
+  --watercolor-canvas-color: #ffffff;
+  --watercolor-canvas-image:
+    radial-gradient(circle at 88% 18%, rgba(168, 222, 252, 0.34) 0%, rgba(168, 222, 252, 0.12) 32%, transparent 62%),
+    radial-gradient(circle at 12% 88%, rgba(168, 240, 226, 0.30) 0%, rgba(168, 240, 226, 0.10) 30%, transparent 58%),
+    radial-gradient(circle at 86% 88%, rgba(252, 224, 194, 0.32) 0%, rgba(252, 224, 194, 0.10) 28%, transparent 56%);
+}
+
+html, body, #root,
+.splash-screen,
+.suito-header,
+.aquatic-header-minimal,
+.integrated-bottom-dock,
+.liquid-glass-dock,
+.my-page-view,
+.rewards-page,
+.ency-shell,
+.ranking-modal {
+  background-color: var(--watercolor-canvas-color) !important;
+  background-image: var(--watercolor-canvas-image) !important;
+  background-repeat: no-repeat;
+}
+
+.liquid-glass-dock { background-color: rgba(255, 255, 255, 0.48) !important; }
