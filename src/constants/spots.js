@@ -294,4 +294,4 @@ export const SPOTS_DATA = [...[...COMPLETED_SPOTS_BASE_DATA, ...OSAKA_SPOT_COMPL
   })[spot.id] || `${spot.id}.svg`}`,
   trivia: spot.trivia || `${spot.name}は、大阪の水辺の歴史と人々の暮らしを今に伝える場所です。周辺の町並みや水運の記憶にも目を向けてみましょう。`,
   spotNumber: index + 1,
-})), ...SAKAI_TEST_SPOTS];
+}))];
