@@ -170,7 +170,6 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
                     setFlipped(false);
                   }}
                 >
-                  {isOwned && <span className="ency-earned">獲得済み</span>}
                   <div className="ency-art">{isOwned && renderArt(spot)}</div>
                   <strong className="ency-title">{isOwned ? spot.name : '???'}</strong>
                 </button>
