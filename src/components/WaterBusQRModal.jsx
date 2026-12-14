@@ -146,26 +146,27 @@ export default function WaterBusQRModal({ isOpen, onClose, onStartCruise }) {
 
 const waterBusModalStyles = `
 .waterbus-checkin-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:12px;background:rgba(5,34,58,.48);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-.waterbus-checkin-card{position:relative;isolation:isolate;width:min(420px,100%);min-height:min(570px,calc(100dvh - 32px));max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:hidden;padding:32px 24px 22px;border:1px solid rgba(255,255,255,.88);border-radius:24px;background:linear-gradient(180deg,#e0f7fa 0%,#80deea 55%,#0288d1 100%);box-shadow:0 22px 60px rgba(4,41,67,.3),inset 0 1px 0 rgba(255,255,255,.92);color:#073b5b}
-.waterbus-boarding-ui{position:relative;z-index:1;transition:opacity .28s ease,transform .28s ease}
+.waterbus-checkin-card{position:relative;isolation:isolate;width:min(420px,100%);min-height:min(570px,calc(100dvh - 32px));max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:hidden;padding:32px 24px 22px;border:1px solid rgba(255,255,255,.88);border-radius:24px;background-color:#FCFAF5;background-image:radial-gradient(circle at 18% 20%,rgba(126,204,226,.08),transparent 42%),url('/images/paper-texture.jpg');background-size:auto,420px auto;background-repeat:no-repeat,repeat;box-shadow:0 22px 60px rgba(4,41,67,.3),inset 0 1px 0 rgba(255,255,255,.92);color:#2C3E4C}
+.waterbus-boarding-ui{position:relative;z-index:2;transition:opacity .28s ease,transform .28s ease}
 .waterbus-boarding-ui.boarding-ui-exit{opacity:0;transform:translateY(-8px) scale(.97);pointer-events:none}
-.waterbus-waves{position:absolute;z-index:-1;left:0;bottom:0;width:200%;height:48%;pointer-events:none}
-.waterbus-wave-back{fill:rgba(2,136,209,.35);animation:waterbus-wave-back-drift 12s ease-in-out infinite}
-.waterbus-wave-front{bottom:-3%;fill:rgba(255,255,255,.55);filter:drop-shadow(0 -2px 4px rgba(255,255,255,.22));animation:waterbus-wave-front-drift 9s ease-in-out infinite}
+.waterbus-waves{position:absolute;z-index:1;left:0;bottom:0;width:200%;height:48%;pointer-events:none}
+.waterbus-wave-back{fill:rgba(126,204,226,.38);filter:drop-shadow(0 -2px 5px rgba(255,255,255,.5));animation:waterbus-wave-back-drift 12s ease-in-out infinite}
+.waterbus-wave-front{bottom:-3%;fill:rgba(168,228,245,.22);filter:drop-shadow(0 -2px 4px rgba(255,255,255,.35));animation:waterbus-wave-front-drift 9s ease-in-out infinite}
+.waterbus-checkin-card:after{content:'';position:absolute;z-index:0;inset:auto 0 0;height:48%;pointer-events:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 2px 6px rgba(255,255,255,.75)}
 @keyframes waterbus-wave-back-drift{0%{transform:translate(0,0)}50%{transform:translate(-25%,-2px)}100%{transform:translate(-50%,0)}}
 @keyframes waterbus-wave-front-drift{0%{transform:translate(-50%,0)}50%{transform:translate(-25%,2px)}100%{transform:translate(0,0)}}
 .waterbus-checkin-close{position:absolute;z-index:3;top:16px;right:16px;width:38px;height:38px;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:rgba(255,255,255,.32);color:#075477;font-size:27px;line-height:1;cursor:pointer}
-.waterbus-checkin-heading{position:relative;z-index:1;margin:10px 0 20px;text-align:center;color:#fff;text-shadow:0 2px 5px rgba(0,74,112,.3),0 0 2px #0875a5}
+.waterbus-checkin-heading{position:relative;z-index:1;margin:10px 0 20px;text-align:center;color:#2C3E4C;text-shadow:0 1px 0 rgba(255,255,255,.75)}
 .waterbus-checkin-heading span{display:block;font-size:15px;font-weight:700;letter-spacing:.18em}
 .waterbus-checkin-heading h2{margin:3px 0 0;font-family:Arial,sans-serif;font-size:clamp(27px,8vw,36px);font-weight:900;letter-spacing:.2em;line-height:1.1}
-.waterbus-finder{position:relative;z-index:1;display:grid;width:min(276px,100%);aspect-ratio:1/1;margin:0 auto 20px;place-items:center;overflow:hidden;border:0;border-radius:0;background:transparent;box-shadow:none}
+.waterbus-finder{position:relative;z-index:1;display:grid;width:min(276px,100%);aspect-ratio:1/1;margin:0 auto 20px;place-items:center;overflow:hidden;border:1px solid rgba(44,62,76,.18);border-radius:0;background:rgba(255,255,255,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
 .waterbus-finder-corners{position:absolute;z-index:2;inset:15px;pointer-events:none}
-.waterbus-finder-corners i{position:absolute;width:34px;height:34px;border-color:rgba(255,255,255,.9);border-style:solid;filter:drop-shadow(0 1px 2px rgba(0,51,79,.25))}
+.waterbus-finder-corners i{position:absolute;width:34px;height:34px;border-color:#2C3E4C;border-style:solid;filter:drop-shadow(0 1px 1px rgba(255,255,255,.7))}
 .waterbus-finder-corners i:nth-child(1){top:0;left:0;border-width:2px 0 0 2px}
 .waterbus-finder-corners i:nth-child(2){top:0;right:0;border-width:2px 2px 0 0}
 .waterbus-finder-corners i:nth-child(3){right:0;bottom:0;border-width:0 2px 2px 0}
 .waterbus-finder-corners i:nth-child(4){bottom:0;left:0;border-width:0 0 2px 2px}
-.waterbus-finder-placeholder{display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 4px rgba(0,56,88,.5)}
+.waterbus-finder-placeholder{display:flex;flex-direction:column;align-items:center;gap:10px;color:#2C3E4C;font-size:13px;font-weight:700;text-shadow:0 1px 0 rgba(255,255,255,.8)}
 .waterbus-qr-glyph{width:70px;height:70px;opacity:.9}
 .waterbus-camera-view,.waterbus-camera-view #qr-reader{position:absolute;inset:0;width:100%;height:100%;border:0!important}
 .waterbus-camera-view video{width:100%!important;height:100%!important;object-fit:cover;border-radius:20px}
@@ -176,8 +177,8 @@ const waterBusModalStyles = `
 .waterbus-checkin-error{position:relative;z-index:2;margin:-8px 0 12px;padding:10px 12px;border:1px solid rgba(255,255,255,.65);border-radius:12px;background:rgba(255,245,245,.88);color:#9f1239;font-size:13px;line-height:1.5}
 .waterbus-checkin-actions{position:relative;z-index:2;display:grid;gap:9px;width:min(320px,100%);margin:0 auto}
 .waterbus-primary-button,.waterbus-test-button{min-height:48px;padding:11px 14px;border-radius:14px;font-size:14px;font-weight:800;cursor:pointer;touch-action:manipulation}
-.waterbus-primary-button{border:1px solid rgba(255,255,255,.9);background:linear-gradient(135deg,#fff,#e8fbff);color:#075477;box-shadow:0 5px 14px rgba(0,67,99,.16),inset 0 1px 0 #fff}
-.waterbus-test-button{min-height:40px;border:1px solid rgba(255,255,255,.48);background:rgba(3,76,119,.14);color:#f7fdff;font-size:12px}
+.waterbus-primary-button{border:1px solid rgba(255,255,255,.96);background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#1E5B70;box-shadow:0 5px 14px rgba(44,62,76,.16),inset 0 1px 0 #fff}
+.waterbus-test-button{min-height:40px;border:1px solid rgba(255,255,255,.85);background:rgba(235,248,252,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#2C3E4C;font-size:12px}
 .waterbus-cancel-button{justify-self:center;padding:5px 14px;border:0;background:transparent;color:#fff;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-shadow:0 1px 4px rgba(0,52,80,.36)}
 .boarding-complete{display:flex;align-items:flex-start;justify-content:center;padding-top:48px}
 .waterbus-arrival-scene{position:absolute;z-index:2;inset:42px 18px auto;text-align:center}

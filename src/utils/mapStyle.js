@@ -35,6 +35,7 @@ export function applyCozyMapStyle(map) {
   const layers = map.getStyle()?.layers || [];
   layers.forEach(layer => {
     const id = layer.id;
+    if (layer.type === 'symbol') { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); return; }
     if (hidden(id)) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); return; }
     if (layer.type === 'line' && ROAD_LINE_PATTERN.test(id)) {
       map.setLayoutProperty(id, 'line-cap', 'butt');
@@ -81,8 +82,8 @@ export function applyCozyMapStyle(map) {
       map.setPaintProperty(id, 'fill-extrusion-opacity', 0.85);
     }
   });
-  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#F5EBD6');
-  if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#F5EBD6');
+  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#FCFCFA');
+  if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#FCFCFA');
   layers.filter(layer => ROAD_FILL_LAYERS.includes(layer.id)).forEach(layer => {
     if (map.getLayer(layer.id)) map.setPaintProperty(layer.id, 'line-color', 'rgba(140, 146, 152, 0.38)');
   });
@@ -100,11 +101,7 @@ export function applyCozyMapStyle(map) {
   for (const id of ['water-shadow']) if (map.getLayer(id)) map.setPaintProperty(id, 'fill-color', '#F3F7EE');
 
   layers.forEach(layer => {
-    if (layer.type !== 'symbol' || !layer.layout?.['text-field'] || !map.getLayer(layer.id)) return;
-    map.setPaintProperty(layer.id, 'text-color', '#626C72');
-    map.setPaintProperty(layer.id, 'text-halo-color', '#FFFFFF');
-    map.setPaintProperty(layer.id, 'text-halo-width', 1.2);
-    map.setPaintProperty(layer.id, 'text-halo-blur', 0.2);
+    if (layer.type === 'symbol' && map.getLayer(layer.id)) map.setLayoutProperty(layer.id, 'visibility', 'none');
   });
   if (map.getLayer('poi-label')) map.setFilter('poi-label', ['any', ['match',['get','class'],PARK_CLASSES,true,false], ['match',['get','type'],PARK_TYPES,true,false]]);
   if (map.getLayer('transit-label')) map.setFilter('transit-label', ['all',['<=',['get','filterrank'],4],['match',['get','mode'],['rail','metro_rail','light_rail','ferry'],true,false],['!=',['get','stop_type'],'entrance']]);

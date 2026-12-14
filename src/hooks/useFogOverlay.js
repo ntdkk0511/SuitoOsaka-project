@@ -421,7 +421,7 @@ export function useFogOverlay({
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, pixelWidth, pixelHeight);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.fillStyle = 'rgba(252, 252, 250, 0.96)';
     ctx.fillRect(0, 0, pixelWidth, pixelHeight);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawPencilLinework(ctx, map);

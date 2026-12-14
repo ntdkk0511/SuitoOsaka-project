@@ -1012,3 +1012,13 @@ html, body, #root,
 }
 
 .liquid-glass-dock { background-color: rgba(255, 255, 255, 0.48) !important; }
+
+/* Keep the map's paper finish behind the companion artwork. */
+.corner-mascot-overlay { z-index: 12 !important; }
+
+/* Cruise mode keeps the paper map while adding a light glass sheen to route accents. */
+.cruise-route-map { background-color: #FCFAF5; }
+.cruise-route-map .mapboxgl-canvas { filter: saturate(1.06); }
+.cruise-top-panel .cruise-timeline-card,
+.cruise-approach-banner { border-color: rgba(255,255,255,.92); box-shadow: 0 5px 16px rgba(42,125,154,.13), inset 0 1px 0 rgba(255,255,255,.92); }
+.cruise-timeline-track { background: linear-gradient(90deg, rgba(126,204,226,.9), rgba(255,255,255,.9) 48%, rgba(168,228,245,.8)); }
