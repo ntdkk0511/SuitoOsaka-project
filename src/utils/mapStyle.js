@@ -40,16 +40,16 @@ export function applyCozyMapStyle(map) {
     if (layer.type === 'line' && ROAD_LINE_PATTERN.test(id)) {
       map.setLayoutProperty(id, 'line-cap', 'butt');
       map.setLayoutProperty(id, 'line-join', 'miter');
-      map.setPaintProperty(id, 'line-color', 'rgba(140, 146, 152, 0.38)');
+      map.setPaintProperty(id, 'line-color', 'rgba(247, 240, 226, 0.98)');
       map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
     }
     if (ROAD_CASE_PATTERN.test(id)) {
-      map.setPaintProperty(id, 'line-color', 'rgba(140, 146, 152, 0.38)');
+      map.setPaintProperty(id, 'line-color', 'rgba(128, 120, 110, 0.45)');
       map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
       return;
     }
     if (ROAD_FILL_LAYERS.includes(id)) {
-      map.setPaintProperty(id, 'line-color', 'rgba(140, 146, 152, 0.38)');
+      map.setPaintProperty(id, 'line-color', 'rgba(247, 240, 226, 0.98)');
       map.setPaintProperty(id, 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 0.9]);
     }
     if (layer.type === 'line' && /boundary|admin/.test(id)) map.setPaintProperty(id, 'line-color', '#B9BDBD');
@@ -82,15 +82,18 @@ export function applyCozyMapStyle(map) {
       map.setPaintProperty(id, 'fill-extrusion-opacity', 0.85);
     }
   });
-  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#FCFCFA');
-  if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#FCFCFA');
+  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#EDE0C4');
+  if (map.getLayer('land')) map.setPaintProperty('land', 'background-color', '#EDE0C4');
   layers.filter(layer => ROAD_FILL_LAYERS.includes(layer.id)).forEach(layer => {
-    if (map.getLayer(layer.id)) map.setPaintProperty(layer.id, 'line-color', 'rgba(140, 146, 152, 0.38)');
+    if (map.getLayer(layer.id)) map.setPaintProperty(layer.id, 'line-color', ROAD_CASE_PATTERN.test(layer.id) ? 'rgba(128, 120, 110, 0.45)' : 'rgba(247, 240, 226, 0.98)');
   });
-  if (map.getLayer('landcover')) map.setPaintProperty('landcover', 'fill-color', '#A8DF98');
+  if (map.getLayer('landcover')) {
+    map.setPaintProperty('landcover', 'fill-color', '#D2E6BC');
+    map.setPaintProperty('landcover', 'fill-opacity', 0.92);
+  }
   if (map.getLayer('landuse')) {
-    map.setPaintProperty('landuse', 'fill-color', ['match', ['get', 'class'], ['park', 'grass', 'wood', 'pitch', 'garden', 'cemetery'], '#A8DF98', '#F3F7EE']);
-    map.setPaintProperty('landuse', 'fill-opacity', 1);
+    map.setPaintProperty('landuse', 'fill-color', ['match', ['coalesce', ['get', 'class'], ['get', 'type']], ['park', 'grass', 'wood', 'scrub', 'pitch', 'garden', 'cemetery', 'school', 'college', 'university', 'recreation_ground'], '#D2E6BC', '#EDE0C4']);
+    map.setPaintProperty('landuse', 'fill-opacity', 0.92);
   }
   if (map.getLayer('water')) {
     map.setPaintProperty('water', 'fill-color', '#7CCCE5');
