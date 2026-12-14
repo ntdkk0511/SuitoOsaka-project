@@ -1,10 +1,10 @@
 const COLORS = [
-  'rgba(242, 139, 130, 0.72)', 'rgba(248, 173, 120, 0.72)',
-  'rgba(250, 206, 108, 0.72)', 'rgba(247, 224, 125, 0.72)',
-  'rgba(164, 214, 134, 0.72)', 'rgba(136, 212, 178, 0.72)',
-  'rgba(126, 204, 226, 0.72)', 'rgba(142, 184, 236, 0.72)',
-  'rgba(168, 166, 234, 0.72)', 'rgba(202, 164, 228, 0.72)',
-  'rgba(238, 156, 186, 0.72)', 'rgba(228, 152, 124, 0.72)'
+  'rgba(242, 139, 130, 0.54)', 'rgba(248, 173, 120, 0.54)',
+  'rgba(250, 206, 108, 0.54)', 'rgba(247, 224, 125, 0.54)',
+  'rgba(164, 214, 134, 0.54)', 'rgba(136, 212, 178, 0.54)',
+  'rgba(126, 204, 226, 0.54)', 'rgba(142, 184, 236, 0.54)',
+  'rgba(168, 166, 234, 0.54)', 'rgba(202, 164, 228, 0.54)',
+  'rgba(238, 156, 186, 0.54)', 'rgba(228, 152, 124, 0.54)'
 ];
 const hash = value => { let h = 2166136261; for (const c of String(value)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const lngLat = p => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1]) ? [+p[0], +p[1]] : null;
@@ -73,12 +73,12 @@ export function drawBuildingArtLayer(canvas, map, trail, visitedSpots = [], plat
       const pts = poly[0].map(p => map.project(p));
       const minX=Math.min(...pts.map(p=>p.x)), maxX=Math.max(...pts.map(p=>p.x)), minY=Math.min(...pts.map(p=>p.y)), maxY=Math.max(...pts.map(p=>p.y));
       const grad=ctx.createLinearGradient(minX,minY,maxX,maxY);
-      grad.addColorStop(0,color.replace(/0\.72\)$/, '0.56)'));
+      grad.addColorStop(0,color.replace(/0\.54\)$/, '0.48)'));
       grad.addColorStop(.55,color);
-      grad.addColorStop(1,color.replace(/0\.72\)$/, '0.82)'));
+      grad.addColorStop(1,color.replace(/0\.54\)$/, '0.58)'));
       ctx.fillStyle=grad; ctx.fillRect(minX-3,minY-3,maxX-minX+6,maxY-minY+6);
       ctx.globalAlpha=.16; ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke(); ctx.restore();
-      ctx.save(); ctx.beginPath(); poly.forEach(ring => projectRing(ctx,map,ring)); ctx.strokeStyle='rgba(110, 102, 95, 0.75)'; ctx.lineWidth=1.0; ctx.lineJoin='round'; ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.beginPath(); poly.forEach(ring => projectRing(ctx,map,ring)); ctx.strokeStyle='rgba(82, 92, 102, 0.38)'; ctx.lineWidth=0.8; ctx.lineJoin='round'; ctx.stroke(); ctx.restore();
     }
   }
 }

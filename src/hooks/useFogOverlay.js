@@ -197,6 +197,33 @@ const ensureSizedCanvas = (ref, width, height) => {
   return canvas;
 };
 
+const drawWaterPolygons = (ctx, map) => {
+  if (!ctx || !map?.isStyleLoaded?.()) return;
+  const waterLayers = (map.getStyle()?.layers || [])
+    .filter(layer => layer.type === 'fill' && (layer.id === 'water' || layer.id.endsWith('-water')))
+    .map(layer => layer.id);
+  if (!waterLayers.length) return;
+  let features = [];
+  try { features = map.queryRenderedFeatures({ layers: waterLayers }); } catch { return; }
+  const path = (ring) => {
+    if (!Array.isArray(ring) || ring.length < 3) return;
+    ring.forEach((coordinate, index) => {
+      const pixel = map.project(coordinate);
+      if (!Number.isFinite(pixel?.x) || !Number.isFinite(pixel?.y)) return;
+      if (index === 0) ctx.moveTo(pixel.x, pixel.y); else ctx.lineTo(pixel.x, pixel.y);
+    });
+    ctx.closePath();
+  };
+  features.forEach(feature => {
+    const geometry = feature.geometry;
+    if (geometry?.type === 'Polygon') {
+      ctx.beginPath(); geometry.coordinates.forEach(path); ctx.fill('evenodd');
+    } else if (geometry?.type === 'MultiPolygon') {
+      geometry.coordinates.forEach(polygon => { ctx.beginPath(); polygon.forEach(path); ctx.fill('evenodd'); });
+    }
+  });
+};
+
 const drawPencilLinework = (ctx, map) => {
   if (!ctx || !map?.isStyleLoaded?.()) return;
   const showBuildingDetails = map.getZoom() >= 16.2;
@@ -407,14 +434,28 @@ export function useFogOverlay({
         map, revealRadiusMeters: 28, isVisible, isWalkingWater, strokeStyle: '#fff', fillStyle: '#fff'
       }));
     }
-    renderContinuousTrail(revealCtx, cruisedLocations || [], {
-      map, revealRadiusMeters: 90, isVisible, warpGapMeters: 500, strokeStyle: '#fff', fillStyle: '#fff'
+    if (isCruising) renderContinuousTrail(revealCtx, cruisedLocations || [], {
+      map, revealRadiusMeters: 110, isVisible, warpGapMeters: 500, strokeStyle: '#fff', fillStyle: '#fff'
     });
-    activeSpotData.filter(spot => clearedIds.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
+    activeSpotData.filter(spot => clearedIds.has(spot.id) && isVisible(spot.lngLat) && (isCruising || !isWalkingWater(spot.lngLat))).forEach(spot => {
       const point = map.project(spot.lngLat), radius = getPixelRadiusFromMeters(map, 80);
       if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y) || !(radius > 0)) return;
       stampWatercolorBlob(revealCtx, point.x, point.y, radius, spot.lngLat, 80);
     });
+    const waterMask = ensureSizedCanvas(glowEdgeRef, pixelWidth, pixelHeight);
+    const waterCtx = waterMask.getContext('2d');
+    if (waterCtx) {
+      waterCtx.setTransform(1, 0, 0, 1, 0, 0);
+      waterCtx.clearRect(0, 0, pixelWidth, pixelHeight);
+      waterCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      waterCtx.fillStyle = '#fff';
+      drawWaterPolygons(waterCtx, map);
+      revealCtx.setTransform(1, 0, 0, 1, 0, 0);
+      revealCtx.globalCompositeOperation = isCruising ? 'destination-in' : 'destination-out';
+      revealCtx.drawImage(waterMask, 0, 0);
+      revealCtx.globalCompositeOperation = 'source-over';
+      revealCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -429,6 +470,20 @@ export function useFogOverlay({
     ctx.globalCompositeOperation = 'destination-out';
     ctx.drawImage(revealCanvas, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
+    if (isCruising) {
+      const washCanvas = ensureSizedCanvas(glowBlurRef, pixelWidth, pixelHeight);
+      const washCtx = washCanvas.getContext('2d');
+      if (washCtx) {
+        washCtx.setTransform(1, 0, 0, 1, 0, 0);
+        washCtx.clearRect(0, 0, pixelWidth, pixelHeight);
+        washCtx.fillStyle = 'rgba(156, 220, 248, 0.65)';
+        washCtx.fillRect(0, 0, pixelWidth, pixelHeight);
+        washCtx.globalCompositeOperation = 'destination-in';
+        washCtx.drawImage(revealCanvas, 0, 0);
+        washCtx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(washCanvas, 0, 0);
+      }
+    }
     ctx.globalAlpha = 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -485,6 +540,10 @@ export function useFogOverlay({
             fillStyle: '#fff'
           });
           renderMemberClearedSpots(maskCtx, member.clearedSpotIds);
+          maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+          maskCtx.globalCompositeOperation = 'destination-out';
+          maskCtx.drawImage(waterMask, 0, 0);
+          maskCtx.globalCompositeOperation = 'source-over';
           return mask;
         });
 

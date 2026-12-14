@@ -32,7 +32,29 @@ const hidden = id => HIDDEN_LAYER_PATTERNS.some(pattern => pattern.test(id));
 
 export function applyCozyMapStyle(map) {
   if (!map?.getStyle) return;
-  const layers = map.getStyle()?.layers || [];
+  // Streets may ship buildings as 3D extrusion layers. Replace those layers
+  // with flat fills before styling so the map never mixes ground and 3D faces.
+  let layers = map.getStyle()?.layers || [];
+  layers.filter(layer => layer.type === 'fill-extrusion' && /building/.test(layer.id)).forEach(layer => {
+    const currentLayers = map.getStyle()?.layers || [];
+    const index = currentLayers.findIndex(candidate => candidate.id === layer.id);
+    const beforeId = currentLayers[index + 1]?.id;
+    const fill = {
+      id: layer.id,
+      type: 'fill',
+      source: layer.source,
+      ...(layer['source-layer'] ? { 'source-layer': layer['source-layer'] } : {}),
+      ...(layer.filter ? { filter: layer.filter } : {}),
+      ...(layer.minzoom !== undefined ? { minzoom: layer.minzoom } : {}),
+      ...(layer.maxzoom !== undefined ? { maxzoom: layer.maxzoom } : {}),
+      ...(layer.layout ? { layout: layer.layout } : {}),
+      paint: { 'fill-color': layer.paint?.['fill-extrusion-color'] || '#E8B79D' }
+    };
+    map.removeLayer(layer.id);
+    if (beforeId && map.getLayer(beforeId)) map.addLayer(fill, beforeId);
+    else map.addLayer(fill);
+  });
+  layers = map.getStyle()?.layers || [];
   layers.forEach(layer => {
     const id = layer.id;
     if (layer.type === 'symbol') { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); return; }
@@ -57,29 +79,27 @@ export function applyCozyMapStyle(map) {
       map.setFilter(id, withLandmarkBuildingFilter(layer.filter));
     }
     if (layer.type === 'fill' && /building/.test(id)) {
+      map.setLayerZoomRange(id, 10, 24);
       map.setPaintProperty(id, 'fill-color', BUILDING_COLOR_EXPRESSION);
-      map.setPaintProperty(id, 'fill-opacity', 0.85);
-      map.setPaintProperty(id, 'fill-outline-color', 'rgba(110, 102, 95, 0.65)');
+      map.setPaintProperty(id, 'fill-opacity', 0.55);
+      map.setPaintProperty(id, 'fill-antialias', true);
+      map.setPaintProperty(id, 'fill-outline-color', 'rgba(82, 92, 102, 0.38)');
       const shadowId = `${id}-soft-shadow`;
       if (map.getLayer(shadowId)) map.setLayoutProperty(shadowId, 'visibility', 'none');
       const outlineId = `${id}-pencil-outline`;
       if (!map.getLayer(outlineId) && layer.source) {
         const layerIndex = layers.findIndex(candidate => candidate.id === id);
         const nextLayerId = layers[layerIndex + 1]?.id;
-        const outline = { id: outlineId, type: 'line', source: layer.source, ...(layer['source-layer'] ? { 'source-layer': layer['source-layer'] } : {}), filter: withLandmarkBuildingFilter(layer.filter), minzoom: 16.2, paint: { 'line-color': 'rgba(130, 136, 142, 0.45)', 'line-width': 0.7 } };
+        const outline = { id: outlineId, type: 'line', source: layer.source, ...(layer['source-layer'] ? { 'source-layer': layer['source-layer'] } : {}), filter: withLandmarkBuildingFilter(layer.filter), minzoom: 10, maxzoom: 24, paint: { 'line-color': 'rgba(82, 92, 102, 0.38)', 'line-width': 0.8 } };
         if (nextLayerId) map.addLayer(outline, nextLayerId);
         else map.addLayer(outline);
       }
       if (map.getLayer(outlineId)) {
-        map.setLayerZoomRange(outlineId, 16.2, 24);
+        map.setLayerZoomRange(outlineId, 10, 24);
         map.setFilter(outlineId, withLandmarkBuildingFilter(layer.filter));
-        map.setPaintProperty(outlineId, 'line-color', 'rgba(130, 136, 142, 0.45)');
-        map.setPaintProperty(outlineId, 'line-width', 0.7);
+        map.setPaintProperty(outlineId, 'line-color', 'rgba(82, 92, 102, 0.38)');
+        map.setPaintProperty(outlineId, 'line-width', 0.8);
       }
-    }
-    if (layer.type === 'fill-extrusion' && /building/.test(id)) {
-      map.setPaintProperty(id, 'fill-extrusion-color', BUILDING_COLOR_EXPRESSION);
-      map.setPaintProperty(id, 'fill-extrusion-opacity', 0.85);
     }
   });
   if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', '#EDE0C4');
@@ -88,17 +108,23 @@ export function applyCozyMapStyle(map) {
     if (map.getLayer(layer.id)) map.setPaintProperty(layer.id, 'line-color', ROAD_CASE_PATTERN.test(layer.id) ? 'rgba(128, 120, 110, 0.45)' : 'rgba(247, 240, 226, 0.98)');
   });
   if (map.getLayer('landcover')) {
+    map.setLayerZoomRange('landcover', 10, 24);
     map.setPaintProperty('landcover', 'fill-color', '#D2E6BC');
     map.setPaintProperty('landcover', 'fill-opacity', 0.92);
+    map.setPaintProperty('landcover', 'fill-antialias', true);
   }
   if (map.getLayer('landuse')) {
+    map.setLayerZoomRange('landuse', 10, 24);
     map.setPaintProperty('landuse', 'fill-color', ['match', ['coalesce', ['get', 'class'], ['get', 'type']], ['park', 'grass', 'wood', 'scrub', 'pitch', 'garden', 'cemetery', 'school', 'college', 'university', 'recreation_ground'], '#D2E6BC', '#EDE0C4']);
     map.setPaintProperty('landuse', 'fill-opacity', 0.92);
+    map.setPaintProperty('landuse', 'fill-antialias', true);
   }
   if (map.getLayer('water')) {
-    map.setPaintProperty('water', 'fill-color', '#7CCCE5');
+    map.setLayerZoomRange('water', 10, 24);
+    map.setPaintProperty('water', 'fill-color', '#FCFAF5');
     map.setPaintProperty('water', 'fill-opacity', 1);
-    map.setPaintProperty('water', 'fill-outline-color', '#66747B');
+    map.setPaintProperty('water', 'fill-outline-color', 'rgba(85, 93, 96, 0.42)');
+    map.setPaintProperty('water', 'fill-antialias', true);
   }
   for (const id of ['waterway','waterway-shadow']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', '#66747B');
   for (const id of ['water-shadow']) if (map.getLayer(id)) map.setPaintProperty(id, 'fill-color', '#F3F7EE');
