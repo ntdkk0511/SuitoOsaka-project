@@ -241,17 +241,26 @@ const SPOTS_BASE_DATA = [
   },
 ];
 
-// テストモード専用の堺エリア検証スポット
-export const SAKAI_TEST_SPOTS = [
-  { id: 'test-sakai-nintoku', name: '大仙公園・仁徳天皇陵古墳', lngLat: [135.4908, 34.5631], desc: '大仙公園と仁徳天皇陵古墳周辺の検証スポットです。', quiz: { q: '仁徳天皇陵古墳がある公園はどこ？', choices: ['大仙公園', '浜寺公園', '大泉緑地'], ans: 0 } },
-  { id: 'test-sakai-oldport', name: '堺旧港', lngLat: [135.4618, 34.5848], desc: '堺旧港周辺の検証スポットです。', quiz: { q: '堺旧港が面している海は？', choices: ['大阪湾', '伊勢湾', '播磨灘'], ans: 0 } },
-  { id: 'test-sakai-moat', name: '堺環濠エリア', lngLat: [135.4785, 34.5778], desc: '堺の環濠エリアの検証スポットです。', quiz: { q: '堺の旧市街を囲んだものは？', choices: ['環濠', '城壁', '運河橋'], ans: 0 } },
-  { id: 'test-sakai-nakamozu', name: '中百舌鳥駅周辺', lngLat: [135.5064, 34.5562], desc: '中百舌鳥周辺の検証スポットです。', quiz: { q: '中百舌鳥駅に乗り入れる地下鉄路線は？', choices: ['御堂筋線', '谷町線', '中央線'], ans: 0 } },
-  { id: 'test-sakai-hamadera', name: '浜寺公園', lngLat: [135.4446, 34.5466], desc: '浜寺公園の検証スポットです。', quiz: { q: '浜寺公園の最寄りエリアはどこ？', choices: ['堺市', '枚方市', '箕面市'], ans: 0 } },
-].map((spot, index) => ({ ...spot, testOnly: true, englishName: spot.name, edoName: spot.name, trivia: spot.desc, ukiyoeImage: '', spotNumber: SPOTS_BASE_DATA.length + index + 1 }));
+// Requested Osaka riverfront collection. Existing records are overridden by id,
+// while missing records are appended once so map and card ids stay stable.
+const OSAKA_SPOT_COMPLETIONS = [
+  { id: 'oie-bridge', name: '大江橋', englishName: 'Oe Bridge', lngLat: [135.5015, 34.6939], desc: '1935年完成。淀屋橋とともに公募デザインで建設され、国の重要文化財に指定された橋です。', trivia: '景観に配慮した鉄筋コンクリート造アーチ橋として設計され、重要文化財に指定されています。', quiz: { q: '1935年に完成した大江橋と淀屋橋は、デザインを公募し国の重要文化財にも指定されています。2つの橋に共通する建築様式はどれ？', choices: ['鉄筋コンクリート造のアーチ橋', '木造の太鼓橋', '鉄骨の吊り橋'], ans: 0 } },
+  { id: 'yodoyabashi-bridge', name: '淀屋橋', englishName: 'Yodoyabashi Bridge', lngLat: [135.5013, 34.6926], desc: '土佐堀川に架かる、御堂筋を代表する歴史ある橋です。', trivia: '豪商・淀屋が私財を投じて架けたことが橋の名の由来です。', quiz: { q: '江戸時代、この橋を架けて米市を開き、大阪の商業発展に貢献した豪商の名前は？', choices: ['淀屋', '鴻池屋', '住友屋'], ans: 0 } },
+  { id: 'suisho-bridge', name: '水晶橋', englishName: 'Suisho Bridge', lngLat: [135.5042, 34.6936], desc: '堂島川に架かる歩行者専用橋。夜景や水辺の散策で親しまれています。', trivia: '1929年に河川浄化用の可動堰として建設され、後に歩行者専用橋となりました。', quiz: { q: '水晶橋はもともと橋としてではなく、どのような目的で作られた施設でしょう？', choices: ['川の水質を浄化するための可動堰（せき）', '船の倉庫', '展望タワー'], ans: 0 } },
+  { id: 'namba-bridge', name: '難波橋', englishName: 'Naniwa Bridge', lngLat: [135.5067, 34.6919], desc: '堺筋が通る中之島の歴史ある橋。橋の四隅にライオン像があります。', trivia: '親柱に鎮座する阿吽（あうん）のライオン像から「ライオン橋」と呼ばれています。', quiz: { q: '橋の四隅にライオンの像が置かれていることから、難波橋は何という愛称で親しまれている？', choices: ['ライオン橋', 'キング橋', '虎の橋'], ans: 0 } },
+  { id: 'hokonagashi-bridge', name: '鉾流橋', englishName: 'Hokonagashi Bridge', lngLat: [135.5076, 34.6937], desc: '天神祭の鉾流神事が行われる堂島川の橋です。', trivia: '祭りの始まりを告げる「鉾流神事」で、ここから神鉾が流されます。', quiz: { q: '毎年7月の「天神祭」で、この橋から川へ流される神事に使われるものは何？', choices: ['神鉾（かみほこ）', '折り鶴', '灯籠'], ans: 0 } },
+  { id: 'tenjinbashi-bridge', name: '天神橋', englishName: 'Tenjinbashi Bridge', lngLat: [135.5122, 34.6915], desc: '大川に架かる浪華三大橋のひとつ。江戸時代には幕府が管理する公儀橋でした。', trivia: '大川に架かる格式高い3つの橋は「浪華三大橋」と称えられました。', quiz: { q: '江戸時代、幕府が直接管理していた「公儀橋」として、難波橋・天満橋とともに何と呼ばれていた？', choices: ['浪華三大橋', '水都三兄弟', '大阪三名橋'], ans: 0 } },
+  { id: 'le-pont-de-ciel', name: 'ルポンドシエル', englishName: 'Le Pont de Ciel', lngLat: [135.5083, 34.6908], desc: '旧大林組本店ビルにある、歴史あるフランス料理店です。', trivia: '1926年竣工のレトロビル「旧大林組本店ビル」の1階に位置しています。', quiz: { q: 'フランス語で「天に架かる橋」を意味する名を持つこの老舗フレンチは、どの橋のたもとの歴史的建築（旧大林組本店）にある？', choices: ['天神橋のたもと', '淀屋橋のたもと', '肥後橋のたもと'], ans: 0 } },
+  { id: 'kitahama-terrace', name: '北浜テラス', englishName: 'Kitahama Terrace', lngLat: [135.5055, 34.6912], desc: '土佐堀川沿いの川床テラスから、中之島の景色を楽しめます。', trivia: '水辺の風を感じながら、対岸の中央公会堂や中之島の緑を一望できます。', quiz: { q: '土佐堀川に張り出した川床「北浜テラス」から正面に見える、中之島のシンボル的な赤レンガ建築は何？', choices: ['大阪市中央公会堂', '大阪城天守閣', '通天閣'], ans: 0 } },
+  { id: 'kitahama-retro', name: '北浜レトロ', englishName: 'Kitahama Retro', lngLat: [135.5063, 34.6913], desc: '1912年築の英国風洋館。北浜の歴史を伝える登録有形文化財です。', trivia: '金融街・北浜の歴史を伝える国の登録有形文化財の洋館です。', quiz: { q: '1912年（明治45年）に建てられた英国風の純洋館「北浜レトロ」は、もともと何の会社として建てられた？', choices: ['株の仲買商（証券会社）', '郵便局', '紅茶の輸入商社'], ans: 0 } },
+  { id: 'central-hall', name: '大阪市中央公会堂', englishName: 'Osaka City Central Public Hall', lngLat: [135.5040, 34.6935], desc: '中之島に建つネオ・ルネサンス様式の歴史的建築。1918年に完成しました。', trivia: '市民の文化・芸術の殿堂として岩本栄之助の寄付により1918年に完成しました。', quiz: { q: '大阪市中央公会堂の建設費100万円（当時）を全額寄付した、大阪の株式仲買人は誰？', choices: ['岩本栄之助', '五代友厚', '渋沢栄一'], ans: 0 } },
+  { id: 'nakanishima-park', name: '中之島公園', englishName: 'Nakanoshima Park', lngLat: [135.5094, 34.6924], desc: '堂島川と土佐堀川に挟まれた、大阪市最初の公園です。', trivia: '水辺のオアシスで、約310品種・3,700株のバラが咲き誇ります。', quiz: { q: '1891年に大阪市で最初の公園として誕生した中之島公園。春と秋に見頃を迎える名所は何園？', choices: ['バラ園', 'チューリップ園', 'あじさい園'], ans: 0 } },
+  { id: 'oriental-ceramics-museum', name: '大阪市立東洋陶磁美術館', englishName: 'The Museum of Oriental Ceramics, Osaka', lngLat: [135.5056, 34.6929], desc: '中之島公園内にある、東洋陶磁を専門とする美術館です。', trivia: '国宝2件・重要文化財13件を含む世界的な東洋陶磁コレクションを所蔵しています。', quiz: { q: '東洋陶磁美術館が誇る世界屈指のコレクションの中心となっている、旧財閥グループが寄贈した陶磁器コレクションの名前は？', choices: ['安宅コレクション', '三井コレクション', '岩崎コレクション'], ans: 0 } },
+  { id: 'osaka-castle', name: '大阪城', englishName: 'Osaka Castle', lngLat: [135.5262, 34.6873], desc: '大阪を代表する城郭で、現在の天守閣は市民の寄付によって復興されました。', trivia: '外濠・内濠の水辺に囲まれた水都大阪の象徴で、1931年に市民の寄付で復興されました。', quiz: { q: '現在の大阪城天守閣（3代目）が市民の寄付によって復興されたのは西暦何年？', choices: ['1931年（昭和6年）', '1615年', '1970年'], ans: 0 } },
+  { id: 'fujita-museum', name: '藤田美術館', englishName: 'Fujita Museum', lngLat: [135.5245, 34.6941], desc: '大川沿いにある、藤田伝三郎ゆかりの美術館です。', trivia: '曜変天目茶碗をはじめとする9件の国宝を所蔵する日本有数の美術館です。', quiz: { q: '大川沿いにある藤田美術館を創設した明治期の実業家・藤田伝三郎が収集した美術品には、国宝が何件含まれている？', choices: ['9件', '1件', '25件'], ans: 0 } },
+  { id: 'zouheikyoku', name: '造幣局', englishName: 'Japan Mint', lngLat: [135.5215, 34.6968], desc: '大川沿いにある造幣局。春には桜の通り抜けで知られます。', trivia: '明治16年から続く伝統行事で、約140品種の八重桜が大川沿いを彩ります。', quiz: { q: '毎年4月中旬の1週間だけ一般開放される、大川沿いの造幣局の春の風物詩といえば何？', choices: ['桜の通り抜け', '藤棚のライトアップ', '菊人形展'], ans: 0 } },
+].map(spot => ({ ...spot, category: '観光スポット', image: '', ukiyoeImage: '' }));
 
-// Illustration paths gare kept as simple public paths so real artwork can be
-// dropped in later without changing the card components.
 const EDO_NAMES = {
   'nakanishima-park': '中之島',
   'osaka-castle-pier': '大坂城',
@@ -263,7 +272,10 @@ const EDO_NAMES = {
   'oriental-ceramics-museum': '中之島',
 };
 
-export const SPOTS_DATA = [...SPOTS_BASE_DATA.map((spot, index) => ({
+const SPOT_COMPLETION_BY_ID = new Map(OSAKA_SPOT_COMPLETIONS.map(spot => [spot.id, spot]));
+const COMPLETED_SPOTS_BASE_DATA = SPOTS_BASE_DATA.map(spot => ({ ...spot, ...(SPOT_COMPLETION_BY_ID.get(spot.id) || {}) }));
+const EXISTING_SPOT_IDS = new Set(SPOTS_BASE_DATA.map(spot => spot.id));
+export const SPOTS_DATA = [...[...COMPLETED_SPOTS_BASE_DATA, ...OSAKA_SPOT_COMPLETIONS.filter(spot => !EXISTING_SPOT_IDS.has(spot.id))].map((spot, index) => ({
   ...spot,
   edoName: EDO_NAMES[spot.id] || '—',
   ukiyoeImage: `/images/ukiyoe/${({
@@ -280,6 +292,6 @@ export const SPOTS_DATA = [...SPOTS_BASE_DATA.map((spot, index) => ({
     'sasatani-park': 'sasatani-park.jpg',
     'soccer-field': 'soccer-field.png',
   })[spot.id] || `${spot.id}.svg`}`,
-  trivia: `${spot.name}は、大阪の水辺の歴史と人々の暮らしを今に伝える場所です。周辺の町並みや水運の記憶にも目を向けてみましょう。`,
+  trivia: spot.trivia || `${spot.name}は、大阪の水辺の歴史と人々の暮らしを今に伝える場所です。周辺の町並みや水運の記憶にも目を向けてみましょう。`,
   spotNumber: index + 1,
 })), ...SAKAI_TEST_SPOTS];

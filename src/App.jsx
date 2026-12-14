@@ -130,7 +130,12 @@ const CRUISE_SPOTS_DATA = Object.entries(CRUISE_ROUTE_SOURCE_SPOT_IDS).map(([che
   const source = SPOTS_DATA.find(spot => spot.id === sourceId);
   return { ...source, id: CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpointId], checkpointId };
 }).filter(spot => spot.name && Array.isArray(spot.lngLat));
-const MAIN_SPOTS_DATA = SPOTS_DATA.filter(spot => !Object.values(CRUISE_ROUTE_SOURCE_SPOT_IDS).includes(spot.id));
+// Keep cruise checkpoint instances out of the normal map. The source landmarks
+// remain ordinary spots; cruise mode uses separate `cruise-*` ids for them.
+const CRUISE_CHECKPOINT_SPOT_IDS = new Set(Object.values(CRUISE_ROUTE_QUIZ_SPOT_IDS));
+const MAIN_SPOTS_DATA = SPOTS_DATA.filter(spot =>
+  !CRUISE_CHECKPOINT_SPOT_IDS.has(spot.id) && spot.id !== 'hachikenya-pier'
+);
 const CRUISE_ROUTE_ID_BY_QUIZ_SPOT = Object.fromEntries(
   Object.entries(CRUISE_ROUTE_QUIZ_SPOT_IDS).map(([checkpointId, spotId]) => [spotId, checkpointId])
 );
