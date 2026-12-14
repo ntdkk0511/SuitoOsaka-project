@@ -135,7 +135,18 @@ const CRUISE_ROUTE_SOURCE_SPOT_IDS = {
 };
 const CRUISE_SPOTS_DATA = Object.entries(CRUISE_ROUTE_SOURCE_SPOT_IDS).map(([checkpointId, sourceId]) => {
   const source = SPOTS_DATA.find(spot => spot.id === sourceId);
-  return { ...source, id: CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpointId], checkpointId };
+  const cruiseImages = {
+    'route-osaka-castle': 'osaka-castle-pier.jpg',
+    'route-nakanoshima': 'nakanishima-park.jpg',
+    'route-central-hall': 'central-hall.jpg',
+    'route-mint': 'zouheikyoku.jpg',
+  };
+  return {
+    ...source,
+    id: CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpointId],
+    checkpointId,
+    ...(cruiseImages[checkpointId] ? { ukiyoeImage: `/images/ukiyoe/${cruiseImages[checkpointId]}` } : {}),
+  };
 }).filter(spot => spot.name && Array.isArray(spot.lngLat));
 const CRUISE_DEBUG_SPOT_NAMES = {
   'route-osaka-castle': '\u5927\u962a\u57ce',
