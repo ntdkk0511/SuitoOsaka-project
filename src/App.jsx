@@ -54,6 +54,7 @@ import RankRosette from './components/RankRosette';
 import CruiseTimeline from './components/CruiseTimeline';
 import CornerMascotOverlay from './components/CornerMascotOverlay';
 import CruiseDebugPanel from './components/CruiseDebugPanel';
+import { useTranslation } from './contexts/LanguageContext.jsx';
 
 export const ENABLE_CRUISE_DEBUG_PANEL = true;
 
@@ -223,6 +224,7 @@ function CruiseCameraTrigger({ onClick }) {
   );
 }
 export default function App() {
+  const { t } = useTranslation();
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const fogOverlayRef = useRef(null);
@@ -1923,13 +1925,13 @@ export default function App() {
                         <span className="cruise-approach-icon" aria-hidden="true">✦</span> <strong>{approachSpotName}エリアに接近中！</strong>
                       </p>
                       <div className="cruise-approach-actions">
-                        <span className="cruise-approach-hint">← スワイプで閉じる</span>
+                        <span className="cruise-approach-hint">← {t('スワイプで閉じる')}</span>
                       </div>
                     </div>
                   )}
                   {cruiseToast && (
                     <div className="cruise-pass-toast" role="status" aria-live="polite" key={cruiseToast.id}>
-                      <span aria-hidden="true">✨</span> {cruiseToast.name}を通過しました！
+                      <span aria-hidden="true">✨</span> {t(cruiseToast.name)}{t('を通過しました！')}
                     </div>
                   )}
                 </section>
@@ -1956,7 +1958,7 @@ export default function App() {
                 onClick={toggleTestMode}
                 style={{ position: 'absolute', top: '58px', left: '12px', zIndex: 25, border: '1px solid #bae6fd', borderRadius: 999, padding: '7px 10px', background: distanceLimitEnabled ? 'rgba(255,255,255,.94)' : '#fef3c7', color: distanceLimitEnabled ? '#075985' : '#92400e', boxShadow: '0 3px 10px #07598522', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
               >
-                {distanceLimitEnabled ? '距離制限: ON' : '距離制限: OFF (テスト用)'}
+                {distanceLimitEnabled ? t('距離制限: ON') : t('距離制限: OFF (テスト用)')}
               </button>}
 
               <main className={`map-stage-aquatic${isCruising ? ' cruise-route-map' : ''}`} style={{ width: '100%', height: '100%' }}>
@@ -1975,7 +1977,7 @@ export default function App() {
                       <path d="M12 7v13M8 10h8M4 15c0 3.3 3.6 6 8 6s8-2.7 8-6" />
                       <path d="m2.6 12.6 1.4 2.6 2.5-1.4M21.4 12.6 20 15.2l-2.5-1.4" />
                     </svg>
-                    <span>下船</span>
+                    <span>{t('下船')}</span>
                   </button>
                 )}
                 {isCruising && (
@@ -1990,8 +1992,8 @@ export default function App() {
                 {featuredCruiseSpot ? (
                   <>
                     <div className="cruise-feature-copy">
-                      <span>注目スポット！</span>
-                      <strong>{featuredCruiseSpot.name}</strong>
+                      <span>{t('注目スポット！')}</span>
+                      <strong>{t(featuredCruiseSpot.name)}</strong>
                       <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
                     </div>
                     <CruiseCameraTrigger onClick={openCruiseCamera} />
@@ -1999,9 +2001,9 @@ export default function App() {
                 ) : (
                   <>
                     <div className="cruise-next-copy">
-                      <span>航行中</span>
-                      <strong>{nextCruiseCheckpoint ? `次の注目スポット：${nextCruiseCheckpoint.name}` : '全チェックポイントを通過しました'}</strong>
-                      <small>{nextCruiseCheckpoint ? `あと ${Math.round(nextCruiseCheckpoint.distance).toLocaleString()} m` : '下船してクルーズを完了できます'}</small>
+                      <span>{t('航行中')}</span>
+                      <strong>{nextCruiseCheckpoint ? <>{t('次の注目スポット')}: {t(nextCruiseCheckpoint.name)}</> : t('全チェックポイントを通過しました')}</strong>
+                      <small>{nextCruiseCheckpoint ? <>{t('あと')} {Math.round(nextCruiseCheckpoint.distance).toLocaleString()} {t('m')}</> : t('下船してクルーズを完了できます')}</small>
                       <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
                     </div>
                     <CruiseCameraTrigger onClick={openCruiseCamera} />
@@ -2009,7 +2011,7 @@ export default function App() {
                 )}
                 </div>
                 {approachingSpot?.isQuizCheckpoint && !completedCruiseCheckpointIds.has(approachingSpot.checkpointId) && (
-                  <button type="button" className="cruise-approach-quiz" onClick={() => openApproachQuiz(approachingSpot)}>✦ クイズに挑戦</button>
+                  <button type="button" className="cruise-approach-quiz" onClick={() => openApproachQuiz(approachingSpot)}>{t('✦ クイズに挑戦')}</button>
                 )}
               </section>}
 
@@ -2034,16 +2036,16 @@ export default function App() {
             {activeTab === 'rewards' && (
               <div className="rewards-page page-watercolor">
                 <style>{`.rewards-page{max-width:520px;margin:0 auto;padding:20px 16px 28px}.rewards-page h2{letter-spacing:.02em}.rewards-page h3{margin:2px 0 0}.rewards-page .points-card{border:1px solid #ffffff80;background:radial-gradient(circle at 88% 12%,#ffffff55 0 2%,transparent 2.5% 100%),linear-gradient(135deg,rgba(2,132,199,.96),rgba(14,165,233,.93) 58%,rgba(125,211,252,.96));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 18px 40px rgba(2,132,199,.24),inset 0 1px 0 #ffffff80}.rewards-page .coupon-ticket{background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(240,249,255,.68));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.94);box-shadow:0 10px 26px rgba(3,105,161,.12),inset 0 1px 0 #fff;transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s}.rewards-page .coupon-ticket:hover{transform:translateY(-2px);box-shadow:0 15px 30px rgba(3,105,161,.17),inset 0 1px 0 #fff}.rewards-page .coupon-ticket button{box-shadow:0 5px 14px rgba(2,132,199,.25)}.rewards-page h2{color:#075985;margin:0 0 16px;font-size:22px}.points-card{position:relative;overflow:hidden;padding:22px;border-radius:23px;background:linear-gradient(135deg,#0284c7,#0ea5e9 58%,#7dd3fc);color:#fff;box-shadow:0 16px 30px #0284c733;margin-bottom:22px}.points-card:after{content:'';position:absolute;width:170px;height:170px;border-radius:50%;right:-48px;top:-70px;background:#ffffff25}.points-card *{color:#fff!important}.coupon-ticket{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;background:linear-gradient(120deg,#fff,#f0f9ff);border:1px solid #bae6fd;border-radius:17px;box-shadow:0 7px 18px #0369a115}.coupon-ticket:before,.coupon-ticket:after{content:'';position:absolute;top:50%;width:18px;height:18px;background:#e0f2fe;border:1px solid #bae6fd;border-radius:50%;transform:translateY(-50%)}.coupon-ticket:before{left:-10px}.coupon-ticket:after{right:-10px}.coupon-ticket button{transition:transform .18s,background .18s}.coupon-ticket button:hover{background:#0369a1!important;transform:translateY(-1px)}.coupon-ticket button:active{transform:scale(.96)}`}</style>
-                <h2>特典・クーポン</h2>
+                <h2>{t('特典・クーポン')}</h2>
                 {!isRegisteredUser ? <section className="unregistered-card" style={{ margin: '18px 0', padding: 24, borderRadius: 20, background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', textAlign: 'center', color: '#0c4a6e' }}>
                   <div className="watercolor-icon-bubble" aria-hidden="true"><svg viewBox="0 0 32 32" role="img"><path d="M5 9.5A2.5 2.5 0 0 1 7.5 7h17A2.5 2.5 0 0 1 27 9.5v3a3.5 3.5 0 0 0 0 7v3a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 5 22.5v-3a3.5 3.5 0 0 0 0-7z"/><path d="M12 11v2m0 3v2m0 3v1m5-11h5m-5 4h5m-5 4h5"/></svg></div>
-                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>アカウント登録して<br/>クーポンを利用しよう</h3>
-                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>登録するとクーポンを利用できるよ！<br/>データを引き継いで<br/>別の端末でも続きから遊べるよ</p>
-                  <button className="watercolor-cta" type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>登録・データ引き継ぎへ</button>
+                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>{t('アカウント登録して')}<br/>{t('クーポンを利用しよう')}</h3>
+                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>{t('登録するとクーポンを利用できるよ！')}<br/>{t('データを引き継いで')}<br/>{t('別の端末でも続きから遊べるよ')}</p>
+                  <button className="watercolor-cta" type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{t('登録・データ引き継ぎへ')}</button>
                 </section> : <>
-                <div className="points-card"><p style={{fontSize:13,margin:0,fontWeight:600,opacity:.9}}>現在のポイント残高</p><p style={{fontSize:34,fontWeight:800,margin:'6px 0 2px'}}>{userPoints} <span style={{fontSize:15,fontWeight:500}}>pt</span></p><span style={{fontSize:11,letterSpacing:'.12em',opacity:.85}}>SUITO MEMBER</span></div>
-                <div style={{display:'flex',flexDirection:'column',gap:12}}><h3 style={{fontSize:16,fontWeight:800,color:'#075985',margin:0}}>利用できるクーポン</h3>
-                  {COUPONS_DATA.map(coupon=><div key={coupon.id} className="coupon-ticket"><div style={{display:'flex',gap:12,alignItems:'center'}}><span aria-hidden="true" style={{fontSize:27,background:'#e0f2fe',borderRadius:12,padding:8}}>{coupon.icon}</span><div><p style={{fontWeight:800,fontSize:15,margin:0,color:'#0c4a6e'}}>{coupon.title}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>{coupon.description}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>必要ポイント <b style={{color:'#0284c7'}}>{coupon.price} pt</b></p></div></div><button disabled={userPoints < coupon.price} onClick={()=>setPendingCoupon(coupon)} style={{background:userPoints < coupon.price ? '#94a3b8' : '#0284c7',color:'#fff',border:0,padding:'9px 14px',borderRadius:10,fontSize:12,fontWeight:800,cursor:userPoints < coupon.price?'not-allowed':'pointer',flexShrink:0}}>{userPoints < coupon.price ? `あと${coupon.price-userPoints}pt` : '使う'}</button></div>)}
+                <div className="points-card"><p style={{fontSize:13,margin:0,fontWeight:600,opacity:.9}}>{t('現在のポイント残高')}</p><p style={{fontSize:34,fontWeight:800,margin:'6px 0 2px'}}>{userPoints} <span style={{fontSize:15,fontWeight:500}}>{t('pt')}</span></p><span style={{fontSize:11,letterSpacing:'.12em',opacity:.85}}>SUITO MEMBER</span></div>
+                <div style={{display:'flex',flexDirection:'column',gap:12}}><h3 style={{fontSize:16,fontWeight:800,color:'#075985',margin:0}}>{t('利用できるクーポン')}</h3>
+                  {COUPONS_DATA.map(coupon=><div key={coupon.id} className="coupon-ticket"><div style={{display:'flex',gap:12,alignItems:'center'}}><span aria-hidden="true" style={{fontSize:27,background:'#e0f2fe',borderRadius:12,padding:8}}>{coupon.icon}</span><div><p style={{fontWeight:800,fontSize:15,margin:0,color:'#0c4a6e'}}>{t(coupon.title)}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>{t(coupon.description)}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>{t('必要ポイント')} <b style={{color:'#0284c7'}}>{coupon.price} {t('pt')}</b></p></div></div><button disabled={userPoints < coupon.price} onClick={()=>setPendingCoupon(coupon)} style={{background:userPoints < coupon.price ? '#94a3b8' : '#0284c7',color:'#fff',border:0,padding:'9px 14px',borderRadius:10,fontSize:12,fontWeight:800,cursor:userPoints < coupon.price?'not-allowed':'pointer',flexShrink:0}}>{userPoints < coupon.price ? <>{t('あと')}{coupon.price-userPoints}{t('pt')}</> : t('使う')}</button></div>)}
                   {COUPONS_DATA.some(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()) && <button type="button" onClick={() => setShowCouponHistory(true)} style={{alignSelf:'flex-start',border:'1px solid #7dd3fc',borderRadius:12,padding:'11px 14px',background:'#fff',color:'#075985',fontWeight:700,cursor:'pointer'}}>使用中のクーポンを再表示</button>}
                 </div>
                 </>}
@@ -2149,11 +2151,11 @@ export default function App() {
                   <path d="m2.6 12.6 1.4 2.6 2.5-1.4M21.4 12.6 20 15.2l-2.5-1.4" />
                 </svg>
               </div>
-              <h3 id="disembark-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 19 }}>水上バスから降りますか？</h3>
-              <p style={{ margin: '0 0 20px', color: '#475569', fontSize: 13, lineHeight: 1.7 }}>下船すると通常モードに戻ります。<br />撮影した思い出は記念カードとして受け取れます。</p>
+              <h3 id="disembark-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 19 }}>{t('水上バスから降りますか？')}</h3>
+              <p style={{ margin: '0 0 20px', color: '#475569', fontSize: 13, lineHeight: 1.7 }}>{t('下船すると通常モードに戻ります。')}<br />{t('撮影した思い出は記念カードとして受け取れます。')}</p>
               <div style={{ display: 'flex', gap: 10 }}>
-                <button type="button" onClick={() => setShowDisembarkConfirm(false)} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: '1px solid #94a3b8', borderRadius: 12, background: '#fff', color: '#334155', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>キャンセル</button>
-                <button type="button" onClick={finishCruise} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: 0, borderRadius: 12, background: 'linear-gradient(145deg,#0284c7,#0369a1)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px #0284c744' }}>下船する</button>
+                <button type="button" onClick={() => setShowDisembarkConfirm(false)} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: '1px solid #94a3b8', borderRadius: 12, background: '#fff', color: '#334155', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>{t('キャンセル')}</button>
+                <button type="button" onClick={finishCruise} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: 0, borderRadius: 12, background: 'linear-gradient(145deg,#0284c7,#0369a1)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px #0284c744' }}>{t('下船する')}</button>
               </div>
             </section>
           </div>}

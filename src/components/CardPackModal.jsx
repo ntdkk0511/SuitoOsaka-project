@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 function UkiyoePlaceholder({ spot, className = '', containerStyle, photoStyle }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -9,6 +10,7 @@ function UkiyoePlaceholder({ spot, className = '', containerStyle, photoStyle })
 }
 
 export default function CardPackModal({ spot, isBuddyClear = false, onComplete, onCollect }) {
+  const { t } = useTranslation();
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState('sealed');
   const [storing, setStoring] = useState(false);
@@ -69,13 +71,13 @@ export default function CardPackModal({ spot, isBuddyClear = false, onComplete, 
       @keyframes water-glint{0%,20%{transform:translateX(-65%)}70%,100%{transform:translateX(65%)}}@keyframes tear-shimmer{0%,20%{background-position:100% 0}70%,100%{background-position:-100% 0}}@keyframes card-pop{0%{filter:blur(5px) brightness(1.8);transform:translateY(45px) scale(.72) rotate(-7deg)}65%{filter:brightness(1.25);transform:translateY(-34px) scale(1.05) rotate(2deg)}100%{filter:none;transform:translateY(-24px) scale(1) rotate(0)}}@keyframes tear-away{0%{transform:translateX(0) rotateX(0)}100%{transform:translate(160px,150px) rotateX(145deg) rotateZ(28deg);opacity:0}}@media(max-height:650px){.pack-body{height:290px;top:calc(50% - 114px)}.tear-layer{top:calc(50% - 176px)}.pack-card{height:270px}.ukiyoe-placeholder{height:205px}.collection-board{inset:16% 2% 12%}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
     `}</style>
     <div className="cardpack-scene" onKeyDown={handleKey} tabIndex={0}>
-      <h2 className="cardpack-title">街の記憶が届きました</h2><p className="cardpack-subtitle">A MEMORY FROM OSAKA</p>
-      <div className={`collection-board ${opened ? 'visible' : ''}`} aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <div key={i} ref={i === 4 ? slotRef : null} className={`collection-slot ${i === 4 ? 'current' : ''}`}><span className="slot-silhouette"/><span className="slot-label">{i === 4 ? spot.name : '未獲得'}</span></div>)}</div>
+      <h2 className="cardpack-title">{t('街の記憶が届きました')}</h2><p className="cardpack-subtitle">{t('A MEMORY FROM OSAKA')}</p>
+      <div className={`collection-board ${opened ? 'visible' : ''}`} aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <div key={i} ref={i === 4 ? slotRef : null} className={`collection-slot ${i === 4 ? 'current' : ''}`}><span className="slot-silhouette"/><span className="slot-label">{i === 4 ? t(spot.name) : t('未獲得')}</span></div>)}</div>
       <div className={`pack-body ${phase === 'burst' || phase === 'reveal' ? 'slide' : ''}`}><div className="pack-seal"><strong>SUITO</strong><small>RIVER・CITY・MEMORY</small><svg className="river-mark" viewBox="0 0 128 74" aria-hidden="true"><path d="M4 54 Q28 33 54 53 T105 51 T128 48" fill="none" stroke="#d8f5ef" strokeWidth="5"/><path d="M10 64 Q37 44 63 63 T116 60" fill="none" stroke="#b4e7e7" strokeWidth="3"/><path d="M33 46 L45 17 57 46 M72 47 L84 8 98 47" fill="none" stroke="#f8f5ee" strokeWidth="4"/><path d="M26 47 H63 M66 48 H106" stroke="#f8f5ee" strokeWidth="3"/></svg></div></div>
       {(phase === 'sealed' || phase === 'tearing' || phase === 'returning' || phase === 'burst') && <div className={`tear-layer ${phase}`} onPointerDown={beginTear} onPointerMove={moveTear} onPointerUp={endTear} onPointerCancel={endTear} style={{ '--tear-progress': `${phase === 'burst' ? 100 : progress * 100}%`, '--tear-progress-num': phase === 'burst' ? 1 : progress }} role="button" tabIndex={0} aria-label="パック上部のつまみを左から右へなぞって開封"><div className="tear-base"><span className="crimp"/><div className="tear-copy">SUITO　·　TEAR HERE</div></div><div className="tear-torn"><span className="crimp"/><div className="tear-copy">SUITO　·　TEAR HERE</div></div><div className="tear-grip" aria-hidden="true">▶▶</div><div className="tear-edge"/><div className="tear-particles" aria-hidden="true">✦</div><div className="tear-line"/></div>}
-      <div ref={cardRef} className={`pack-card ${phase === 'reveal' ? 'reveal preview' : ''} ${storing ? 'store' : ''}`} onPointerMove={moveCardPreview} onPointerLeave={resetCardPreview} style={{ '--tilt-x': `${tilt.x}deg`, '--tilt-y': `${tilt.y}deg`, '--shine-x': `${tilt.shineX}%`, '--shine-y': `${tilt.shineY}%` }}><UkiyoePlaceholder spot={spot}/><h3>{spot.name}</h3><small>{spot.englishName}</small>{isBuddyClear && <span className="buddy-badge">一緒に見つけた記憶</span>}</div>
-      <p className="cardpack-hint">{phase === 'sealed' || phase === 'tearing' || phase === 'returning' ? <>横になぞって開封<br/><span>Swipe across the top to tear it open</span></> : phase === 'burst' ? 'ミシン目が開きました…' : storing ? '図鑑に記録しています…' : ''}</p>
-      {phase === 'reveal' && <div className="pack-actions" style={{ position: 'relative', zIndex: 50, pointerEvents: 'auto' }}><button className="store-button" disabled={false} onPointerUp={storeCard} onClick={storeCard}>{storing ? '図鑑に記録中…' : 'コレクションに収める'}</button></div>}
+      <div ref={cardRef} className={`pack-card ${phase === 'reveal' ? 'reveal preview' : ''} ${storing ? 'store' : ''}`} onPointerMove={moveCardPreview} onPointerLeave={resetCardPreview} style={{ '--tilt-x': `${tilt.x}deg`, '--tilt-y': `${tilt.y}deg`, '--shine-x': `${tilt.shineX}%`, '--shine-y': `${tilt.shineY}%` }}><UkiyoePlaceholder spot={spot}/><h3>{t(spot.name)}</h3><small>{spot.englishName}</small>{isBuddyClear && <span className="buddy-badge">{t('一緒に見つけた記憶')}</span>}</div>
+      <p className="cardpack-hint">{phase === 'sealed' || phase === 'tearing' || phase === 'returning' ? <>{t('横になぞって開封')}<br/><span>{t('Swipe across the top to tear it open')}</span></> : phase === 'burst' ? t('ミシン目が開きました…') : storing ? t('図鑑に記録しています…') : ''}</p>
+      {phase === 'reveal' && <div className="pack-actions" style={{ position: 'relative', zIndex: 50, pointerEvents: 'auto' }}><button className="store-button" disabled={false} onPointerUp={storeCard} onClick={storeCard}>{storing ? t('図鑑に記録中…') : t('コレクションに収める')}</button></div>}
     </div>
   </div>;
 }

@@ -1,28 +1,31 @@
 import React from 'react';
+import { getLocalizedQuiz, useTranslation } from '../contexts/LanguageContext.jsx';
 
 export default function QuizModal({ currentSpot, isCurrentCleared = false, quizSelected, setQuizSelected, quizFeedback, feedbackCorrect, isSubmitting, onClose, onSubmit }) {
+  const { t } = useTranslation();
+  const localizedQuiz = getLocalizedQuiz(currentSpot.quiz, t);
   const quizText = value => {
-    if (isCurrentCleared) return value;
-    return [currentSpot.name, currentSpot.englishName].filter(Boolean).reduce((text, name) => text.replaceAll(name, '???'), value);
+    const visibleText = isCurrentCleared ? value : [currentSpot.name, currentSpot.englishName].filter(Boolean).reduce((text, name) => text.replaceAll(name, '???'), value);
+    return t(visibleText);
   };
 
   return (
     <div className="aquatic-modal-overlay">
       <div className="aquatic-modal-content mission-modal">
-        <span className="modal-badge">CHECKPOINT MISSION</span>
-        <p className="mission-step">街を歩いて <span>・</span> ミッション <span>・</span> カードを集めよう</p>
-        <h3>街の記憶クイズ</h3>
-        <p className="quiz-q">{quizText(currentSpot.quiz.q)}</p>
+        <span className="modal-badge">{t('CHECKPOINT MISSION')}</span>
+        <p className="mission-step">{t('街を歩いて')} <span>・</span> {t('ミッション')} <span>・</span> {t('カードを集めよう')}</p>
+        <h3>{t('街の記憶クイズ')}</h3>
+        <p className="quiz-q">{quizText(localizedQuiz.q)}</p>
         <div className="quiz-choices-vertical">
-          {currentSpot.quiz.choices.map((choice, idx) => (
+          {localizedQuiz.choices.map((choice, idx) => (
             <button key={idx} disabled={!!quizFeedback || isSubmitting} className={`quiz-choice-btn ${quizSelected === idx ? 'selected' : ''}`} onClick={() => { setQuizSelected(idx); onSubmit(idx); }}>
               <span className="mission-choice-index">{String(idx + 1).padStart(2, '0')}</span>{quizText(choice)}
             </button>
           ))}
         </div>
-        {quizFeedback && <p className={`feedback-message ${feedbackCorrect ? 'feedback-correct' : 'feedback-wrong'}`}>{quizFeedback}</p>}
-        <p className="mission-reward-note">正解すると、この場所のカードパックを獲得できます。</p>
-        <div className="modal-footer-btns"><button className="cancel-btn" onClick={onClose}>閉じる</button></div>
+        {quizFeedback && <p className={`feedback-message ${feedbackCorrect ? 'feedback-correct' : 'feedback-wrong'}`}>{t(quizFeedback)}</p>}
+        <p className="mission-reward-note">{t('正解すると、この場所のカードパックを獲得できます。')}</p>
+        <div className="modal-footer-btns"><button className="cancel-btn" onClick={onClose}>{t('閉じる')}</button></div>
       </div>
       <style>{`
         .mission-modal{position:relative;isolation:isolate;border-radius:24px;border:1px solid rgba(255,255,255,.9);background:#FCFAF5!important;box-shadow:0 22px 60px rgba(11,56,67,.2)}

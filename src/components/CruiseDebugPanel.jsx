@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 export default function CruiseDebugPanel({ spots, routeCoordinates = [], onJump, onAnimate, onFill, onReset }) {
+  const { t } = useTranslation();
   const [minimized, setMinimized] = useState(false);
   const [fromId, setFromId] = useState(spots[0]?.id || '');
   const [toId, setToId] = useState(spots[spots.length - 1]?.id || '');
@@ -81,22 +83,22 @@ export default function CruiseDebugPanel({ spots, routeCoordinates = [], onJump,
     }, interval);
   };
 
-  const select = (value, onChange, label) => <label className="cruise-debug-field">{label}<select value={value} onChange={event => onChange(event.target.value)}>{spots.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>;
+  const select = (value, onChange, label) => <label className="cruise-debug-field">{t(label)}<select value={value} onChange={event => onChange(event.target.value)}>{spots.map(item => <option key={item.id} value={item.id}>{t(item.name)}</option>)}</select></label>;
 
   return <aside ref={panelRef} className={`cruise-debug-panel${minimized ? ' is-minimized' : ''}`} style={{ left: position.x, top: position.y }}>
     <header className="cruise-debug-title" onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
-      <span>🚢 水上バス デバッグ</span>
-      <button type="button" aria-label={minimized ? '展開' : '最小化'} onClick={() => setMinimized(value => !value)}>{minimized ? '＋' : '−'}</button>
+      <span>🚢 {t('水上バス デバッグ')}</span>
+      <button type="button" aria-label={t(minimized ? '展開' : '最小化')} onClick={() => setMinimized(value => !value)}>{minimized ? '＋' : '−'}</button>
     </header>
     {!minimized && <div className="cruise-debug-content">
       {select(jumpId, setJumpId, 'スポット')}
-      <button type="button" onClick={() => onJump(spot(jumpId)?.lngLat)}>このスポットへ移動</button>
+      <button type="button" onClick={() => onJump(spot(jumpId)?.lngLat)}>{t('このスポットへ移動')}</button>
       {select(fromId, setFromId, '出発スポット（From）')}
       {select(toId, setToId, '到着スポット（To）')}
-      <label className="cruise-debug-field">再生秒数<input type="number" min="3" max="30" value={duration} onChange={event => setDuration(event.target.value)} /></label>
-      <button type="button" disabled={running} onClick={() => run(false)}>航路をアニメーション再生（川の色づき確認）</button>
-      <button type="button" disabled={running} onClick={() => run(true)}>航路を一括塗潰し（即時完了）</button>
-      <button type="button" onClick={() => { window.clearInterval(animationRef.current); animationRef.current = null; setRunning(false); onReset(); }}>塗り・霧をリセット</button>
+      <label className="cruise-debug-field">{t('再生秒数')}<input type="number" min="3" max="30" value={duration} onChange={event => setDuration(event.target.value)} /></label>
+      <button type="button" disabled={running} onClick={() => run(false)}>{t('航路をアニメーション再生（川の色づき確認）')}</button>
+      <button type="button" disabled={running} onClick={() => run(true)}>{t('航路を一括塗潰し（即時完了）')}</button>
+      <button type="button" onClick={() => { window.clearInterval(animationRef.current); animationRef.current = null; setRunning(false); onReset(); }}>{t('塗り・霧をリセット')}</button>
     </div>}
   </aside>;
 }

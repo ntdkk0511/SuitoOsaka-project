@@ -11,6 +11,14 @@
   background-repeat: no-repeat, no-repeat, repeat !important;
 }
 
+.language-settings-card { margin: 0 0 16px; padding: 16px; border: 1px solid rgba(255,255,255,.95); border-radius: 16px; background: radial-gradient(ellipse at 85% 10%, rgba(130,208,248,.22), transparent 52%), rgba(255,253,249,.88); box-shadow: 0 10px 26px rgba(90,80,68,.09), inset 0 1px 0 #fff; backdrop-filter: blur(12px) saturate(1.08); }
+.language-settings-heading { display:flex; align-items:center; gap:10px; margin-bottom:13px; color:#0284c7; }
+.language-settings-heading h3 { margin:0; color:#075985; font-size:15px; line-height:1.5; overflow-wrap:anywhere; }
+.language-settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.language-settings-pill { min-width:0; min-height:42px; padding:9px 10px; border:1px solid rgba(125,211,252,.72); border-radius:999px; background:rgba(255,255,255,.72); color:#075985; font:inherit; font-size:14px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; cursor:pointer; transition:transform .18s,background .18s,box-shadow .18s; }
+.language-settings-pill:active { transform:scale(.96); }
+.language-settings-pill.is-selected { border-color:#38bdf8; background:linear-gradient(135deg,rgba(186,230,253,.86),rgba(204,251,241,.9)); box-shadow:0 0 0 2px rgba(56,189,248,.18),0 5px 18px rgba(14,165,233,.2); color:#075985; }
+
 .my-page-view::before,
 .my-page-view::after {
   position: absolute;

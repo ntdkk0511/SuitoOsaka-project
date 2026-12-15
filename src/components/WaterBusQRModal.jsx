@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 const scannerError = error => {
   if (!window.isSecureContext) return 'QRスキャンにはHTTPS接続が必要です（localhostを除く）。';
@@ -10,6 +11,7 @@ const scannerError = error => {
 };
 
 export default function WaterBusQRModal({ isOpen, onClose, onStartCruise }) {
+  const { t } = useTranslation();
   const [active, setActive] = useState(false);
   const [error, setError] = useState('');
   const [isBoardingComplete, setIsBoardingComplete] = useState(false);
@@ -86,7 +88,7 @@ export default function WaterBusQRModal({ isOpen, onClose, onStartCruise }) {
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="水上バスチェックイン" className="waterbus-checkin-overlay">
+    <div role="dialog" aria-modal="true" aria-label={t('水上バスチェックイン')} className="waterbus-checkin-overlay">
       <section className={`waterbus-checkin-card${isBoardingComplete ? ' boarding-complete' : ''}`}>
         <svg className="waterbus-waves waterbus-wave-back" viewBox="0 0 2400 260" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 96 C150 82 250 112 400 96 S650 82 800 96 1050 112 1200 94 V260 H0Z" />
@@ -97,32 +99,32 @@ export default function WaterBusQRModal({ isOpen, onClose, onStartCruise }) {
           <path d="M0 116 C130 106 250 128 390 116 S650 103 790 116 1040 130 1200 114 V260 H0Z" transform="translate(1200 0)" />
         </svg>
 
-        {!isBoardingComplete && <button className="waterbus-checkin-close" type="button" onClick={() => onCloseRef.current?.()} aria-label="閉じる">×</button>}
+        {!isBoardingComplete && <button className="waterbus-checkin-close" type="button" onClick={() => onCloseRef.current?.()} aria-label={t('閉じる')}>×</button>}
         <div className={`waterbus-boarding-ui${isBoardingComplete ? ' boarding-ui-exit' : ''}`} aria-hidden={isBoardingComplete}>
           <header className="waterbus-checkin-heading">
-            <span>大阪水上バス</span>
+            <span>{t('大阪水上バス')}</span>
             <h2>AQUALINER</h2>
           </header>
           <div className={`waterbus-finder${active ? ' finder-active' : ''}`}>
             <div className="waterbus-finder-corners" aria-hidden="true"><i /><i /><i /><i /></div>
-            {active ? <div id="qr-reader" className="waterbus-camera-view" /> : <div className="waterbus-finder-placeholder"><svg className="waterbus-qr-glyph" viewBox="0 0 64 64" aria-hidden="true"><path d="M5 5h20v20H5zM10 10v10h10V10zM39 5h20v20H39zM44 10v10h10V10zM5 39h20v20H5zM10 44v10h10V44zM33 5h4v8h-4zM29 17h8v4h-8zM33 25h4v8h-4zM29 33h8v4h-8zM41 33h6v6h-6zM51 31h8v4h-8zM29 41h4v8h-4zM37 43h8v4h-8zM49 41h4v8h-4zM33 53h8v4h-8zM45 51h4v8h-4zM53 53h6v6h-6z" fill="currentColor" fillRule="evenodd" /></svg><span>乗船券のQRコードを読み込む</span></div>}
+            {active ? <div id="qr-reader" className="waterbus-camera-view" /> : <div className="waterbus-finder-placeholder"><svg className="waterbus-qr-glyph" viewBox="0 0 64 64" aria-hidden="true"><path d="M5 5h20v20H5zM10 10v10h10V10zM39 5h20v20H39zM44 10v10h10V10zM5 39h20v20H5zM10 44v10h10V44zM33 5h4v8h-4zM29 17h8v4h-8zM33 25h4v8h-4zM29 33h8v4h-8zM41 33h6v6h-6zM51 31h8v4h-8zM29 41h4v8h-4zM37 43h8v4h-8zM49 41h4v8h-4zM33 53h8v4h-8zM45 51h4v8h-4zM53 53h6v6h-6z" fill="currentColor" fillRule="evenodd" /></svg><span>{t('乗船券のQRコードを読み込む')}</span></div>}
             {active && <div className="waterbus-scan-line" aria-hidden="true" />}
           </div>
-          {error && <p className="waterbus-checkin-error" role="alert">{error}</p>}
+          {error && <p className="waterbus-checkin-error" role="alert">{t(error)}</p>}
           <div className="waterbus-checkin-actions">
             {active ? (
-              <button type="button" className="waterbus-primary-button" onClick={() => setActive(false)}>カメラを閉じる</button>
+              <button type="button" className="waterbus-primary-button" onClick={() => setActive(false)}>{t('カメラを閉じる')}</button>
             ) : (
-              <button type="button" className="waterbus-primary-button" onClick={begin}>カメラでQRスキャンを開始</button>
+              <button type="button" className="waterbus-primary-button" onClick={begin}>{t('カメラでQRスキャンを開始')}</button>
             )}
-            <button type="button" className="waterbus-test-button" onClick={completeBoarding}>【テスト用】ワンタップで乗船</button>
+            <button type="button" className="waterbus-test-button" onClick={completeBoarding}>{t('【テスト用】ワンタップで乗船')}</button>
           </div>
         </div>
 
         {isBoardingComplete && (
           <div className="waterbus-arrival-scene" aria-live="polite">
-            <h2 className="waterbus-complete-title">乗船完了！</h2>
-            <p>水都大阪の水辺へ出発します</p>
+            <h2 className="waterbus-complete-title">{t('乗船完了！')}</h2>
+            <p>{t('水都大阪の水辺へ出発します')}</p>
             <div className="waterbus-sail-lane">
               {!boatImageFailed ? (
                 <img className="waterbus-boat" src="/images/aqualiner.png" alt="水上バス AQUALINER" onError={() => setBoatImageFailed(true)} />

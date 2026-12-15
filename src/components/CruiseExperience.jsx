@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
+import { playShutterSound } from '../utils/shutterSound.js';
 
 export const PRESENT_MODEL_URL = '/models/present.glb';
 
@@ -99,6 +101,7 @@ const drawVideoCover = (ctx, video, outW, outH) => {
 };
 
 export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null, approachSpot = null, onOpenQuiz, onDismissApproach }) {
+  const { t } = useTranslation();
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
@@ -110,6 +113,7 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
+  const [captureFeedback, setCaptureFeedback] = useState(false);
 
   const arCanvasRef = useRef(null);
   const arRendererRef = useRef(null);
@@ -442,7 +446,8 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
     if (arEnabledRef.current) {
       const canvas = document.createElement('canvas');
       if (!composeCameraFrame(canvas)) { setError('写真を保存できませんでした。'); return; }
-      canvas.toBlob(blob => { if (blob) { emitMemory(blob, 'photo'); if (mountedRef.current) setError(''); } }, 'image/jpeg', 0.98);
+      playShutterSound();
+      canvas.toBlob(blob => { if (blob) { emitMemory(blob, 'photo'); if (mountedRef.current) { setError(''); setCaptureFeedback(true); window.setTimeout(() => setCaptureFeedback(false), 1050); } } }, 'image/jpeg', 0.98);
       return;
     }
     const canvas = document.createElement('canvas');
@@ -450,7 +455,8 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
     const ctx = canvas.getContext('2d');
     if (!ctx) { setError('写真を保存できませんでした。'); return; }
     ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob(blob => { if (blob) { emitMemory(blob, 'photo'); if (mountedRef.current) setError(''); } }, 'image/jpeg', 0.95);
+    playShutterSound();
+    canvas.toBlob(blob => { if (blob) { emitMemory(blob, 'photo'); if (mountedRef.current) { setError(''); setCaptureFeedback(true); window.setTimeout(() => setCaptureFeedback(false), 1050); } } }, 'image/jpeg', 0.95);
   };
 
   const startRecording = () => {
@@ -516,6 +522,7 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
 
   return (
       <div role="dialog" aria-modal="true" className="cruise-camera-overlay">
+      {captureFeedback && <div className="camera-capture-flash" aria-hidden="true"/>}
       <video ref={videoRef} autoPlay playsInline muted className="cruise-camera-video" />
       {arEnabled && (
         <canvas
@@ -535,9 +542,9 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
         {approachSpot && (
           <div className="cruise-camera-approach" role="status">
             <button type="button" className="cruise-camera-approach-open" onClick={() => onOpenQuiz?.(approachSpot)}>
-              <span aria-hidden="true">✨</span> {approachSpot.name}エリアに接近中！ <span className="cruise-camera-approach-cta">クイズに挑戦 →</span>
+              <span aria-hidden="true">✨</span> {t(approachSpot.name)}{t('エリアに接近中！')} <span className="cruise-camera-approach-cta">{t('クイズに挑戦')} →</span>
             </button>
-            {onDismissApproach && <button type="button" className="cruise-camera-approach-close" aria-label="通知を閉じる" onClick={() => onDismissApproach(approachSpot.id)}>×</button>}
+            {onDismissApproach && <button type="button" className="cruise-camera-approach-close" aria-label={t('通知を閉じる')} onClick={() => onDismissApproach(approachSpot.id)}>×</button>}
           </div>
         )}
         {recording && (
@@ -547,34 +554,34 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
             <span className="cruise-camera-timer">{formatDuration(elapsedSeconds)}</span>
           </div>
         )}
-        {!ready && !error && <p className="cruise-camera-status">カメラを起動しています…</p>}
-        {error && <p className="cruise-camera-error" role="alert">{error}</p>}
+        {!ready && !error && <p className="cruise-camera-status">{t('カメラを起動しています…')}</p>}
+        {error && <p className="cruise-camera-error" role="alert">{t(error)}</p>}
       </div>
-      <p className="cruise-camera-spot">{spot?.name || '水上バスクルーズ'}</p>
+      <p className="cruise-camera-spot">{t(spot?.name || '水上バスクルーズ')}</p>
       <div className="cruise-camera-bottom">
-        <div className="cruise-camera-modes" role="tablist" aria-label="撮影モード">
-          <button type="button" role="tab" aria-selected={mode === 'photo'} className={`cruise-camera-mode${mode === 'photo' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('photo')}>写真</button>
-          <button type="button" role="tab" aria-selected={mode === 'video'} className={`cruise-camera-mode${mode === 'video' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('video')}>動画</button>
+        <div className="cruise-camera-modes" role="tablist" aria-label={t('撮影モード')}>
+          <button type="button" role="tab" aria-selected={mode === 'photo'} className={`cruise-camera-mode${mode === 'photo' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('photo')}>{t('写真')}</button>
+          <button type="button" role="tab" aria-selected={mode === 'video'} className={`cruise-camera-mode${mode === 'video' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('video')}>{t('動画')}</button>
         </div>
         <div className="cruise-camera-controls">
-          <button type="button" className={`cruise-camera-ar-toggle${arEnabled ? ' is-active' : ''}`} aria-label="AR" aria-pressed={arEnabled} title="ARマスコット" onClick={toggleARMascot}>AR</button>
-          <button type="button" className={`cruise-camera-shutter${recording ? ' is-recording' : ''}${mode === 'video' ? ' is-video' : ''}`} aria-label={recording ? '録画停止' : mode === 'video' ? '録画開始' : '撮影する'} disabled={!ready} onClick={shutterAction}>
+          <button type="button" className={`cruise-camera-ar-toggle${arEnabled ? ' is-active' : ''}`} aria-label="AR" aria-pressed={arEnabled} title={t('ARマスコット')} onClick={toggleARMascot}>AR</button>
+          <button type="button" className={`cruise-camera-shutter${recording ? ' is-recording' : ''}${mode === 'video' ? ' is-video' : ''}`} aria-label={recording ? t('録画停止') : mode === 'video' ? t('録画開始') : t('撮影する')} disabled={!ready} onClick={shutterAction}>
             <span className="cruise-camera-shutter-core" aria-hidden="true" />
           </button>
-          <button type="button" className="cruise-camera-close" aria-label="閉じる" onClick={handleClose}>×</button>
+          <button type="button" className="cruise-camera-close" aria-label={t('閉じる')} onClick={handleClose}>×</button>
         </div>
       </div>
       {arEnabled && (
         <div className="cruise-ar-panel">
           <label className="cruise-ar-control cruise-ar-size-control">
-            <span>大きさ</span>
+            <span>{t('大きさ')}</span>
             <input type="range" min={AR_MIN_SCALE} max={AR_MAX_SCALE} step={AR_SCALE_STEP} value={arScale} onChange={(event) => updateARScale(event.target.value)} />
           </label>
           <label className="cruise-ar-control cruise-ar-rotation-control">
-            <span>向き</span>
+            <span>{t('向き')}</span>
             <input type="range" min={-180} max={180} step={1} value={arRotation} onChange={(event) => updateARRotation(event.target.value)} />
           </label>
-          {arError && <p className="cruise-ar-error" role="alert">{arError}</p>}
+          {arError && <p className="cruise-ar-error" role="alert">{t(arError)}</p>}
         </div>
       )}
     </div>
@@ -621,6 +628,7 @@ function createProceduralPresent() {
 }
 
 function PresentBox3D({ onOpened }) {
+  const { t } = useTranslation();
   const containerRef = useRef(null);
   const onOpenedRef = useRef(onOpened);
   const burstRef = useRef(false);
@@ -770,17 +778,19 @@ function PresentBox3D({ onOpened }) {
     setTapping(true);
   };
 
-  return <div className="cruise-present-stage" role="button" tabIndex={0} aria-label="プレゼントを開ける" onClick={handleTap} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleTap(); } }}><div ref={containerRef} className="cruise-present-canvas" /><p className="cruise-present-hint" style={{ opacity: tapping ? 0 : 1 }}>タップしてプレゼントを開ける ✨</p></div>;
+  return <div className="cruise-present-stage" role="button" tabIndex={0} aria-label={t('プレゼントを開ける')} onClick={handleTap} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleTap(); } }}><div ref={containerRef} className="cruise-present-canvas" /><p className="cruise-present-hint" style={{ opacity: tapping ? 0 : 1 }}>{t('タップしてプレゼントを開ける')} ✨</p></div>;
 }
 
 export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
+  const { language, t } = useTranslation();
   const canvasRef = useRef(null), videoRef = useRef(null), registeredRef = useRef(false);
   const urlRef = useRef(''), digestPromiseRef = useRef(null);
   const [busy, setBusy] = useState(false), [url, setUrl] = useState(''), [error, setError] = useState(''), [step, setStep] = useState('present');
   const photos = memories.filter(memory => memory.type === 'photo');
   const videos = memories.filter(memory => memory.type === 'video');
   const today = new Date();
-  const dateLabel = today.toLocaleDateString('ja-JP');
+  const localeByLanguage = { ja: 'ja-JP', en: 'en-US', zh: 'zh-CN', ko: 'ko-KR' };
+  const dateLabel = today.toLocaleDateString(localeByLanguage[language] || 'ja-JP');
   const steps = ['present', 'card', 'media'];
   const stepIndex = steps.indexOf(step);
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
@@ -869,9 +879,9 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
     <div role="dialog" aria-modal="true" className="aquatic-modal-overlay" style={{ zIndex: 12000, padding: 12, alignItems: 'center' }}>
       <section className="aquatic-modal-content cruise-gift-modal" style={{ width: 'min(500px, 100%)', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', boxSizing: 'border-box', padding: '18px 16px 16px', textAlign: 'left' }}>
         <header className="cruise-gift-head">
-          <p className="cruise-gift-eyebrow">DISEMBARK COMPLETE</p>
-          <h2 className="cruise-gift-title">乗船記念プレゼント</h2>
-          <div className="cruise-gift-steps" aria-label={`ステップ ${stepIndex + 1} / ${steps.length}`}>
+          <p className="cruise-gift-eyebrow">{t('DISEMBARK COMPLETE')}</p>
+          <h2 className="cruise-gift-title">{t('乗船記念プレゼント')}</h2>
+          <div className="cruise-gift-steps" aria-label={`${t('ステップ')} ${stepIndex + 1} / ${steps.length}`}>
             {steps.map((key, index) => <span key={key} className={`cruise-gift-dot${index < stepIndex ? ' done' : ''}${step === key ? ' active' : ''}`} aria-hidden="true" />)}
           </div>
         </header>
@@ -884,7 +894,7 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
         {step === 'card' && (
           <div className="cruise-present-reveal cruise-card-step">
             <article className="cruise-gift-card">
-              <span className="cruise-gift-card-tag">水上バス限定</span>
+              <span className="cruise-gift-card-tag">{t('水上バス限定')}</span>
               <span className="cruise-gift-card-emblem" aria-hidden="true">
                 <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#1B5E7A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 15.5h18l-2.1 4.2H5.1L3 15.5Z" />
@@ -894,25 +904,25 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
                   <path d="M3 19.7c1.6 1 3.2 1 4.8 0 1.6 1 3.2 1 4.8 0 1.6 1 3.2 1 4.8 0 1 0 2 0 2.6-.3" />
                 </svg>
               </span>
-              <h3>大阪水上バス限定記念カード</h3>
-              <p>水都大阪の水辺を巡った記念</p>
+              <h3>{t('大阪水上バス限定記念カード')}</h3>
+              <p>{t('水都大阪の水辺を巡った記念')}</p>
               <span className="cruise-gift-card-date">{dateLabel}</span>
             </article>
-            <div className="cruise-registered-badge" role="status">図鑑に登録されました！</div>
+            <div className="cruise-registered-badge" role="status">{t('図鑑に登録されました！')}</div>
             <div className="cruise-card-actions">
-              <button type="button" onClick={saveCard} className="cruise-btn-secondary">限定カードを保存</button>
-              <button type="button" onClick={() => setStep('media')} className="cruise-btn-primary">次へ →</button>
+              <button type="button" onClick={saveCard} className="cruise-btn-secondary">{t('限定カードを保存')}</button>
+              <button type="button" onClick={() => setStep('media')} className="cruise-btn-primary">{t('次へ')} →</button>
             </div>
           </div>
         )}
         {step === 'media' && (
           <div className="cruise-present-reveal cruise-media-step">
             <section className="cruise-media-panel">
-              <h3>ダイジェスト動画</h3>
-              <p className="cruise-media-sub">今回のクルーズの思い出を1本の動画にまとめました</p>
+              <h3>{t('ダイジェスト動画')}</h3>
+              <p className="cruise-media-sub">{t('今回のクルーズの思い出を1本の動画にまとめました')}</p>
               {url && <video ref={videoRef} src={url} controls playsInline className="cruise-digest-preview" />}
-              {busy && !url && <p className="cruise-media-preparing" role="status">ダイジェスト動画を準備しています…</p>}
-              {error && <p role="alert" className="cruise-media-error">{error}</p>}
+              {busy && !url && <p className="cruise-media-preparing" role="status">{t('ダイジェスト動画を準備しています…')}</p>}
+              {error && <p role="alert" className="cruise-media-error">{t(error)}</p>}
               <div className="cruise-media-actions">
                 <button type="button" onClick={downloadDigest} className="cruise-btn-primary" style={{ gap: 8 }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -920,43 +930,43 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
                     <path d="m7 10 5 5 5-5" />
                     <path d="M5 21h14" />
                   </svg>
-                  <span>動画をダウンロード</span>
+                  <span>{t('動画をダウンロード')}</span>
                 </button>
               </div>
             </section>
             <section className="cruise-media-panel">
-              <h3>撮影した写真 <span className="cruise-media-count">{photos.length}枚</span></h3>
+              <h3>{t('撮影した写真')} <span className="cruise-media-count">{photos.length}{t('枚')}</span></h3>
               {photos.length ? (
                 <>
                   <div className="cruise-photo-grid">
                     {photos.map((photo, index) => (
                       <figure key={photo.id} className="cruise-photo-thumb">
-                        <img src={photo.url} alt={`${photo.spot} ${index + 1}`} />
-                        <button type="button" onClick={() => triggerDownload(photo.url, `suito-cruise-photo-${index + 1}.jpg`)}>保存</button>
+                        <img src={photo.url} alt={`${t(photo.spot)} ${index + 1}`} />
+                        <button type="button" onClick={() => triggerDownload(photo.url, `suito-cruise-photo-${index + 1}.jpg`)}>{t('保存')}</button>
                       </figure>
                     ))}
                   </div>
-                  <button type="button" onClick={downloadAllPhotos} className="cruise-btn-secondary cruise-btn-block">すべての写真をダウンロード</button>
+                  <button type="button" onClick={downloadAllPhotos} className="cruise-btn-secondary cruise-btn-block">{t('すべての写真をダウンロード')}</button>
                 </>
-              ) : <p className="cruise-media-empty">今回の乗船では写真の撮影が<br />ありませんでした。</p>}
+              ) : <p className="cruise-media-empty">{t('今回の乗船では写真の撮影が')}<br />{t('ありませんでした。')}</p>}
             </section>
             <section className="cruise-media-panel">
-              <h3>撮影した動画 <span className="cruise-media-count">{videos.length}本</span></h3>
+              <h3>{t('撮影した動画')} <span className="cruise-media-count">{videos.length}{t('本')}</span></h3>
               {videos.length ? (
                 <>
                   <div className="cruise-video-grid">
                     {videos.map((video, index) => (
                       <figure key={video.id} className="cruise-video-thumb">
                         <video src={video.url} controls playsInline preload="metadata" />
-                        <button type="button" onClick={() => triggerDownload(video.url, `suito-cruise-video-${index + 1}.${videoExtension(video)}`)}>保存</button>
+                        <button type="button" onClick={() => triggerDownload(video.url, `suito-cruise-video-${index + 1}.${videoExtension(video)}`)}>{t('保存')}</button>
                       </figure>
                     ))}
                   </div>
-                  <button type="button" onClick={downloadAllVideos} className="cruise-btn-secondary cruise-btn-block">すべての動画をダウンロード</button>
+                  <button type="button" onClick={downloadAllVideos} className="cruise-btn-secondary cruise-btn-block">{t('すべての動画をダウンロード')}</button>
                 </>
-              ) : <p className="cruise-media-empty">今回の乗船では動画の撮影が<br />ありませんでした。</p>}
+              ) : <p className="cruise-media-empty">{t('今回の乗船では動画の撮影が')}<br />{t('ありませんでした。')}</p>}
             </section>
-            <button type="button" onClick={onClose} className="cruise-btn-primary cruise-btn-complete">戻る</button>
+            <button type="button" onClick={onClose} className="cruise-btn-primary cruise-btn-complete">{t('戻る')}</button>
           </div>
         )}
       </section>

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './LiquidGlassDock.css';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 const tabs = [
   { id: 'map', label: 'マップ' },
@@ -58,6 +59,7 @@ function compile(gl, type, source) {
 }
 
 function LiquidGlassDock({ activeTab, setActiveTab }) {
+  const { t } = useTranslation();
   const rootRef = useRef(null); const canvasRef = useRef(null); const glState = useRef(null);
   const pointerX = useRef(null); const raf = useRef(0); const [webglReady, setWebglReady] = useState(false);
 
@@ -134,7 +136,7 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
 
   return <nav ref={rootRef} className={`bottom-tab-bar liquid-glass-dock${webglReady ? ' has-webgl' : ''}`} aria-label="メインナビゲーション" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <canvas ref={canvasRef} className="liquid-dock-canvas" aria-hidden="true" />
-    {tabs.map((tab) => <button key={tab.id} type="button" className={`bottom-tab liquid-dock-tab${activeTab === tab.id ? ' is-active' : ''}`} aria-current={activeTab === tab.id ? 'page' : undefined} aria-label={tab.label} onClick={() => setActiveTab(tab.id)}>
+    {tabs.map((tab) => <button key={tab.id} type="button" className={`bottom-tab liquid-dock-tab${activeTab === tab.id ? ' is-active' : ''}`} aria-current={activeTab === tab.id ? 'page' : undefined} aria-label={t(tab.label)} onClick={() => setActiveTab(tab.id)}>
       <DockIcon id={tab.id} />
     </button>)}
   </nav>;

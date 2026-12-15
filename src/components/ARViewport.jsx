@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 export default function ARViewport({
   currentSpot,
@@ -8,6 +9,7 @@ export default function ARViewport({
   onClose,
   onCloseSuccess
 }) {
+  const { t } = useTranslation();
   return (
     <div className="ar-viewport-fullscreen">
       <div className={`ar-flash-overlay ${isFlash ? 'active' : ''}`}></div>
@@ -15,7 +17,7 @@ export default function ARViewport({
       <div className="ar-frame-corners"></div>
 
       <div className="ar-top-overlay">
-        <div className="ar-spot-title">【時空同期中】{currentSpot.name}</div>
+        <div className="ar-spot-title">{t('【時空同期中】')} {t(currentSpot.name)}</div>
         <div className="ar-status-pill">● VPS ONLINE</div>
       </div>
 
@@ -24,12 +26,12 @@ export default function ARViewport({
         <div className="hologram-monument">
           <span className="hologram-icon">🏙️</span>
           <p className="hologram-text">HISTORICAL WATER FRONT</p>
-          <span className="hologram-year">ー 大正・昭和初期の風景 ー</span>
+          <span className="hologram-year">{t('ー 大正・昭和初期の風景 ー')}</span>
         </div>
       </div>
 
       <div className="ar-bottom-controls">
-        <button className="ar-btn-close" onClick={onClose}>✕ 閉じる</button>
+        <button className="ar-btn-close" onClick={onClose}>✕ {t('閉じる')}</button>
         <div className="ar-shutter-outer">
           <button className="ar-shutter-inner" onClick={onShutter}></button>
         </div>
@@ -40,13 +42,13 @@ export default function ARViewport({
         <div className="ar-success-overlay">
           <div className="ar-success-modal">
             <span className="holo-badge">SYNC COMPLETE</span>
-            <h2>時空データの回収成功！</h2>
+            <h2>{t('時空データの回収成功！')}</h2>
             <p className="holo-reward-desc">
-              {currentSpot.name} の歴史的風景キャプチャを完了し、タイムウォーターサーバーへの同期が承認されました。
+              {t(currentSpot.name)} {t('の歴史的風景キャプチャを完了し、タイムウォーターサーバーへの同期が承認されました。')}
             </p>
             <div className="holo-score-up">+100 pt</div>
             <button className="holo-close-btn" onClick={onCloseSuccess}>
-              タイムラインを戻す
+              {t('タイムラインを戻す')}
             </button>
           </div>
         </div>
