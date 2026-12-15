@@ -284,7 +284,7 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
                 <button type="button" aria-label="Next card" title="Next card" onClick={() => move(1)}><ActionIcon type="right" /></button>
               </div>
             </div>
-            <p>タップで裏返す・左右にスワイプしてカードを切り替える</p>
+            <p>タップで裏返す<br/>左右にスワイプしてカードを切り替える</p>
             <div className="ency-actions">
               <button type="button" aria-label="Save card image" title="Save card image" onClick={save}><ActionIcon type="save" /></button>
               <button type="button" aria-label="Share card" title="Share card" onClick={share}><ActionIcon type="share" /></button>
