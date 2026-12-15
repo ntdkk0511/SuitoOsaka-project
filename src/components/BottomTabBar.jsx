@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 const tabs = [
   { id: 'map', label: 'マップ', icon: '/icons/3-1.png' },
@@ -12,8 +13,9 @@ const tabs = [
 const spring = { type: 'spring', stiffness: 420, damping: 32, mass: 0.75 };
 
 export function BottomTabBar({ activeTab, setActiveTab }) {
+  const { t } = useTranslation();
   return (
-    <nav className="bottom-tab-bar" aria-label="メインナビゲーション">
+    <nav className="bottom-tab-bar" aria-label={t('メインナビゲーション')}>
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
@@ -27,7 +29,7 @@ export function BottomTabBar({ activeTab, setActiveTab }) {
                 <path d="M5 28c0-6.1 4.9-11 11-11s11 4.9 11 11" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
               </motion.svg>
             )}
-            <span className="bottom-tab-label">{tab.label}</span>
+            <span className="bottom-tab-label">{t(tab.label)}</span>
             {isActive && <motion.span className="tab-ripple" initial={{ scale: 0.35, opacity: 0.5 }} animate={{ scale: 1.65, opacity: 0 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }} />}
           </button>
         );

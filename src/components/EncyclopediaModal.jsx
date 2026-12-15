@@ -86,7 +86,12 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
     setFlipped(false);
   };
 
-  const text = `${selected?.name || ''}\n${selected?.edoName || ''}\n${selected?.desc || ''}\n豆知識: ${selected?.trivia || ''}\n入手日: ${obtainedCards[selected?.id]?.obtainedAt || '記録なし'}\n${location.href}`;
+  const localizedName = selected ? t(selected.name) : '';
+  const localizedEdoName = selected ? t(selected.edoName || '') : '';
+  const localizedDescription = selected ? t(selected.desc || '') : '';
+  const localizedTrivia = selected ? t(selected.trivia || '') : '';
+  const acquiredDate = obtainedCards[selected?.id]?.obtainedAt || t('記録なし');
+  const text = `${localizedName}\n${localizedEdoName}\n${localizedDescription}\n${t('豆知識')}: ${localizedTrivia}\n${t('入手日')}: ${acquiredDate}\n${location.href}`;
 
   const makeImage = async () => {
     await document.fonts?.ready;
@@ -102,14 +107,14 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
     ctx.fillStyle = '#174b5a';
     ctx.textAlign = 'center';
     ctx.font = 'bold 44px "Noto Sans JP", sans-serif';
-    ctx.fillText(selected.name, 450, 100);
+    ctx.fillText(localizedName, 450, 100);
 
     let y = 170;
     const paragraphs = [
-      `別名：${selected.edoName || '—'}`,
-      `解説：${selected.desc || '—'}`,
-      `豆知識：${selected.trivia || '—'}`,
-      `入手日：${obtainedCards[selected.id]?.obtainedAt || '記録なし'}`
+      `${t('別名')}：${localizedEdoName || '—'}`,
+      `${t('解説')}：${localizedDescription || '—'}`,
+      `${t('豆知識')}：${localizedTrivia || '—'}`,
+      `${t('入手日')}：${obtainedCards[selected.id]?.obtainedAt || t('記録なし')}`
     ];
 
     ctx.textAlign = 'left';
@@ -175,9 +180,9 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
     }
     try {
       await navigator.clipboard.writeText(text);
-      alert('カードの解説とURLをコピーしました。LINEなどに貼り付けて共有できます。');
+      alert(t('カードの解説とURLをコピーしました。LINEなどに貼り付けて共有できます。'));
     } catch {
-      window.prompt('LINEなどにコピーして共有してください', text);
+      window.prompt(t('LINEなどにコピーして共有してください'), text);
     }
   };
 
@@ -228,12 +233,12 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
         <div className="ency-detail">
           <div className="ency-detail-panel">
             <div className="ency-detail-head">
-              <button type="button" aria-label="Back to card list" title="Back to card list" onClick={() => setSelectedId(null)}><ActionIcon type="back" /></button>
+              <button type="button" aria-label={t('カード一覧に戻る')} title={t('カード一覧に戻る')} onClick={() => setSelectedId(null)}><ActionIcon type="back" /></button>
               <span>{index + 1} / {owned.length}</span>
             </div>
             <div className="ency-card-row">
               <div className="ency-nav">
-                <button type="button" aria-label="Previous card" title="Previous card" onClick={() => move(-1)}><ActionIcon type="left" /></button>
+                <button type="button" aria-label={t('前のカード')} title={t('前のカード')} onClick={() => move(-1)}><ActionIcon type="left" /></button>
               </div>
               <div
                 className="ency-card-perspective"
@@ -283,13 +288,13 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
                 </div>
               </div>
               <div className="ency-nav">
-                <button type="button" aria-label="Next card" title="Next card" onClick={() => move(1)}><ActionIcon type="right" /></button>
+              <button type="button" aria-label={t('次のカード')} title={t('次のカード')} onClick={() => move(1)}><ActionIcon type="right" /></button>
               </div>
             </div>
             <p>{t('タップで裏返す')}<br/>{t('左右にスワイプしてカードを切り替える')}</p>
             <div className="ency-actions">
-              <button type="button" aria-label="Save card image" title="Save card image" onClick={save}><ActionIcon type="save" /></button>
-              <button type="button" aria-label="Share card" title="Share card" onClick={share}><ActionIcon type="share" /></button>
+              <button type="button" aria-label={t('カード画像を保存')} title={t('カード画像を保存')} onClick={save}><ActionIcon type="save" /></button>
+              <button type="button" aria-label={t('カードを共有')} title={t('カードを共有')} onClick={share}><ActionIcon type="share" /></button>
             </div>
           </div>
         </div>

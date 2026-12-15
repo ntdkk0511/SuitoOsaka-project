@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 const MEDAL_PALETTES = {
   1: { edge: '#b97812', light: '#fff2a8', mid: '#efbd42', shade: '#bd7815', ring: '#fff8d8', ink: '#76501b' },
@@ -18,12 +19,13 @@ function makeRosettePath() {
 const ROSETTE_PATH = makeRosettePath();
 
 export default function RankRosette({ rank }) {
+  const { t } = useTranslation();
   const palette = MEDAL_PALETTES[rank];
   const gradientId = `rank-rosette-${rank}`;
   const faceId = `rank-face-${rank}`;
 
   return (
-    <svg className="rank-rosette-svg" viewBox="0 0 80 80" role="img" aria-label={`${rank}位`}>
+    <svg className="rank-rosette-svg" viewBox="0 0 80 80" role="img" aria-label={`${rank}${t('位')}`}>
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={palette.light} />

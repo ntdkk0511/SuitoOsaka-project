@@ -134,7 +134,7 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
   const onPointerMove = (event) => { if (event.buttons || event.pointerType === 'touch') pointerX.current = event.clientX - event.currentTarget.getBoundingClientRect().left; };
   const onPointerUp = () => { pointerX.current = null; };
 
-  return <nav ref={rootRef} className={`bottom-tab-bar liquid-glass-dock${webglReady ? ' has-webgl' : ''}`} aria-label="メインナビゲーション" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+  return <nav ref={rootRef} className={`bottom-tab-bar liquid-glass-dock${webglReady ? ' has-webgl' : ''}`} aria-label={t('メインナビゲーション')} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <canvas ref={canvasRef} className="liquid-dock-canvas" aria-hidden="true" />
     {tabs.map((tab) => <button key={tab.id} type="button" className={`bottom-tab liquid-dock-tab${activeTab === tab.id ? ' is-active' : ''}`} aria-current={activeTab === tab.id ? 'page' : undefined} aria-label={t(tab.label)} onClick={() => setActiveTab(tab.id)}>
       <DockIcon id={tab.id} />

@@ -29,8 +29,8 @@ export default function MyPageView({ userName, setUserName, userScore, userPoint
     event.preventDefault();
     if (isSaving || !validName(nickname) || cleanName(nickname) === userName) return;
     setIsSaving(true);
-    try { await setUserName(cleanName(nickname)); setEditing(false); setNotice(t('ユーザー名を更新しました')); }
-    catch { setNotice(t('更新に失敗しました。時間をおいて再度お試しください')); }
+    try { await setUserName(cleanName(nickname)); setEditing(false); setNotice('ユーザー名を更新しました'); }
+    catch { setNotice('更新に失敗しました。時間をおいて再度お試しください'); }
     finally { setIsSaving(false); }
   };
 
@@ -40,7 +40,7 @@ export default function MyPageView({ userName, setUserName, userScore, userPoint
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 18 }}>
       {[[t('スコア'), userScore, 'pt'], [t('ポイント'), userPoints, 'pt'], [t('歩数'), steps, '歩']].map(([label, value, unit]) => <div key={label} style={{ minWidth: 0, padding: '13px 8px', background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', borderRadius: 14, textAlign: 'center' }}><div style={{ color: '#64748b', fontSize: 11, fontWeight: 700 }}>{label}</div><div style={{ marginTop: 4, color: '#075985', fontSize: 20, fontWeight: 800 }}>{value}<small> {unit}</small></div></div>)}
     </div>
-    <aside aria-label="スコアとポイントのルール" style={{ padding: 16, marginBottom: 16, background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 14, color: '#334155', fontSize: 13, lineHeight: 1.75 }}>
+    <aside aria-label={t('スコアとポイントのルール')} style={{ padding: 16, marginBottom: 16, background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 14, color: '#334155', fontSize: 13, lineHeight: 1.75 }}>
       <h3 style={{ margin: '0 0 6px', color: '#075985', fontSize: 15 }}>{t('スコア・ポイントのルール')}</h3>
       <p style={{ margin: 0 }}>{t('クイズに正解でスコアが通常100、')}<br/>{t('バディ状態では150加算(1日1回上限)')}<br/>{t('歩数は10歩ごとに通常1、バディ状態では5スコア加算')}</p>
       <p style={{ margin: '6px 0 0' }}>{t('スコアが100増えるごとに10ポイント獲得可能')}<br/>{t('ポイントはクーポンの交換に使えるよ！')}</p>
@@ -66,7 +66,7 @@ export default function MyPageView({ userName, setUserName, userScore, userPoint
     </div> : <div style={{ padding: 18, background: '#fff', border: '1px solid #dbeafe', borderRadius: 18 }}>
       <h3 style={{ margin: '0 0 8px', color: '#075985' }}>{t('アカウント')}</h3>
       {!editing ? <><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><p style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#0c4a6e' }}>{userName}</p><button type="button" aria-label={t('ユーザー名を編集')} title={t('編集')} onClick={() => { setNickname(userName); setEditing(true); }} style={{ border: '1px solid #dbeafe', borderRadius: 9, background: '#f8fafc', color: '#0369a1', padding: '7px 10px', cursor: 'pointer' }}><svg className="edit-pencil-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m13.8 3.2 3 3-9.7 9.7-4 .9.9-4zM12 5l3 3"/></svg>{t('編集')}</button></div><p style={{ color: '#047857', fontWeight: 700 }}>{t('連携済み')}（ID: {user?.userId || t('設定済み')}）</p></> : <form onSubmit={saveNickname} style={{ display: 'grid', gap: 10 }}><label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>{t('ユーザー名（2〜15文字）')}<input autoFocus style={inputStyle} value={nickname} onChange={e => setNickname(e.target.value)} maxLength={30} /></label>{nickname && !validName(nickname) && <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: 13 }}>{t('2〜15文字で入力してください。記号、制御文字、連続した空白は使用できません。')}</p>}<div style={{ display: 'flex', gap: 8 }}><button type="submit" disabled={isSaving || !validName(nickname) || cleanName(nickname) === userName} style={{ ...buttonStyle, opacity: isSaving || !validName(nickname) || cleanName(nickname) === userName ? .5 : 1 }}>{isSaving ? t('保存中…') : t('保存')}</button><button type="button" disabled={isSaving} onClick={() => { setNickname(userName); setEditing(false); }} style={{ ...buttonStyle, background: '#e2e8f0', color: '#334155' }}>{t('キャンセル')}</button></div></form>}
-      {notice && <p role="status" style={{ margin: '12px 0 0', color: notice.includes('失敗') ? '#b91c1c' : '#047857', fontSize: 13, fontWeight: 700 }}>{notice}</p>}
+      {notice && <p role="status" style={{ margin: '12px 0 0', color: notice.includes('失敗') ? '#b91c1c' : '#047857', fontSize: 13, fontWeight: 700 }}>{t(notice)}</p>}
       <button type="button" style={{ ...buttonStyle, width: '100%', marginTop: 14, background: '#fff', color: '#b91c1c', border: '1px solid #fecaca' }} onClick={() => setShowLogoutConfirm(true)}>{t('ログアウト')}</button>
     </div>}
     {showLogoutConfirm && <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setShowLogoutConfirm(false); }} style={{ position: 'fixed', inset: 0, zIndex: 20000, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(15,23,42,.55)' }}><section role="alertdialog" aria-modal="true" aria-labelledby="logout-title" style={{ width: 'min(400px,100%)', boxSizing: 'border-box', padding: 24, borderRadius: 20, background: '#fff', boxShadow: '0 20px 60px #0f172a40' }}><h3 id="logout-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 20 }}>{t('ログアウトしますか？')}</h3><p style={{ margin: '0 0 20px', color: '#475569', fontSize: 14, lineHeight: 1.7 }}>{t('設定したユーザーID（{id} など）とパスワードを控えていない場合、再ログインできなくなります。').replace('{id}', user?.userId || 'test')}</p><div style={{ display: 'flex', gap: 10 }}><button type="button" onClick={() => setShowLogoutConfirm(false)} style={{ ...buttonStyle, flex: 1, background: '#e2e8f0', color: '#334155' }}>{t('キャンセル')}</button><button type="button" onClick={async () => { setShowLogoutConfirm(false); await onLogout(); }} style={{ ...buttonStyle, flex: 1, background: '#dc2626' }}>{t('ログアウトする')}</button></div></section></div>}

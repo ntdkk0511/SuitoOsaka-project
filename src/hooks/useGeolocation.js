@@ -1,5 +1,12 @@
 import { useState, useEffect } from 'react';
 
+const getGeolocationErrorMessage = error => {
+  if (error?.code === 1) return '位置情報の利用が許可されていません。ブラウザーの設定で位置情報を許可してください。';
+  if (error?.code === 2) return '現在地を取得できませんでした。周囲の電波状況を確認して再度お試しください。';
+  if (error?.code === 3) return '現在地の取得に時間がかかっています。もう一度お試しください。';
+  return '位置情報を取得できませんでした。';
+};
+
 export const useGeolocation = () => {
   const [location, setLocation] = useState(null);
   const [positionInfo, setPositionInfo] = useState(null);
@@ -32,7 +39,7 @@ export const useGeolocation = () => {
 
     const handleError = (err) => {
       if (cancelled) return;
-      setError(err.message);
+      setError(getGeolocationErrorMessage(err));
       setResolved(true);
     };
 
@@ -44,7 +51,7 @@ export const useGeolocation = () => {
         watchId = navigator.geolocation.watchPosition(
           handlePosition,
           (err) => {
-            if (!cancelled) setError(err.message);
+            if (!cancelled) setError(getGeolocationErrorMessage(err));
           },
           {
             enableHighAccuracy: true,
@@ -53,7 +60,7 @@ export const useGeolocation = () => {
           }
         );
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (!cancelled) setError(getGeolocationErrorMessage(err));
       }
     };
 

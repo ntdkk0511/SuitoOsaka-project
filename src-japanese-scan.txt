@@ -1,0 +1,496 @@
+Japanese-character source scan (LanguageContext.jsx excluded)
+Matches: 493
+
+src\hooks\useVisitedLocations.js:19: * GPS現在地を監視し、移動に応じて徒歩/水上バスの軌跡を記録・保存するフック
+src\hooks\useVisitedLocations.js:22:  // 🚶 徒歩の軌跡
+src\hooks\useVisitedLocations.js:29:  // 🚢 水上バスの軌跡 (新たに追加)
+src\hooks\useVisitedLocations.js:34:  // LocalStorageに自動保存
+src\hooks\useVisitedLocations.js:43:  // 移動するごとに軌跡を追加
+src\hooks\useVisitedLocations.js:48:      // ✨ 水上バス乗船中: cruisedLocations に記録 (20m移動ごと)
+src\hooks\useVisitedLocations.js:61:      // 🚶 徒歩中: visitedLocations に記録 (10m移動ごと)
+src\utils\geo.js:4: * 2点間の距離（メートル）を計算
+src\utils\geo.js:22: * 現在地がスポットの20m以内（15〜30mの推奨範囲）にいるか判定
+src\components\CouponUseModal.jsx:55:      <div className="coupon-use-header">{isUsed?t('店舗スタッフに画面を提示してください'):t('クーポンを利用する')}</div>
+src\components\CouponUseModal.jsx:58:        <p style={{margin:0,fontSize:13,color:'#64748b',lineHeight:1.6}}>{isUsed?t('下のタイマーが動いている画面をスタッフに提示してください'):t('お会計時に店舗スタッフの前でスワイプしてください')}</p>
+src\components\CouponUseModal.jsx:61:          <span className="swipe-instruction">{t('右へスワイプして使用')}</span><div className="swipe-thumb" style={{left:`calc(${sliderPos}% * 0.78 + 4px)`}}>››</div>
+src\components\CouponUseModal.jsx:62:        </div> : <div className="used-alert-box"><div style={{color:'#0369a1',fontWeight:800,fontSize:14,marginBottom:4}}>✓ {t('使用中・画面提示用')}</div><div className="timer-val">{formatTime(timeLeft)}</div><p style={{margin:'8px 0 0',fontSize:11,color:'#475569'}}>{t('5分経過後に自動で無効になります')}</p></div>}
+src\components\CouponUseModal.jsx:63:        <button className="coupon-close" onClick={onClose}>{t('閉じる')}</button>
+src\utils\cooldown.js:4: * 指定したスポットで本日すでにポイントを獲得済みか判定
+src\utils\cooldown.js:12: * スポットのポイント獲得日を保存
+src\firebase.js:6:// 🔥 Firebaseコンソールで取得したご自身のプロジェクトの設定に差し替えてください
+src\firebase.js:16:// Firebaseの初期化
+src\firebase.js:19:// 認証(Auth)とデータベース(Firestore)のインスタンスを取得してエクスポート
+src\firebase.js:23://Google認証プロバイダーのインスタンスを作成
+src\hooks\useStepCounter.js:4:const MAX_WALKING_SPEED_MPS = 4; // 約14.4km/hを超える移動は歩行として扱わない
+src\components\WaterBusQRModal.jsx:6:  if (!window.isSecureContext) return 'QRスキャンにはHTTPS接続が必要です（localhostを除く）。';
+src\components\WaterBusQRModal.jsx:7:  if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') return 'カメラへのアクセスが許可されていません。ブラウザーのサイト設定でカメラを許可してください。';
+src\components\WaterBusQRModal.jsx:8:  if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') return 'カメラが見つかりません。カメラのある端末でお試しください。';
+src\components\WaterBusQRModal.jsx:9:  if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') return 'カメラをほかのアプリが使用中の可能性があります。使用中のアプリを閉じて再度お試しください。';
+src\components\WaterBusQRModal.jsx:10:  return 'QRカメラを起動できませんでした。カメラの許可とHTTPS接続を確認してください。';
+src\components\WaterBusQRModal.jsx:55:        setError('読み取ったQRコードは水上バス乗船用ではありません。乗船券のQRコードをお使いください。');
+src\components\WaterBusQRModal.jsx:91:    <div role="dialog" aria-modal="true" aria-label={t('水上バスチェックイン')} className="waterbus-checkin-overlay">
+src\components\WaterBusQRModal.jsx:102:        {!isBoardingComplete && <button className="waterbus-checkin-close" type="button" onClick={() => onCloseRef.current?.()} aria-label={t('閉じる')}>×</button>}
+src\components\WaterBusQRModal.jsx:105:            <span>{t('大阪水上バス')}</span>
+src\components\WaterBusQRModal.jsx:110:            {active ? <div id="qr-reader" className="waterbus-camera-view" /> : <div className="waterbus-finder-placeholder"><svg className="waterbus-qr-glyph" viewBox="0 0 64 64" aria-hidden="true"><path d="M5 5h20v20H5zM10 10v10h10V10zM39 5h20v20H39zM44 10v10h10V10zM5 39h20v20H5zM10 44v10h10V44zM33 5h4v8h-4zM29 17h8v4h-8zM33 25h4v8h-4zM29 33h8v4h-8zM41 33h6v6h-6zM51 31h8v4h-8zM29 41h4v8h-4zM37 43h8v4h-8zM49 41h4v8h-4zM33 53h8v4h-8zM45 51h4v8h-4zM53 53h6v6h-6z" fill="currentColor" fillRule="evenodd" /></svg><span>{t('乗船券のQRコードを読み込む')}</span></div>}
+src\components\WaterBusQRModal.jsx:116:              <button type="button" className="waterbus-primary-button" onClick={() => setActive(false)}>{t('カメラを閉じる')}</button>
+src\components\WaterBusQRModal.jsx:118:              <button type="button" className="waterbus-primary-button" onClick={begin}>{t('カメラでQRスキャンを開始')}</button>
+src\components\WaterBusQRModal.jsx:120:            <button type="button" className="waterbus-test-button" onClick={completeBoarding}>{t('【テスト用】ワンタップで乗船')}</button>
+src\components\WaterBusQRModal.jsx:126:            <h2 className="waterbus-complete-title">{t('乗船完了！')}</h2>
+src\components\WaterBusQRModal.jsx:127:            <p>{t('水都大阪の水辺へ出発します')}</p>
+src\components\WaterBusQRModal.jsx:130:                <img className="waterbus-boat" src="/images/aqualiner.png" alt={`${t('水上バス')} AQUALINER`} onError={() => setBoatImageFailed(true)} />
+src\components\WaterBusQRModal.jsx:132:                <svg className="waterbus-boat waterbus-boat-fallback" viewBox="0 0 240 100" role="img" aria-label={`${t('水上バス')} AQUALINER`}>
+src\App.jsx:71:// 前回起動時に保存した現在地があれば、中央公会堂ではなくその座標を初期中心にする。
+src\App.jsx:83:    // 壊れたキャッシュは無視してフォールバックする
+src\App.jsx:102:  { id: 'route-osaka-castle', name: '大阪城', location: [135.5265001, 34.6915609] },
+src\App.jsx:103:  { id: 'route-hachikenya', name: '八軒屋船着き場', location: [135.51637, 34.6911375] },
+src\App.jsx:104:  { id: 'route-nakanoshima', name: '中之島公園', location: [135.5092, 34.6912] },
+src\App.jsx:105:  { id: 'route-central-hall', name: '中央公会堂', location: [135.5040, 34.6923] },
+src\App.jsx:106:  { id: 'route-mint', name: '造幣局', location: [135.5228, 34.6950] }
+src\App.jsx:181:// 大阪市から枚方市までをカバーする表示領域を設定
+src\App.jsx:183:  [135.38, 34.48], // 堺市南西部
+src\App.jsx:184:  [135.82, 34.89]  // 枚方市・京都市東部
+src\App.jsx:187:// スプラッシュは最短1.5秒演出し、位置確定＋移動後描画完了（または最大6秒）でフェードアウトする。
+src\App.jsx:202:  { id: 'cosmos-50', title: 'ドラッグストア コスモス 50円引き', description: '対象店舗でのお買い物に使えるクーポン', price: 100, icon: '🛍️' },
+src\App.jsx:203:  { id: 'cafe-100', title: '水都カフェ 100円OFFクーポン', description: '中之島・北浜エリアの提携カフェでドリンク100円引き', price: 100, icon: '☕' },
+src\App.jsx:204:  { id: 'aqualiner-10', title: '大阪水上バス（アクアライナー）乗船料 10%OFF', description: '大阪城港・八軒家浜船着場窓口で提示', price: 300, icon: '🛳️' },
+src\App.jsx:205:  { id: 'hirakata-sweets', title: '枚方宿 歴史街道 お土産・和菓子 1品プレゼント', description: '枚方公園〜枚方市駅周辺の提携和菓子店で使用可能', price: 200, icon: '🍡' },
+src\App.jsx:215:      aria-label={t('撮影する')}
+src\App.jsx:247:  // 初回は概算位置を素早く取得し、その後は高精度なwatchPositionで追従する。
+src\App.jsx:252:  // 歩数を計測
+src\App.jsx:260:  // 保存データを読み込み
+src\App.jsx:278:  const [nickname, setNickname] = useState(() => localStorage.getItem('tw_nickname') || `水都冒険者_${Math.floor(1000 + Math.random() * 9000)}`);
+src\App.jsx:281:  // 水上バスの状態
+src\App.jsx:312:  // タブの状態
+src\App.jsx:315:  // スプラッシュはメイン画面をブロックせず、最前面オーバーレイとして重ねる。
+src\App.jsx:350:  // クーポン選択モーダルの状態
+src\App.jsx:375:  // 歩数をポイントに換算
+src\App.jsx:411:  // 霧の表示を更新
+src\App.jsx:491:  // 地図の初回描画・霧の初回描画が終わったらスプラッシュ終了判定を進める。
+src\App.jsx:533:  // 取得した現在地を保存し、次回起動時の初期中心として即座に利用する。
+src\App.jsx:540:      // ストレージ不可の環境では保存をスキップ
+src\App.jsx:544:  // スプラッシュのフェード開始。開始時に念のため map.resize() してレイアウトズレを防ぐ。
+src\App.jsx:560:      // 1) 最小演出時間 2) 初回位置の確定と移動 3) 移動後の描画完了
+src\App.jsx:591:  // スプラッシュ表示中の空き時間でマップ用アセットを先読みしておく。
+src\App.jsx:602:  // スプラッシュ表示中に現在地を地図中心へ移動し、移動後の描画完了まで待ってからスプラッシュを閉じる。
+src\App.jsx:625:    // 移動後の位置でタイル描画が終わる idle を待ってからスプラッシュ終了を許可する。
+src\App.jsx:637:  // 水上バスの速度を確認
+src\App.jsx:888:  const cameraSpotForRender = cruiseCameraSpot || featuredCruiseSpot || (nextCruiseCheckpoint ? { name: nextCruiseCheckpoint.name } : null) || { name: '水上バスクルーズ' };
+src\App.jsx:1197:      // ズーム範囲と移動範囲を設定し、地図を表示領域内に保つ
+src\App.jsx:1248:        el.setAttribute('aria-label', isCleared ? t(spot.name) : t('未発見のスポット (???)'));
+src\App.jsx:1309:      // マップ本体の load と初回タイル描画完了 idle の両方が揃ってから準備完了にする。
+src\App.jsx:1318:  // マップコンテナのあらゆるサイズ変化（モード切替・ウィンドウリサイズ・
+src\App.jsx:1319:  // モバイルのアドレスバー開閉など）に追従して地図下部の白抜けを防ぐ。
+src\App.jsx:1482:    // Mapbox の内部キャンバスと霧オーバーレイを現在のコンテナサイズへ合わせる
+src\App.jsx:1503:      // 黒いステータスバー廃止で地図が上へ広がるため、描画直後とレイアウト確定後の両方でリサイズする。
+src\App.jsx:1520:      // 水上バスモード終了直後: 3分割レイアウトから全面表示へ広がったコンテナへ追従する。
+src\App.jsx:1521:      // 状態切替直後とCSSトランジション完了後の両方でリサイズして下部の白抜けを防ぐ。
+src\App.jsx:1589:        element.setAttribute('aria-label', `${t(point.name)} ${t(passed ? '通過済み' : current ? '次の目的地' : '未通過')}`);
+src\App.jsx:1635:        element.setAttribute('aria-label', `${peer.nickname || t('メンバー')}${t('の現在地')}`);
+src\App.jsx:1636:        element.querySelector('span').textContent = peer.nickname || t('メンバー');
+src\App.jsx:1641:      markerElement.setAttribute('aria-label', `${peer.nickname || t('メンバー')}${t('の現在地')}`);
+src\App.jsx:1645:      if (label) label.textContent = peer.nickname || t('メンバー');
+src\App.jsx:1678:          element.setAttribute('aria-label', isCleared ? t(spot.name) : t('未発見のスポット (???)'));
+src\App.jsx:1729:      setQuizFeedback('チェックポイントに近づくとミッションに挑戦できます。');
+src\App.jsx:1742:        setQuizFeedback('正解！エリアの霧が晴れました。100pt獲得！');
+src\App.jsx:1744:        setQuizFeedback('正解！本日のポイントは獲得済みです。');
+src\App.jsx:1769:      setQuizFeedback('不正解。もう一度考えてみましょう。');
+src\App.jsx:1825:      if (!auth.currentUser) return alert(t('ログイン状態を確認できません。'));
+src\App.jsx:1828:      alert(t('Googleアカウントと連携しました。'));
+src\App.jsx:1829:    } catch (error) { alert(t('Google連携に失敗しました。時間をおいて再度お試しください。')); }
+src\App.jsx:1832:    try { const current=auth.currentUser; if (!current) return; await unlink(current, providerId); await reload(current); setUser({ ...current }); alert(t('連携を解除しました。')); }
+src\App.jsx:1833:    catch (error) { alert(t('連携解除に失敗しました。時間をおいて再度お試しください。')); }
+src\App.jsx:1837:    if (['auth/email-already-in-use', 'auth/credential-already-in-use'].includes(error.code)) return 'このユーザーIDはすでに他の人に使われています。別のIDを入力してください。';
+src\App.jsx:1838:    if (error.code === 'auth/weak-password') return 'パスワードは6文字以上で設定してください。';
+src\App.jsx:1839:    if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-email'].includes(error.code)) return 'ユーザーIDまたはパスワードが正しくありません。';
+src\App.jsx:1840:    if (error.code === 'auth/network-request-failed') return '通信エラーが発生しました。電波の良い場所で再度お試しください。';
+src\App.jsx:1841:    return '処理に失敗しました。入力内容と通信環境をご確認ください。';
+src\App.jsx:1847:      if (!/^[a-z0-9_-]{3,20}$/.test(normalizedId)) { setAuthMessage('ユーザーIDは半角英数字・_・-の3〜20文字で入力してください。'); return; }
+src\App.jsx:1848:      if (nextNickname.trim().length < 2 || nextNickname.trim().length > 15 || /[<>&"'\u0000-\u001f\u007f]/.test(nextNickname.trim()) || /\s{2,}/.test(nextNickname.trim())) { setAuthMessage('ユーザー名は2〜15文字で、記号や連続した空白を含めず入力してください。'); return; }
+src\App.jsx:1849:      if (password.length < 6) { setAuthMessage('パスワードは6文字以上で設定してください。'); return; }
+src\App.jsx:1850:      if (!auth.currentUser?.isAnonymous) { setAuthMessage('ゲスト状態を確認できません。画面を再読み込みしてください。'); return; }
+src\App.jsx:1863:      if (!/^[a-z0-9_-]{3,20}$/.test(normalizedId)) { setAuthMessage('ユーザーIDは半角英数字・_・-の3〜20文字で入力してください。'); return; }
+src\App.jsx:1908:            {/* マップタブ */}
+src\App.jsx:1926:                        <span className="cruise-approach-icon" aria-hidden="true">✦</span> <strong>{t(approachSpotName)}{t('エリアに接近中！')}</strong>
+src\App.jsx:1929:                        <span className="cruise-approach-hint">← {t('スワイプで閉じる')}</span>
+src\App.jsx:1935:                      <span aria-hidden="true">✨</span> {t(cruiseToast.name)}{t('を通過しました！')}
+src\App.jsx:1942:                {!isCruising && <button onClick={handleStartBuddy} aria-label={t('友達通信モード')} title={t('友達通信モード')} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+src\App.jsx:1944:                  {buddy && <span aria-label={t('オンライン')} style={{ position: 'absolute', top: '0px', right: '0px', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#22c55e', border: '2px solid #ffffff' }} />}
+src\App.jsx:1947:                  <button onClick={() => { try { const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (AudioContextClass) { cruiseAudioContextRef.current ||= new AudioContextClass(); cruiseAudioContextRef.current.resume(); } } catch { /* Audio may be unavailable. */ } setShowWaterBusQR(true); }} aria-label={t('水上バス乗船')} title={t('水上バス乗船')} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+src\App.jsx:1951:                {!isCruising && <button onClick={handleRecenter} title={t('現在地へ移動')} aria-label={t('現在地へ移動')} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+src\App.jsx:1962:                {distanceLimitEnabled ? t('距離制限: ON') : t('距離制限: OFF (テスト用)')}
+src\App.jsx:1973:                    aria-label={t('下船する')}
+src\App.jsx:1974:                    title={t('下船する')}
+src\App.jsx:1981:                    <span>{t('下船')}</span>
+src\App.jsx:1985:                  <button type="button" onClick={handleRecenter} className="cruise-recenter-button" title={t('現在地へ移動')} aria-label={t('現在地へ移動')}>
+src\App.jsx:1996:                      <span>{t('注目スポット！')}</span>
+src\App.jsx:2005:                      <span>{t('航行中')}</span>
+src\App.jsx:2006:                      <strong>{nextCruiseCheckpoint ? <>{t('次の注目スポット')}: {t(nextCruiseCheckpoint.name)}</> : t('全チェックポイントを通過しました')}</strong>
+src\App.jsx:2007:                      <small>{nextCruiseCheckpoint ? <>{t('あと')} {Math.round(nextCruiseCheckpoint.distance).toLocaleString()} {t('m')}</> : t('下船してクルーズを完了できます')}</small>
+src\App.jsx:2015:                  <button type="button" className="cruise-approach-quiz" onClick={() => openApproachQuiz(approachingSpot)}>{t('✦ クイズに挑戦')}</button>
+src\App.jsx:2033:              {!isCruising && !shouldShowDock && (isNearCurrentSpot || isManuallySelected) && <button type="button" aria-label={t('スポット情報を再表示')} onClick={() => setDockDismissed(false)} style={{position:'fixed',right:14,bottom:'calc(88px + env(safe-area-inset-bottom))',zIndex:31,border:'1px solid #bae6fd',borderRadius:999,padding:'8px 12px',background:'#fff',color:'#075985',boxShadow:'0 4px 14px #07598533'}}>{t('スポット情報')}</button>}
+src\App.jsx:2036:            {/* 特典・クーポンタブ */}
+src\App.jsx:2040:                <h2>{t('特典・クーポン')}</h2>
+src\App.jsx:2043:                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>{t('アカウント登録して')}<br/>{t('クーポンを利用しよう')}</h3>
+src\App.jsx:2044:                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>{t('登録するとクーポンを利用できるよ！')}<br/>{t('データを引き継いで')}<br/>{t('別の端末でも続きから遊べるよ')}</p>
+src\App.jsx:2045:                  <button className="watercolor-cta" type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{t('登録・データ引き継ぎへ')}</button>
+src\App.jsx:2047:                <div className="points-card"><p style={{fontSize:13,margin:0,fontWeight:600,opacity:.9}}>{t('現在のポイント残高')}</p><p style={{fontSize:34,fontWeight:800,margin:'6px 0 2px'}}>{userPoints} <span style={{fontSize:15,fontWeight:500}}>{t('pt')}</span></p><span style={{fontSize:11,letterSpacing:'.12em',opacity:.85}}>SUITO MEMBER</span></div>
+src\App.jsx:2048:                <div style={{display:'flex',flexDirection:'column',gap:12}}><h3 style={{fontSize:16,fontWeight:800,color:'#075985',margin:0}}>{t('利用できるクーポン')}</h3>
+src\App.jsx:2049:                  {COUPONS_DATA.map(coupon=><div key={coupon.id} className="coupon-ticket"><div style={{display:'flex',gap:12,alignItems:'center'}}><span aria-hidden="true" style={{fontSize:27,background:'#e0f2fe',borderRadius:12,padding:8}}>{coupon.icon}</span><div><p style={{fontWeight:800,fontSize:15,margin:0,color:'#0c4a6e'}}>{t(coupon.title)}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>{t(coupon.description)}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>{t('必要ポイント')} <b style={{color:'#0284c7'}}>{coupon.price} {t('pt')}</b></p></div></div><button disabled={userPoints < coupon.price} onClick={()=>setPendingCoupon(coupon)} style={{background:userPoints < coupon.price ? '#94a3b8' : '#0284c7',color:'#fff',border:0,padding:'9px 14px',borderRadius:10,fontSize:12,fontWeight:800,cursor:userPoints < coupon.price?'not-allowed':'pointer',flexShrink:0}}>{userPoints < coupon.price ? <>{t('あと')}{coupon.price-userPoints}{t('pt')}</> : t('使う')}</button></div>)}
+src\App.jsx:2050:                  {COUPONS_DATA.some(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()) && <button type="button" onClick={() => setShowCouponHistory(true)} style={{alignSelf:'flex-start',border:'1px solid #7dd3fc',borderRadius:12,padding:'11px 14px',background:'#fff',color:'#075985',fontWeight:700,cursor:'pointer'}}>{t('使用中のクーポンを再表示')}</button>}
+src\App.jsx:2055:            {/* ランキングタブ */}
+src\App.jsx:2058:                <h2>{t('スコアランキング')}</h2>
+src\App.jsx:2061:                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>{t('アカウント登録して')}<br/>{t('ランキングに参加しよう')}</h3>
+src\App.jsx:2062:                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>{t('登録するとランキングに参加できるよ！')}<br/>{t('データを引き継いで')}<br/>{t('別の端末でも続きから遊べるよ')}</p>
+src\App.jsx:2063:                  <button className="watercolor-cta" type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{t('登録・データ引き継ぎへ')}</button>
+src\App.jsx:2066:                  <span className="leader-rank">{rank}</span><span className="leader-name" title={item.nickname||t('名無し')}>{item.nickname||t('名無し')}</span>{isMe&&<span className="you-badge">{t('あなた')}</span>}<span className="leader-score">{Number(item.score||0).toLocaleString()} <small>pt</small></span>
+src\App.jsx:2071:            {/* マイページタブ */}
+src\App.jsx:2138:          {pendingCoupon && <div role="dialog" aria-modal="true" aria-labelledby="coupon-confirm-title" style={{position:'fixed',inset:0,zIndex:12000,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'white',padding:24,borderRadius:20,maxWidth:360,width:'100%',boxSizing:'border-box',textAlign:'center',boxShadow:'0 18px 48px #082f4940'}}><h3 id="coupon-confirm-title">{t('このクーポンを使用しますか？')}<br/>{t(pendingCoupon.title)}</h3><p>{t('クーポン消費案内', { price: pendingCoupon.price, balance: userPoints })}</p><div style={{display:'flex',gap:10,marginTop:20}}><button style={{flex:1,minHeight:48,padding:'12px 14px',border:0,borderRadius:12,background:'#0284c7',color:'#fff',fontSize:15,fontWeight:800,cursor:'pointer',boxShadow:'0 4px 12px #0284c744'}} onClick={()=>{if(userPoints < pendingCoupon.price)return;const now=Date.now();localStorage.setItem(`tw_coupon_used_${pendingCoupon.id}`,String(now+5*60*1000));localStorage.setItem(`tw_coupon_used_at_${pendingCoupon.id}`,new Date(now).toISOString());setUserPoints(points=>points-pendingCoupon.price);setSelectedCoupon(pendingCoupon);setPendingCoupon(null);}}>{t('確認して使う')}</button><button style={{flex:1,minHeight:48,padding:'12px 14px',border:'1px solid #94a3b8',borderRadius:12,background:'#fff',color:'#334155',fontSize:15,fontWeight:700,cursor:'pointer'}} onClick={()=>setPendingCoupon(null)}>{t('キャンセル')}</button></div></div></div>}
+src\App.jsx:2155:              <h3 id="disembark-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 19 }}>{t('水上バスから降りますか？')}</h3>
+src\App.jsx:2156:              <p style={{ margin: '0 0 20px', color: '#475569', fontSize: 13, lineHeight: 1.7 }}>{t('下船すると通常モードに戻ります。')}<br />{t('撮影した思い出は記念カードとして受け取れます。')}</p>
+src\App.jsx:2158:                <button type="button" onClick={() => setShowDisembarkConfirm(false)} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: '1px solid #94a3b8', borderRadius: 12, background: '#fff', color: '#334155', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>{t('キャンセル')}</button>
+src\App.jsx:2159:                <button type="button" onClick={finishCruise} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: 0, borderRadius: 12, background: 'linear-gradient(145deg,#0284c7,#0369a1)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px #0284c744' }}>{t('下船する')}</button>
+src\App.jsx:2166:          {activeTab === 'rewards' && isRegisteredUser && showCouponHistory && <div role="dialog" aria-modal="true" aria-labelledby="coupon-history-title" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3 id="coupon-history-title">{t('使用中・有効なクーポン')}</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>{t('再表示')}: {t(coupon.title)}</button>)}<button onClick={()=>setShowCouponHistory(false)}>{t('閉じる')}</button></div></div>}
+src\hooks\useGeolocation.js:4:  if (error?.code === 1) return '位置情報の利用が許可されていません。ブラウザーの設定で位置情報を許可してください。';
+src\hooks\useGeolocation.js:5:  if (error?.code === 2) return '現在地を取得できませんでした。周囲の電波状況を確認して再度お試しください。';
+src\hooks\useGeolocation.js:6:  if (error?.code === 3) return '現在地の取得に時間がかかっています。もう一度お試しください。';
+src\hooks\useGeolocation.js:7:  return '位置情報を取得できませんでした。';
+src\hooks\useGeolocation.js:18:      setError('お使いのブラウザは位置情報をサポートしていません。');
+src\hooks\useGeolocation.js:46:    // 初回の概算位置を反映したあと、裏側で高精度な現在地追従へ切り替える。
+src\components\CruiseTimeline.jsx:7:    <section className="cruise-timeline-card" aria-label={t('クルーズ航行進捗')}>
+src\components\CruiseTimeline.jsx:17:              <div className="cruise-timeline-icon" aria-label={passed ? t('通過済み') : current ? t('現在接近中') : t('未到達')}>
+src\constants\spots.js:4:    name: '中央公会堂',
+src\constants\spots.js:7:    desc: '大正時代の美しい建築。現地では過去の姿がARで蘇ります。',
+src\constants\spots.js:9:      q: '中央公会堂の建築資金を寄付した、当時の大阪の相場師は誰でしょう？',
+src\constants\spots.js:10:      choices: ['岩本栄之助', '五代友厚', '鴻池善右衛門'],
+src\constants\spots.js:16:    name: '中之島公園 (バラ園)',
+src\constants\spots.js:19:    desc: '水辺に広がる大阪市内で最も古い公園。美しいバラと川の対比が見所です。',
+src\constants\spots.js:21:      q: '中之島公園が開園したのは、西暦何年でしょう？',
+src\constants\spots.js:22:      choices: ['1889年 (明治22年)', '1912年 (明治45年)', '1930年 (昭和5年)'],
+src\constants\spots.js:28:    name: '大阪城港 (水上バス乗り場)',
+src\constants\spots.js:31:    desc: 'アクアライナー（水上バス）の発着拠点。ここから水の回廊を大冒険できます！',
+src\constants\spots.js:33:      q: '水上バス「アクアライナー」が、低い橋をくげる際が行う特殊な変形はどれ？',
+src\constants\spots.js:34:      choices: ['船の屋根が下がる', '船体が左右に縮む', '船底が沈み込む'],
+src\constants\spots.js:40:    name: '大阪工業大学 枚方キャンパス',
+src\constants\spots.js:43:    desc: '最新の情報技術やAI・データサイエンスを学ぶ情報科学部が集まるキャンパス。',
+src\constants\spots.js:45:      q: '大阪工業大学枚方キャンパスに設置されている専門学部はどれ？',
+src\constants\spots.js:46:      choices: ['情報科学部', '薬学部', '文学部', '医学部'],
+src\constants\spots.js:52:    name: 'ディスカウントドラッグ コスモス北山店',
+src\constants\spots.js:55:    desc: 'キャンパスからすぐ近く、学生や地域住民の生活を支える大型ドラッグストア。',
+src\constants\spots.js:57:      q: 'ディスカウントドラッグコスモスの看板でお馴染みのシンボルカラーは何色？',
+src\constants\spots.js:58:      choices: ['ピンク（桃色）', 'グリーン（緑色）', 'ブルー（青色）', 'イエロー（黄色）'],
+src\constants\spots.js:64:    name: '王仁公園（おにこうえん）',
+src\constants\spots.js:67:    desc: 'テニスコートやプール、広大な緑地を備えた枚方市東部の総合公園。',
+src\constants\spots.js:69:      q: '王仁公園の名前の由来となった「王仁（わに）」は、歴史上何をもたらしたとされる人物？',
+src\constants\spots.js:70:      choices: ['論語や千字文（漢字・学問）', '米づくり技術', '鉄器の製法', '仏教の経典'],
+src\constants\spots.js:76:    name: 'JR学研都市線 長尾駅',
+src\constants\spots.js:79:    desc: '枚方キャンパスへのアクセス拠点となる学研都市線の主要駅。',
+src\constants\spots.js:81:      q: 'JR長尾駅が属する「学研都市線」の正式名称は次のうちどれ？',
+src\constants\spots.js:82:      choices: ['片町線', '東西線', '関西本線', '奈良線'],
+src\constants\spots.js:88:    name: '北山公園',
+src\constants\spots.js:91:    desc: '北山住宅地に隣接し、緑豊かで休憩や散歩にぴったりの憩いの公園。',
+src\constants\spots.js:93:      q: '枚方市が発祥・名物として推進している「枚方市のお花」は次のうちどれ？',
+src\constants\spots.js:94:      choices: ['菊（キク）', '桜（サクラ）', 'チューリップ', '梅（ウメ）'],
+src\constants\spots.js:100:    name: '造幣局',
+src\constants\spots.js:103:    desc: '旧淀川沿いに位置し、「桜の通り抜け」や貨幣博物館で有名な歴史ある施設。',
+src\constants\spots.js:105:      q: '造幣局で毎年春に開催される、約140品種の桜が鑑賞できる有名なイベントは？',
+src\constants\spots.js:106:      choices: ['桜の通り抜け', '花見大祭', '春の貨幣市'],
+src\constants\spots.js:112:    name: '藤田美術館',
+src\constants\spots.js:115:    desc: '明治の実業家・藤田伝三郎らのコレクションを収蔵。国宝・曜変天目茶碗などを所蔵する歴史ある美術館。',
+src\constants\spots.js:117:      q: '藤田美術館が所蔵する、世界に数点しか現存しない国宝の茶碗はどれ？',
+src\constants\spots.js:118:      choices: ['曜変天目茶碗', '油滴天目茶碗', '井戸茶碗', '志野茶碗'],
+src\constants\spots.js:124:    name: '大阪城',
+src\constants\spots.js:127:    desc: '豊臣秀吉によって築城された大阪のシンボル。天守閣からは大阪の街並みを一望できます。',
+src\constants\spots.js:129:      q: '大阪城を最初に築城した戦国武将は誰でしょう？',
+src\constants\spots.js:130:      choices: ['豊臣秀吉', '徳川家康', '織田信長'],
+src\constants\spots.js:136:    name: '八軒家浜船着場(川の駅はちけんや)',
+src\constants\spots.js:139:    desc: '平安時代から水運の拠点として栄えた歴史ある港。現在は水上バスの発着場やレストスペースが整備されています。',
+src\constants\spots.js:141:      q: '八軒家浜船着場が、かつて熊野詣（熊野古道）の陸路への乗り換え拠点として最も賑わった時代はいつでしょう？',
+src\constants\spots.js:142:      choices: ['平安時代', '室町時代', '明治時代'],
+src\constants\spots.js:148:    name: '天神橋',
+src\constants\spots.js:151:    desc: '浪華三大橋の一つ。中之島公園の東端を横断し、旧淀川（大川）に架かる歴史ある橋です。',
+src\constants\spots.js:153:      q: '天神橋・難波橋と共に「浪華三大橋（なにわさんだいきょう）」に数えられる、残るもう一つの橋はどれでしょう？',
+src\constants\spots.js:154:      choices: ['天満橋', '淀屋橋', '日本橋', '心斎橋'],
+src\constants\spots.js:160:    name: '大江橋',
+src\constants\spots.js:163:    desc: '御堂筋に架かる堂島川の橋。対となる淀屋橋と共に、美しいデザインで国の重要文化財に指定されています。',
+src\constants\spots.js:165:      q: '大江橋とデザインが対（ツイン）になっており、共に国の重要文化財に指定されている土佐堀川の橋はどれ？',
+src\constants\spots.js:166:      choices: ['淀屋橋', '天神橋', '難波橋', '肥後橋'],
+src\constants\spots.js:172:    name: '大阪市立東洋陶磁美術館',
+src\constants\spots.js:175:    desc: '中之島公園内に位置し、安宅コレクョンをはじめとする世界最高峰の東洋陶磁器を収蔵する美術館。',
+src\constants\spots.js:177:      q: '大阪市立東洋陶磁美術館に収蔵されている、中国・宋時代の国宝の茶碗はどれでしょう？',
+src\constants\spots.js:178:      choices: ['油滴天目茶碗', '曜変天目茶碗', '井戸茶碗', '黒楽茶碗'],
+src\constants\spots.js:184:    name: 'DXフィールド',
+src\constants\spots.js:187:    desc: '行く機会がない',
+src\constants\spots.js:189:      q: '大阪市立東洋陶磁美術館に収蔵されている、中国・宋時代の国宝の茶碗はどれでしょう？',
+src\constants\spots.js:190:      choices: ['油滴天目茶碗', '曜変天目茶碗', '井戸茶碗', '黒楽茶碗'],
+src\constants\spots.js:196:    name: '体育館',
+src\constants\spots.js:199:    desc: '中之島公園内に位置し、安宅コレクョンをはじめとする世界最高峰の東洋陶磁器を収蔵する美術館。',
+src\constants\spots.js:201:      q: '大阪市立東洋陶磁美術館に収蔵されている、中国・宋時代の国宝の茶碗はどれでしょう？',
+src\constants\spots.js:202:      choices: ['油滴天目茶碗', '曜変天目茶碗', '井戸茶碗', '黒楽茶碗'],
+src\constants\spots.js:208:    name: 'サッカーコート',
+src\constants\spots.js:211:    desc: '大工大のサッカーコート',
+src\constants\spots.js:213:      q: '基礎スポーツ科学bの外科目は？',
+src\constants\spots.js:214:      choices: ['野球', 'サッカー', 'テニス', '卓球'],
+src\constants\spots.js:220:    name: '笹谷公園',
+src\constants\spots.js:223:    desc: 'よく見かけるけど行かない',
+src\constants\spots.js:225:      q: '近くにある施設は？',
+src\constants\spots.js:226:      choices: ['警察署', '病院', '消防署', '交番'],
+src\constants\spots.js:232:    name: '野球場',
+src\constants\spots.js:235:    desc: '野球部が活動している',
+src\constants\spots.js:237:      q: '大阪工業大学からプロ野球ドラフト会議で指名された人は？',
+src\constants\spots.js:238:      choices: ['岡田啓吾', '馬場拓海', '岡田光平', '石井康輝'],
+src\constants\spots.js:247:  { id: 'oie-bridge', name: '大江橋', englishName: 'Oe Bridge', lngLat: [135.5015, 34.6939], desc: '1935年完成。淀屋橋とともに公募デザインで建設され、国の重要文化財に指定された橋です。', trivia: '景観に配慮した鉄筋コンクリート造アーチ橋として設計され、重要文化財に指定されています。', quiz: { q: '1935年に完成した大江橋と淀屋橋は、デザインを公募し国の重要文化財にも指定されています。2つの橋に共通する建築様式はどれ？', choices: ['鉄筋コンクリート造のアーチ橋', '木造の太鼓橋', '鉄骨の吊り橋'], ans: 0 } },
+src\constants\spots.js:248:  { id: 'yodoyabashi-bridge', name: '淀屋橋', englishName: 'Yodoyabashi Bridge', lngLat: [135.5013, 34.6926], desc: '土佐堀川に架かる、御堂筋を代表する歴史ある橋です。', trivia: '豪商・淀屋が私財を投じて架けたことが橋の名の由来です。', quiz: { q: '江戸時代、この橋を架けて米市を開き、大阪の商業発展に貢献した豪商の名前は？', choices: ['淀屋', '鴻池屋', '住友屋'], ans: 0 } },
+src\constants\spots.js:249:  { id: 'suisho-bridge', name: '水晶橋', englishName: 'Suisho Bridge', lngLat: [135.5042, 34.6936], desc: '堂島川に架かる歩行者専用橋。夜景や水辺の散策で親しまれています。', trivia: '1929年に河川浄化用の可動堰として建設され、後に歩行者専用橋となりました。', quiz: { q: '水晶橋はもともと橋としてではなく、どのような目的で作られた施設でしょう？', choices: ['川の水質を浄化するための可動堰（せき）', '船の倉庫', '展望タワー'], ans: 0 } },
+src\constants\spots.js:250:  { id: 'namba-bridge', name: '難波橋', englishName: 'Naniwa Bridge', lngLat: [135.5067, 34.6919], desc: '堺筋が通る中之島の歴史ある橋。橋の四隅にライオン像があります。', trivia: '親柱に鎮座する阿吽（あうん）のライオン像から「ライオン橋」と呼ばれています。', quiz: { q: '橋の四隅にライオンの像が置かれていることから、難波橋は何という愛称で親しまれている？', choices: ['ライオン橋', 'キング橋', '虎の橋'], ans: 0 } },
+src\constants\spots.js:251:  { id: 'hokonagashi-bridge', name: '鉾流橋', englishName: 'Hokonagashi Bridge', lngLat: [135.5076, 34.6937], desc: '天神祭の鉾流神事が行われる堂島川の橋です。', trivia: '祭りの始まりを告げる「鉾流神事」で、ここから神鉾が流されます。', quiz: { q: '毎年7月の「天神祭」で、この橋から川へ流される神事に使われるものは何？', choices: ['神鉾（かみほこ）', '折り鶴', '灯籠'], ans: 0 } },
+src\constants\spots.js:252:  { id: 'tenjinbashi-bridge', name: '天神橋', englishName: 'Tenjinbashi Bridge', lngLat: [135.5122, 34.6915], desc: '大川に架かる浪華三大橋のひとつ。江戸時代には幕府が管理する公儀橋でした。', trivia: '大川に架かる格式高い3つの橋は「浪華三大橋」と称えられました。', quiz: { q: '江戸時代、幕府が直接管理していた「公儀橋」として、難波橋・天満橋とともに何と呼ばれていた？', choices: ['浪華三大橋', '水都三兄弟', '大阪三名橋'], ans: 0 } },
+src\constants\spots.js:253:  { id: 'le-pont-de-ciel', name: 'ルポンドシエル', englishName: 'Le Pont de Ciel', lngLat: [135.5083, 34.6908], desc: '旧大林組本店ビルにある、歴史あるフランス料理店です。', trivia: '1926年竣工のレトロビル「旧大林組本店ビル」の1階に位置しています。', quiz: { q: 'フランス語で「天に架かる橋」を意味する名を持つこの老舗フレンチは、どの橋のたもとの歴史的建築（旧大林組本店）にある？', choices: ['天神橋のたもと', '淀屋橋のたもと', '肥後橋のたもと'], ans: 0 } },
+src\constants\spots.js:254:  { id: 'kitahama-terrace', name: '北浜テラス', englishName: 'Kitahama Terrace', lngLat: [135.5055, 34.6912], desc: '土佐堀川沿いの川床テラスから、中之島の景色を楽しめます。', trivia: '水辺の風を感じながら、対岸の中央公会堂や中之島の緑を一望できます。', quiz: { q: '土佐堀川に張り出した川床「北浜テラス」から正面に見える、中之島のシンボル的な赤レンガ建築は何？', choices: ['大阪市中央公会堂', '大阪城天守閣', '通天閣'], ans: 0 } },
+src\constants\spots.js:255:  { id: 'kitahama-retro', name: '北浜レトロ', englishName: 'Kitahama Retro', lngLat: [135.5063, 34.6913], desc: '1912年築の英国風洋館。北浜の歴史を伝える登録有形文化財です。', trivia: '金融街・北浜の歴史を伝える国の登録有形文化財の洋館です。', quiz: { q: '1912年（明治45年）に建てられた英国風の純洋館「北浜レトロ」は、もともと何の会社として建てられた？', choices: ['株の仲買商（証券会社）', '郵便局', '紅茶の輸入商社'], ans: 0 } },
+src\constants\spots.js:256:  { id: 'central-hall', name: '大阪市中央公会堂', englishName: 'Osaka City Central Public Hall', lngLat: [135.5040, 34.6935], desc: '中之島に建つネオ・ルネサンス様式の歴史的建築。1918年に完成しました。', trivia: '市民の文化・芸術の殿堂として岩本栄之助の寄付により1918年に完成しました。', quiz: { q: '大阪市中央公会堂の建設費100万円（当時）を全額寄付した、大阪の株式仲買人は誰？', choices: ['岩本栄之助', '五代友厚', '渋沢栄一'], ans: 0 } },
+src\constants\spots.js:257:  { id: 'nakanishima-park', name: '中之島公園', englishName: 'Nakanoshima Park', lngLat: [135.5094, 34.6924], desc: '堂島川と土佐堀川に挟まれた、大阪市最初の公園です。', trivia: '水辺のオアシスで、約310品種・3,700株のバラが咲き誇ります。', quiz: { q: '1891年に大阪市で最初の公園として誕生した中之島公園。春と秋に見頃を迎える名所は何園？', choices: ['バラ園', 'チューリップ園', 'あじさい園'], ans: 0 } },
+src\constants\spots.js:258:  { id: 'oriental-ceramics-museum', name: '大阪市立東洋陶磁美術館', englishName: 'The Museum of Oriental Ceramics, Osaka', lngLat: [135.5056, 34.6929], desc: '中之島公園内にある、東洋陶磁を専門とする美術館です。', trivia: '国宝2件・重要文化財13件を含む世界的な東洋陶磁コレクションを所蔵しています。', quiz: { q: '東洋陶磁美術館が誇る世界屈指のコレクションの中心となっている、旧財閥グループが寄贈した陶磁器コレクションの名前は？', choices: ['安宅コレクション', '三井コレクション', '岩崎コレクション'], ans: 0 } },
+src\constants\spots.js:259:  { id: 'osaka-castle', name: '大阪城', englishName: 'Osaka Castle', lngLat: [135.5262, 34.6873], desc: '大阪を代表する城郭で、現在の天守閣は市民の寄付によって復興されました。', trivia: '外濠・内濠の水辺に囲まれた水都大阪の象徴で、1931年に市民の寄付で復興されました。', quiz: { q: '現在の大阪城天守閣（3代目）が市民の寄付によって復興されたのは西暦何年？', choices: ['1931年（昭和6年）', '1615年', '1970年'], ans: 0 } },
+src\constants\spots.js:260:  { id: 'fujita-museum', name: '藤田美術館', englishName: 'Fujita Museum', lngLat: [135.5245, 34.6941], desc: '大川沿いにある、藤田伝三郎ゆかりの美術館です。', trivia: '曜変天目茶碗をはじめとする9件の国宝を所蔵する日本有数の美術館です。', quiz: { q: '大川沿いにある藤田美術館を創設した明治期の実業家・藤田伝三郎が収集した美術品には、国宝が何件含まれている？', choices: ['9件', '1件', '25件'], ans: 0 } },
+src\constants\spots.js:261:  { id: 'zouheikyoku', name: '造幣局', englishName: 'Japan Mint', lngLat: [135.5215, 34.6968], desc: '大川沿いにある造幣局。春には桜の通り抜けで知られます。', trivia: '明治16年から続く伝統行事で、約140品種の八重桜が大川沿いを彩ります。', quiz: { q: '毎年4月中旬の1週間だけ一般開放される、大川沿いの造幣局の春の風物詩といえば何？', choices: ['桜の通り抜け', '藤棚のライトアップ', '菊人形展'], ans: 0 } },
+src\constants\spots.js:262:].map(spot => ({ ...spot, category: '観光スポット', image: '', ukiyoeImage: '' }));
+src\constants\spots.js:265:  'nakanishima-park': '中之島',
+src\constants\spots.js:266:  'osaka-castle-pier': '大坂城',
+src\constants\spots.js:267:  'zouheikyoku': '川崎村（造幣局周辺）',
+src\constants\spots.js:268:  'osaka-castle': '大坂城',
+src\constants\spots.js:269:  'hachikenya-pier': '八軒家浜',
+src\constants\spots.js:270:  'tenjinbashi-bridge': '天神橋',
+src\constants\spots.js:271:  'oie-bridge': '大江橋',
+src\constants\spots.js:272:  'oriental-ceramics-museum': '中之島',
+src\constants\spots.js:306:    'hokonagashi-bridge': 'tenjinbashi.jpg', // TODO: hokonagashibashi.jpg 追加後に差し替え
+src\constants\spots.js:308:  trivia: spot.trivia || `${spot.name}は、大阪の水辺の歴史と人々の暮らしを今に伝える場所です。周辺の町並みや水運の記憶にも目を向けてみましょう。`,
+src\components\LiquidLoader.jsx:6: * 清涼感・透明感を極めた水満ちローディング演出コンポーネント
+src\components\LiquidLoader.jsx:17:  const loaderMessage = message === undefined ? t('水の都マップを読み込んでいます...') : t(message);
+src\components\LiquidLoader.jsx:21:      {/* 🌊 透明感のある水の領域 */}
+src\components\LiquidLoader.jsx:26:        {/* 🫧 下から湧き出る気泡 */}
+src\components\LiquidLoader.jsx:33:      {/* 📝 中央パーセント表示 */}
+src\hooks\useFogOverlay.js:333:    // 繧ｪ繝ｼ繝舌・繝ｬ繧､隕∫ｴ縺ｮCSS蟷ｲ貂峨ｒ辟｡蜉ｹ蛹悶＠縲√け繝ｪ繝・け騾城℃繝ｻ蜈ｨ髱｢驟咲ｽｮ繧剃ｿ晁ｨｼ
+src\hooks\useFogOverlay.js:343:    // 蜀・Κ縺ｫ謠冗判逕ｨCanvas繧・蠎ｦ縺縺醍函謌・
+src\components\Header.jsx:4:export default function Header({ userScore = 0, userName = 'ゲスト' }) {
+src\components\Header.jsx:8:      <div className="suito-brand"><strong>てくてく水都</strong></div>
+src\components\Header.jsx:10:        <div className="suito-score" aria-label={`${t('スコア')} ${userScore}${t('ポイント')}`}><span aria-hidden="true">✦</span> {userScore} {t('pt')}</div>
+src\components\Header.jsx:11:        <div className="suito-user" title={userName === 'ゲスト' ? t('ゲスト') : userName}>{userName === 'ゲスト' ? t('ゲスト') : userName}</div>
+src\components\CardPackModal.jsx:8:    {!imageFailed && spot.ukiyoeImage && <img className="ukiyoe-photo" style={photoStyle} src={spot.ukiyoeImage} alt={`${t(spot.name)} ${t('浮世絵')}`} onError={() => setImageFailed(true)} />}
+src\components\CardPackModal.jsx:9:    <svg className={imageFailed || !spot.ukiyoeImage ? '' : 'ukiyoe-fallback'} viewBox="0 0 240 300" role="img" aria-label={`${t(spot.name)} ${t('水辺のイラスト')}`}><defs><linearGradient id="ukiyoe-sky" x2="0" y2="1"><stop stopColor="#dff4f5"/><stop offset="1" stopColor="#f7efe1"/></linearGradient></defs><rect width="240" height="300" fill="url(#ukiyoe-sky)"/><circle cx="179" cy="62" r="26" fill="#d99b72" opacity=".7"/><path d="M0 194 Q45 170 88 192 T174 188 T240 191 V300 H0Z" fill="#80cfe3"/><path d="M0 222 Q58 204 112 222 T240 220 V300 H0Z" fill="#287f9b"/><path d="M26 185 L44 115 62 185 M152 188 L174 102 198 188" fill="#f8f5ee" stroke="#795e51" strokeWidth="5"/><path d="M12 186 H80 M136 188 H215" stroke="#795e51" strokeWidth="7"/></svg>
+src\components\CardPackModal.jsx:63:  return <div className="cardpack-overlay" role="dialog" aria-modal="true" aria-label={t('街の記憶を開く')}>
+src\components\CardPackModal.jsx:75:      <h2 className="cardpack-title">{t('街の記憶が届きました')}</h2><p className="cardpack-subtitle">{t('A MEMORY FROM OSAKA')}</p>
+src\components\CardPackModal.jsx:76:      <div className={`collection-board ${opened ? 'visible' : ''}`} aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <div key={i} ref={i === 4 ? slotRef : null} className={`collection-slot ${i === 4 ? 'current' : ''}`}><span className="slot-silhouette"/><span className="slot-label">{i === 4 ? t(spot.name) : t('未獲得')}</span></div>)}</div>
+src\components\CardPackModal.jsx:77:      <div className={`pack-body ${phase === 'burst' || phase === 'reveal' ? 'slide' : ''}`}><div className="pack-seal"><strong>SUITO</strong><small>RIVER・CITY・MEMORY</small><svg className="river-mark" viewBox="0 0 128 74" aria-hidden="true"><path d="M4 54 Q28 33 54 53 T105 51 T128 48" fill="none" stroke="#d8f5ef" strokeWidth="5"/><path d="M10 64 Q37 44 63 63 T116 60" fill="none" stroke="#b4e7e7" strokeWidth="3"/><path d="M33 46 L45 17 57 46 M72 47 L84 8 98 47" fill="none" stroke="#f8f5ee" strokeWidth="4"/><path d="M26 47 H63 M66 48 H106" stroke="#f8f5ee" strokeWidth="3"/></svg></div></div>
+src\components\CardPackModal.jsx:78:      {(phase === 'sealed' || phase === 'tearing' || phase === 'returning' || phase === 'burst') && <div className={`tear-layer ${phase}`} onPointerDown={beginTear} onPointerMove={moveTear} onPointerUp={endTear} onPointerCancel={endTear} style={{ '--tear-progress': `${phase === 'burst' ? 100 : progress * 100}%`, '--tear-progress-num': phase === 'burst' ? 1 : progress }} role="button" tabIndex={0} aria-label={t('パック上部のつまみを左から右へなぞって開封')}><div className="tear-base"><span className="crimp"/><div className="tear-copy">SUITO　·　TEAR HERE</div></div><div className="tear-torn"><span className="crimp"/><div className="tear-copy">SUITO　·　TEAR HERE</div></div><div className="tear-grip" aria-hidden="true">▶▶</div><div className="tear-edge"/><div className="tear-particles" aria-hidden="true">✦</div><div className="tear-line"/></div>}
+src\components\CardPackModal.jsx:79:      <div ref={cardRef} className={`pack-card ${phase === 'reveal' ? 'reveal preview' : ''} ${storing ? 'store' : ''}`} onPointerMove={moveCardPreview} onPointerLeave={resetCardPreview} style={{ '--tilt-x': `${tilt.x}deg`, '--tilt-y': `${tilt.y}deg`, '--shine-x': `${tilt.shineX}%`, '--shine-y': `${tilt.shineY}%` }}><UkiyoePlaceholder spot={spot}/><h3>{t(spot.name)}</h3><small>{spot.englishName}</small>{isBuddyClear && <span className="buddy-badge">{t('一緒に見つけた記憶')}</span>}</div>
+src\components\CardPackModal.jsx:80:      <p className="cardpack-hint">{phase === 'sealed' || phase === 'tearing' || phase === 'returning' ? <>{t('横になぞって開封')}<br/><span>{t('Swipe across the top to tear it open')}</span></> : phase === 'burst' ? t('ミシン目が開きました…') : storing ? t('図鑑に記録しています…') : ''}</p>
+src\components\CardPackModal.jsx:81:      {phase === 'reveal' && <div className="pack-actions" style={{ position: 'relative', zIndex: 50, pointerEvents: 'auto' }}><button className="store-button" disabled={false} onPointerUp={storeCard} onClick={storeCard}>{storing ? t('図鑑に記録中…') : t('コレクションに収める')}</button></div>}
+src\components\BottomDock.jsx:10:        <button type="button" className="story-close-button" onClick={onClose} aria-label={t('スポット情報を閉じる')}>×</button>
+src\components\BottomDock.jsx:12:          <span className="badge-purple">{isCurrentCleared ? t(currentSpot.category || '観光スポット') : t('観光スポット')}</span>
+src\components\BottomDock.jsx:14:            {isCurrentCleared ? t('発見済み') : t('未発見のスポット')}
+src\components\BottomDock.jsx:16:          {isNearSpot && !isCurrentCleared && <span className="badge-purple badge-arrival">{t('チェックポイント到着')}</span>}
+src\components\BottomDock.jsx:17:          {!isCurrentCleared && !isNearSpot && distanceLimitEnabled && remainingDistance !== null && <span className="badge-purple badge-distance">{t('あと')} {remainingDistance} {t('m')}{t('で挑戦できます')}</span>}
+src\components\BottomDock.jsx:18:          {!isCurrentCleared && !distanceLimitEnabled && <span className="badge-purple badge-test">{t('テスト許可中')}</span>}
+src\components\BottomDock.jsx:21:        {isSpecialPier && <p className="special-pier-preview"><strong>✨ {t('特別スポット（水上バス乗り場）')}</strong><br />{t('ここから水上バスに乗船すると、特別ルートの記念カードを受け取れます！')}</p>}
+src\components\BottomDock.jsx:24:            ? t('このスポットの記録をコレクションに登録しました。水辺を歩いて、次の景色を探しましょう。')
+src\components\BottomDock.jsx:26:              ? t('チェックポイントに到着しました。ミッションに挑戦して、街の記憶が描かれたカードパックを受け取りましょう。')
+src\components\BottomDock.jsx:28:                ? t('水辺を歩いて街の記憶を探しましょう。チェックポイントに近づくとミッションに挑戦できます。')
+src\components\BottomDock.jsx:29:                : t('距離制限をオフにしています。どこからでもミッションに挑戦できます（テスト用）。')}
+src\components\BottomDock.jsx:35:            <button className="core-trigger ready-unlock" onClick={onOpenQuiz} disabled={!isNearSpot} style={{ opacity: isNearSpot ? 1 : 0.45, filter: isNearSpot ? 'none' : 'grayscale(1)', cursor: isNearSpot ? 'pointer' : 'not-allowed' }} aria-label={t('ミッションに挑戦')}><span className="core-icon">◇</span></button>
+src\components\BottomDock.jsx:36:            <span className="core-label">{!distanceLimitEnabled && isNearSpot ? t('ミッションに挑戦！（テスト許可中）') : isNearSpot ? t('ミッションに挑戦する！') : t('距離を近づけて挑戦')}</span>
+src\components\CruiseDebugPanel.jsx:90:      <span>🚢 {t('水上バス デバッグ')}</span>
+src\components\CruiseDebugPanel.jsx:91:      <button type="button" aria-label={t(minimized ? '展開' : '最小化')} onClick={() => setMinimized(value => !value)}>{minimized ? '＋' : '−'}</button>
+src\components\CruiseDebugPanel.jsx:94:      {select(jumpId, setJumpId, 'スポット')}
+src\components\CruiseDebugPanel.jsx:95:      <button type="button" onClick={() => onJump(spot(jumpId)?.lngLat)}>{t('このスポットへ移動')}</button>
+src\components\CruiseDebugPanel.jsx:96:      {select(fromId, setFromId, '出発スポット（From）')}
+src\components\CruiseDebugPanel.jsx:97:      {select(toId, setToId, '到着スポット（To）')}
+src\components\CruiseDebugPanel.jsx:98:      <label className="cruise-debug-field">{t('再生秒数')}<input type="number" min="3" max="30" value={duration} onChange={event => setDuration(event.target.value)} /></label>
+src\components\CruiseDebugPanel.jsx:99:      <button type="button" disabled={running} onClick={() => run(false)}>{t('航路をアニメーション再生（川の色づき確認）')}</button>
+src\components\CruiseDebugPanel.jsx:100:      <button type="button" disabled={running} onClick={() => run(true)}>{t('航路を一括塗潰し（即時完了）')}</button>
+src\components\CruiseDebugPanel.jsx:101:      <button type="button" onClick={() => { window.clearInterval(animationRef.current); animationRef.current = null; setRunning(false); onReset(); }}>{t('塗り・霧をリセット')}</button>
+src\components\WaterBusCruiseEffect.jsx:54:  if (compact) return <span className="cruise-status-badges" aria-hidden="true"><span className="cruise-status-badge">{t('経過')} <b>{fmt(seconds)}</b></span><span className="cruise-status-badge">{t('撮影済み')} <b>{memoryCount}{t('件')}</b></span></span>;
+src\components\WaterBusCruiseEffect.jsx:60:      <strong style={{ fontSize: 14, color: '#ffffff' }}>{t('水上バス乗船中')}</strong>
+src\components\WaterBusCruiseEffect.jsx:61:      <span><span style={labelStyle}>{t('経過')} </span><span style={valueStyle}>{fmt(seconds)}</span></span>
+src\components\WaterBusCruiseEffect.jsx:62:      <span><span style={labelStyle}>{t('速度')} </span><span style={valueStyle}>{Number(speed || 0).toFixed(1)} km/h</span></span>
+src\components\WaterBusCruiseEffect.jsx:63:      <span><span style={labelStyle}>{t('撮影済み')} </span><span style={valueStyle}>{memoryCount}{t('件')}</span></span>
+src\components\WaterBusCruiseEffect.jsx:64:      <span><span style={labelStyle}>{t('航行')} </span><span style={valueStyle}>{(meters / 1000).toFixed(2)} km</span></span>
+src\components\WaterBusCruiseEffect.jsx:65:      <span><span style={labelStyle}>{t('最高')} </span><span style={valueStyle}>{Math.round(maxSpeed)} km/h</span></span>
+src\components\WaterBusCruiseEffect.jsx:66:      <button onClick={onEndCruise} style={{ border: '1px solid #fff', borderRadius: 999, minHeight: 44, padding: '9px 16px', background: '#fff', color: '#0f172a', fontSize: 14, fontWeight: 800, cursor: 'pointer', touchAction: 'manipulation' }}>{t('下船して完了する')}</button>
+src\components\BottomTabBar.jsx:6:  { id: 'map', label: 'マップ', icon: '/icons/3-1.png' },
+src\components\BottomTabBar.jsx:7:  { id: 'encyclopedia', label: '図鑑', icon: '/icons/3-2.png' },
+src\components\BottomTabBar.jsx:8:  { id: 'rewards', label: '特典', icon: '/icons/3-3.png' },
+src\components\BottomTabBar.jsx:9:  { id: 'ranking', label: 'ランキング', icon: '/icons/3-4.png' },
+src\components\BottomTabBar.jsx:10:  { id: 'mypage', label: 'マイページ', icon: '/icons/3-5.png' },
+src\components\BottomTabBar.jsx:18:    <nav className="bottom-tab-bar" aria-label={t('メインナビゲーション')}>
+src\components\BuddyShakeModal.jsx:13:  return /[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9faf]/u.test(message) ? message : '通信エラーが発生しました。電波の良い場所で再度お試しください。';
+src\components\BuddyShakeModal.jsx:18:  const [status, setStatus] = useState('シェイクまたは招待コードで、最大3人のグループを作れます。');
+src\components\BuddyShakeModal.jsx:35:    if (!uid || !target) throw new Error('ログイン状態を確認してください。');
+src\components\BuddyShakeModal.jsx:40:      if (!snap.exists()) throw new Error('グループが見つかりません。');
+src\components\BuddyShakeModal.jsx:43:      if (!ids.includes(uid) && ids.length >= 3) throw new Error('このグループは満員です（最大3人）。');
+src\components\BuddyShakeModal.jsx:62:    if (!uid) throw new Error('ログイン状態を確認してください。');
+src\components\BuddyShakeModal.jsx:76:    if (!roomId) throw new Error('グループを作成できませんでした。もう一度お試しください。');
+src\components\BuddyShakeModal.jsx:86:    setStatus('近くの人を探しています…');
+src\components\BuddyShakeModal.jsx:101:      if (candidates.length) { await join(candidates[0].id); setStatus('近くのグループに参加しました。'); return; }
+src\components\BuddyShakeModal.jsx:103:      setStatus('近くの人を待っています。招待URLからも参加できます。');
+src\components\BuddyShakeModal.jsx:105:    } catch (error) { setStatus(error?.message ? buddyErrorMessage(error) : '近くの人を検索できませんでした。'); }
+src\components\BuddyShakeModal.jsx:112:      if (permission !== 'granted') throw new Error('モーションセンサーの利用が許可されていません。');
+src\components\BuddyShakeModal.jsx:115:    setStatus('スマートフォンを2回振ってください。');
+src\components\BuddyShakeModal.jsx:152:      const message = `${t('友達通信に参加して一緒に探索しよう！')}\n${url}`;
+src\components\BuddyShakeModal.jsx:154:    } catch (error) { setStatus(error?.message ? buddyErrorMessage(error) : '招待を共有できませんでした。'); }
+src\components\BuddyShakeModal.jsx:196:    try { await navigator.clipboard.writeText(inviteLink(roomId)); setCopied(true); setStatus('コピーしました！'); setTimeout(() => setCopied(false), 1600); }
+src\components\BuddyShakeModal.jsx:197:    catch { setStatus('コピーできませんでした。'); }
+src\components\BuddyShakeModal.jsx:200:  return <div role="dialog" aria-modal="true" aria-label={t('友達通信モード')} style={{ position: 'fixed', inset: 0, zIndex: 15000, background: '#082f49aa', display: 'grid', placeItems: 'center', padding: 14 }}>
+src\components\BuddyShakeModal.jsx:203:      <h2 style={{ margin: '2px 0 8px' }}>{t(currentRoomId ? '現在の探索グループ' : '友達通信モード')}</h2>
+src\components\BuddyShakeModal.jsx:205:        <p>{t('グループコード')}：<strong>{effectiveGroupInfo?.roomCode || currentRoomId}</strong></p>
+src\components\BuddyShakeModal.jsx:206:        <p>{t('参加人数')}：<strong>{members.length}</strong> / 3</p>
+src\components\BuddyShakeModal.jsx:207:        {members.map(member => { const colorIndex = member.uid === uid ? 0 : Math.max(1, members.filter(item => item.uid !== uid).findIndex(item => item.uid === member.uid) + 1); const color = getBuddyMemberColor(colorIndex).solid; return <div className="buddy-member" key={member.uid}><span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color }} /><span>{member.nickname || t('メンバー')}{member.uid === uid ? `（${t('自分')}）` : ''}{member.uid === effectiveGroupInfo?.hostUid ? ` ・${t('ホスト')}` : ''}</span></div>; })}
+src\components\BuddyShakeModal.jsx:208:        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? t('コピーしました！') : t('招待URLをコピー')}</button><button style={{ flex: 1 }} onClick={shareInvite}>{t('LINEで共有')}</button></div>
+src\components\BuddyShakeModal.jsx:209:        {isHost ? confirmDissolve ? <><p>{t('全員の通信を終了してグループを削除しますか？')}</p><button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(true).catch(e => setStatus(buddyErrorMessage(e)))}>{t('解散を確定')}</button></> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => setConfirmDissolve(true)}>{t('グループを解散する')}</button> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(false).catch(e => setStatus(buddyErrorMessage(e)))}>{t('自分がグループから抜ける')}</button>}
+src\components\BuddyShakeModal.jsx:211:        <p>{t('グループコード')}：<strong>{myCode}</strong></p>
+src\components\BuddyShakeModal.jsx:212:        <p>{t('招待方法を選んでください。')}</p>
+src\components\BuddyShakeModal.jsx:213:        <div style={{ display: 'flex', gap: 8 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? t('コピーしました！') : t('招待URLをコピー')}</button><button style={{ flex: 1 }} onClick={shareInvite}>{t('LINEで共有')}</button></div>
+src\components\BuddyShakeModal.jsx:215:        <button className="primary" onClick={() => requestMotion().catch(e => setStatus(buddyErrorMessage(e)))}>{shake ? t('シェイク待機中') : t('シェイクで通信する')}</button>
+src\components\BuddyShakeModal.jsx:216:        <button className="primary" onClick={() => create('code').catch(e => setStatus(buddyErrorMessage(e)))}>{t('グループコードを発行')}</button>
+src\components\BuddyShakeModal.jsx:217:        <div style={{ display: 'flex', gap: 8, marginTop: 18 }}><input maxLength={6} placeholder={t('6桁コード')} value={roomCode} onChange={event => setRoomCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} style={{ minWidth: 0, flex: 1, textAlign: 'center', fontSize: 16, padding: 10, borderRadius: 10, border: '1px solid #94a3b8' }} /><button onClick={() => join(roomCode).catch(e => setStatus(buddyErrorMessage(e)))}>{t('参加')}</button></div>
+src\components\BuddyShakeModal.jsx:220:      <button className="primary" style={{ background: '#fff', color: '#075985' }} onClick={onClose}>{t('閉じる')}</button>
+src\components\CruiseExperience.jsx:10:  { id: 'castle-water-view', name: '大阪城・水上ビューポイント', location: [135.5315, 34.6913] },
+src\components\CruiseExperience.jsx:11:  { id: 'hall-water-view', name: '大阪市中央公会堂・水上ビューポイント', location: [135.5040, 34.6923] },
+src\components\CruiseExperience.jsx:12:  { id: 'oap-water-view', name: 'OAP港・折り返しポイント', location: [135.5205, 34.7005] },
+src\components\CruiseExperience.jsx:16:  if (!window.isSecureContext) return 'カメラの利用にはHTTPS接続が必要です。';
+src\components\CruiseExperience.jsx:17:  if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') return 'カメラへのアクセスが許可されていません。ブラウザーのサイト設定でカメラを許可してください。';
+src\components\CruiseExperience.jsx:18:  if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') return 'カメラが見つかりません。';
+src\components\CruiseExperience.jsx:19:  if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') return 'カメラをほかのアプリが使用中の可能性があります。使用中のアプリを閉じて再度お試しください。';
+src\components\CruiseExperience.jsx:20:  return 'カメラを起動できませんでした。カメラの許可・HTTPS接続を確認してください。';
+src\components\CruiseExperience.jsx:154:      spot: spot?.name || '水上バスクルーズ',
+src\components\CruiseExperience.jsx:167:      if (!navigator.mediaDevices?.getUserMedia) { setError('この環境ではカメラを利用できません。HTTPS接続とカメラの許可を確認してください。'); return; }
+src\components\CruiseExperience.jsx:292:        setArError('ARマスコットを読み込めませんでした。');
+src\components\CruiseExperience.jsx:445:    if (!v?.videoWidth || !v?.videoHeight) { setError('映像の準備ができていません。少し待ってからお試しください。'); return; }
+src\components\CruiseExperience.jsx:448:      if (!composeCameraFrame(canvas)) { setError('写真を保存できませんでした。'); return; }
+src\components\CruiseExperience.jsx:456:    if (!ctx) { setError('写真を保存できませんでした。'); return; }
+src\components\CruiseExperience.jsx:464:    if (!stream || !ready) { setError('カメラの準備ができていません。少し待ってからお試しください。'); return; }
+src\components\CruiseExperience.jsx:465:    if (typeof window === 'undefined' || !window.MediaRecorder) { setError('このブラウザーでは動画撮影に対応していません。写真撮影をお試しください。'); return; }
+src\components\CruiseExperience.jsx:472:      if (!composeCameraFrame(canvas)) { setError('動画撮影を開始できませんでした。'); return; }
+src\components\CruiseExperience.jsx:473:      if (typeof canvas.captureStream !== 'function') { setError('このブラウザーではAR動画の合成録画に対応していません。'); return; }
+src\components\CruiseExperience.jsx:488:      catch { stopArCompositeStream(); setError('動画撮影を開始できませんでした。このブラウザーが動画録画に対応しているか確認してください。'); return; }
+src\components\CruiseExperience.jsx:501:    recorder.onerror = () => { if (mountedRef.current) setError('動画撮影中にエラーが発生しました。'); };
+src\components\CruiseExperience.jsx:503:    catch { stopArCompositeStream(); setError('動画撮影を開始できませんでした。'); return; }
+src\components\CruiseExperience.jsx:532:          aria-label={t('ARマスコット')}
+src\components\CruiseExperience.jsx:545:              <span aria-hidden="true">✨</span> {t(approachSpot.name)}{t('エリアに接近中！')} <span className="cruise-camera-approach-cta">{t('クイズに挑戦')} →</span>
+src\components\CruiseExperience.jsx:547:            {onDismissApproach && <button type="button" className="cruise-camera-approach-close" aria-label={t('通知を閉じる')} onClick={() => onDismissApproach(approachSpot.id)}>×</button>}
+src\components\CruiseExperience.jsx:557:        {!ready && !error && <p className="cruise-camera-status">{t('カメラを起動しています…')}</p>}
+src\components\CruiseExperience.jsx:560:      <p className="cruise-camera-spot">{t(spot?.name || '水上バスクルーズ')}</p>
+src\components\CruiseExperience.jsx:562:        <div className="cruise-camera-modes" role="tablist" aria-label={t('撮影モード')}>
+src\components\CruiseExperience.jsx:563:          <button type="button" role="tab" aria-selected={mode === 'photo'} className={`cruise-camera-mode${mode === 'photo' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('photo')}>{t('写真')}</button>
+src\components\CruiseExperience.jsx:564:          <button type="button" role="tab" aria-selected={mode === 'video'} className={`cruise-camera-mode${mode === 'video' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('video')}>{t('動画')}</button>
+src\components\CruiseExperience.jsx:567:          <button type="button" className={`cruise-camera-ar-toggle${arEnabled ? ' is-active' : ''}`} aria-label="AR" aria-pressed={arEnabled} title={t('ARマスコット')} onClick={toggleARMascot}>AR</button>
+src\components\CruiseExperience.jsx:568:          <button type="button" className={`cruise-camera-shutter${recording ? ' is-recording' : ''}${mode === 'video' ? ' is-video' : ''}`} aria-label={recording ? t('録画停止') : mode === 'video' ? t('録画開始') : t('撮影する')} disabled={!ready} onClick={shutterAction}>
+src\components\CruiseExperience.jsx:571:          <button type="button" className="cruise-camera-close" aria-label={t('閉じる')} onClick={handleClose}>×</button>
+src\components\CruiseExperience.jsx:577:            <span>{t('大きさ')}</span>
+src\components\CruiseExperience.jsx:581:            <span>{t('向き')}</span>
+src\components\CruiseExperience.jsx:710:    }, undefined, () => { /* モデル未配置・読み込み失敗時は手続き型プレゼントを維持 */ });
+src\components\CruiseExperience.jsx:781:  return <div className="cruise-present-stage" role="button" tabIndex={0} aria-label={t('プレゼントを開ける')} onClick={handleTap} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleTap(); } }}><div ref={containerRef} className="cruise-present-canvas" /><p className="cruise-present-hint" style={{ opacity: tapping ? 0 : 1 }}>{t('タップしてプレゼントを開ける')} ✨</p></div>;
+src\components\CruiseExperience.jsx:839:      await frame('Suito Time-Walk', '今回のクルーズの思い出');
+src\components\CruiseExperience.jsx:841:      else { await new Promise(resolve => { const points = route.map(p => Array.isArray(p) ? p : [p.lng, p.lat]), lngs = points.map(p => p[0]).filter(Number.isFinite), lats = points.map(p => p[1]).filter(Number.isFinite), minX = Math.min(...lngs, 0), maxX = Math.max(...lngs, 1), minY = Math.min(...lats, 0), maxY = Math.max(...lats, 1), start = Date.now(); const tick = () => { draw('旅の思い出', 'Suito Time-Walk 水都クルーズ'); if (points.length > 1) { ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); const steps = Math.max(1, Math.ceil((points.length - 1) * Math.min((Date.now() - start) / 2200, 1))); for (let i = 0; i <= Math.min(steps, points.length - 1); i++) { const x = 100 + (points[i][0] - minX) / (maxX - minX || 1) * (canvas.width - 200), y = canvas.height - 120 - (points[i][1] - minY) / (maxY - minY || 1) * (canvas.height - 260); if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); } if (Date.now() - start < 2200) requestAnimationFrame(tick); else resolve(); }; tick(); }); }
+src\components\CruiseExperience.jsx:842:      await frame('水上バス限定', '水都クルーズ記念カード'); rec.stop(); const blob = await done, resultUrl = URL.createObjectURL(blob); setUrl(resultUrl); urlRef.current = resultUrl; if (videoRef.current) videoRef.current.src = resultUrl; osc.stop(); await audio.close();
+src\components\CruiseExperience.jsx:844:    } catch { setError('動画を保存できませんでした。お使いのブラウザーが動画録画に対応しているか確認してください。'); throw new Error('digest-generation-failed'); } finally { setBusy(false); }
+src\components\CruiseExperience.jsx:858:    } catch { /* エラーは generate 内で表示済み */ }
+src\components\CruiseExperience.jsx:868:    x.font = 'bold 40px "Noto Sans JP", sans-serif'; x.fillText('水上バス限定', 450, 380);
+src\components\CruiseExperience.jsx:869:    x.font = 'bold 62px "Noto Sans JP", sans-serif'; x.fillText('水都クルーズ', 450, 486);
+src\components\CruiseExperience.jsx:870:    x.font = 'bold 62px "Noto Sans JP", sans-serif'; x.fillText('記念カード', 450, 566);
+src\components\CruiseExperience.jsx:873:    x.fillStyle = '#ffffff'; x.font = 'bold 50px "Noto Sans JP", sans-serif'; x.fillText('水都', 450, 808);
+src\components\CruiseExperience.jsx:874:    x.fillStyle = '#1B5E7A'; x.font = '26px "Noto Sans JP", sans-serif'; x.fillText('大阪の水辺を巡った乗船記念', 450, 920);
+src\components\CruiseExperience.jsx:883:          <h2 className="cruise-gift-title">{t('乗船記念プレゼント')}</h2>
+src\components\CruiseExperience.jsx:884:          <div className="cruise-gift-steps" aria-label={`${t('ステップ')} ${stepIndex + 1} / ${steps.length}`}>
+src\components\CruiseExperience.jsx:897:              <span className="cruise-gift-card-tag">{t('水上バス限定')}</span>
+src\components\CruiseExperience.jsx:907:              <h3>{t('大阪水上バス限定記念カード')}</h3>
+src\components\CruiseExperience.jsx:908:              <p>{t('水都大阪の水辺を巡った記念')}</p>
+src\components\CruiseExperience.jsx:911:            <div className="cruise-registered-badge" role="status">{t('図鑑に登録されました！')}</div>
+src\components\CruiseExperience.jsx:913:              <button type="button" onClick={saveCard} className="cruise-btn-secondary">{t('限定カードを保存')}</button>
+src\components\CruiseExperience.jsx:914:              <button type="button" onClick={() => setStep('media')} className="cruise-btn-primary">{t('次へ')} →</button>
+src\components\CruiseExperience.jsx:921:              <h3>{t('ダイジェスト動画')}</h3>
+src\components\CruiseExperience.jsx:922:              <p className="cruise-media-sub">{t('今回のクルーズの思い出を1本の動画にまとめました')}</p>
+src\components\CruiseExperience.jsx:924:              {busy && !url && <p className="cruise-media-preparing" role="status">{t('ダイジェスト動画を準備しています…')}</p>}
+src\components\CruiseExperience.jsx:933:                  <span>{t('動画をダウンロード')}</span>
+src\components\CruiseExperience.jsx:938:              <h3>{t('撮影した写真')} <span className="cruise-media-count">{photos.length}{t('枚')}</span></h3>
+src\components\CruiseExperience.jsx:945:                        <button type="button" onClick={() => triggerDownload(photo.url, `suito-cruise-photo-${index + 1}.jpg`)}>{t('保存')}</button>
+src\components\CruiseExperience.jsx:949:                  <button type="button" onClick={downloadAllPhotos} className="cruise-btn-secondary cruise-btn-block">{t('すべての写真をダウンロード')}</button>
+src\components\CruiseExperience.jsx:951:              ) : <p className="cruise-media-empty">{t('今回の乗船では写真の撮影が')}<br />{t('ありませんでした。')}</p>}
+src\components\CruiseExperience.jsx:954:              <h3>{t('撮影した動画')} <span className="cruise-media-count">{videos.length}{t('本')}</span></h3>
+src\components\CruiseExperience.jsx:961:                        <button type="button" onClick={() => triggerDownload(video.url, `suito-cruise-video-${index + 1}.${videoExtension(video)}`)}>{t('保存')}</button>
+src\components\CruiseExperience.jsx:965:                  <button type="button" onClick={downloadAllVideos} className="cruise-btn-secondary cruise-btn-block">{t('すべての動画をダウンロード')}</button>
+src\components\CruiseExperience.jsx:967:              ) : <p className="cruise-media-empty">{t('今回の乗船では動画の撮影が')}<br />{t('ありませんでした。')}</p>}
+src\components\CruiseExperience.jsx:969:            <button type="button" onClick={onClose} className="cruise-btn-primary cruise-btn-complete">{t('戻る')}</button>
+src\components\ARViewport.jsx:20:        <div className="ar-spot-title">{t('【時空同期中】')} {t(currentSpot.name)}</div>
+src\components\ARViewport.jsx:29:          <span className="hologram-year">{t('ー 大正・昭和初期の風景 ー')}</span>
+src\components\ARViewport.jsx:34:        <button className="ar-btn-close" onClick={onClose}>✕ {t('閉じる')}</button>
+src\components\ARViewport.jsx:45:            <h2>{t('時空データの回収成功！')}</h2>
+src\components\ARViewport.jsx:47:              {t(currentSpot.name)} {t('の歴史的風景キャプチャを完了し、タイムウォーターサーバーへの同期が承認されました。')}
+src\components\ARViewport.jsx:51:              {t('タイムラインを戻す')}
+src\components\LiquidGlassDock.jsx:6:  { id: 'map', label: 'マップ' },
+src\components\LiquidGlassDock.jsx:7:  { id: 'encyclopedia', label: '図鑑' },
+src\components\LiquidGlassDock.jsx:8:  { id: 'rewards', label: '特典' },
+src\components\LiquidGlassDock.jsx:9:  { id: 'ranking', label: 'ランキング' },
+src\components\LiquidGlassDock.jsx:10:  { id: 'mypage', label: 'マイページ' },
+src\components\LiquidGlassDock.jsx:137:  return <nav ref={rootRef} className={`bottom-tab-bar liquid-glass-dock${webglReady ? ' has-webgl' : ''}`} aria-label={t('メインナビゲーション')} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+src\components\EncyclopediaModal.jsx:70:    name: '水都クルーズ記念カード',
+src\components\EncyclopediaModal.jsx:72:    edoName: '水上バス限定',
+src\components\EncyclopediaModal.jsx:73:    desc: '水上バスに乗船して大阪の水辺を巡った記念カードです。',
+src\components\EncyclopediaModal.jsx:74:    trivia: 'クルーズ乗船完了時の特典として獲得しました。',
+src\components\EncyclopediaModal.jsx:93:  const acquiredDate = obtainedCards[selected?.id]?.obtainedAt || t('記録なし');
+src\components\EncyclopediaModal.jsx:94:  const text = `${localizedName}\n${localizedEdoName}\n${localizedDescription}\n${t('豆知識')}: ${localizedTrivia}\n${t('入手日')}: ${acquiredDate}\n${location.href}`;
+src\components\EncyclopediaModal.jsx:114:      `${t('別名')}：${localizedEdoName || '—'}`,
+src\components\EncyclopediaModal.jsx:115:      `${t('解説')}：${localizedDescription || '—'}`,
+src\components\EncyclopediaModal.jsx:116:      `${t('豆知識')}：${localizedTrivia || '—'}`,
+src\components\EncyclopediaModal.jsx:117:      `${t('入手日')}：${obtainedCards[selected.id]?.obtainedAt || t('記録なし')}`
+src\components\EncyclopediaModal.jsx:183:      alert(t('カードの解説とURLをコピーしました。LINEなどに貼り付けて共有できます。'));
+src\components\EncyclopediaModal.jsx:185:      window.prompt(t('LINEなどにコピーして共有してください'), text);
+src\components\EncyclopediaModal.jsx:201:      <div className="ency-overlay" role="dialog" aria-modal="true" aria-label={t('歴史図鑑')}>
+src\components\EncyclopediaModal.jsx:204:            <h2>{t('水都・歴史図鑑')} {owned.length}/{allCards.length}</h2>
+src\components\EncyclopediaModal.jsx:206:              {t('カード閲覧')}
+src\components\EncyclopediaModal.jsx:217:                  aria-label={`${t(isOwned ? '獲得済み' : '未獲得')}：${isOwned ? t(spot.name) : '???'}`}
+src\components\EncyclopediaModal.jsx:236:              <button type="button" aria-label={t('カード一覧に戻る')} title={t('カード一覧に戻る')} onClick={() => setSelectedId(null)}><ActionIcon type="back" /></button>
+src\components\EncyclopediaModal.jsx:241:                <button type="button" aria-label={t('前のカード')} title={t('前のカード')} onClick={() => move(-1)}><ActionIcon type="left" /></button>
+src\components\EncyclopediaModal.jsx:273:                      <strong>{t('江戸時代の呼び名')}</strong>
+src\components\EncyclopediaModal.jsx:278:                      <strong>{t('場所の解説')}</strong>
+src\components\EncyclopediaModal.jsx:280:                      {t(selected.desc || '解説は準備中です。')}
+src\components\EncyclopediaModal.jsx:283:                      <strong>{t('豆知識')}</strong>
+src\components\EncyclopediaModal.jsx:291:              <button type="button" aria-label={t('次のカード')} title={t('次のカード')} onClick={() => move(1)}><ActionIcon type="right" /></button>
+src\components\EncyclopediaModal.jsx:294:            <p>{t('タップで裏返す')}<br/>{t('左右にスワイプしてカードを切り替える')}</p>
+src\components\EncyclopediaModal.jsx:296:              <button type="button" aria-label={t('カード画像を保存')} title={t('カード画像を保存')} onClick={save}><ActionIcon type="save" /></button>
+src\components\EncyclopediaModal.jsx:297:              <button type="button" aria-label={t('カードを共有')} title={t('カードを共有')} onClick={share}><ActionIcon type="share" /></button>
+src\components\RankingModal.jsx:15:        <h3>{t('リアルタイムランキング')}</h3>
+src\components\RankingModal.jsx:28:          {ranking.length === 0 && <p className="loading-text">{t('データを同期中...')}</p>}
+src\components\RankingModal.jsx:33:            🌐 {t('Googleアカウントと連携してデータを保存')}
+src\components\RankingModal.jsx:38:          <button className="confirm-btn holo-btn" onClick={onClose}>{t('閉じる')}</button>
+src\components\RankRosette.jsx:28:    <svg className="rank-rosette-svg" viewBox="0 0 80 80" role="img" aria-label={`${rank}${t('位')}`}>
+src\components\Splash.jsx:14:        <p className="splash-eyebrow">てくてく水都</p>
+src\components\Splash.jsx:15:        <h1 className="splash-title">{t('水都の地図を描いています…')}</h1>
+src\components\MyPageView.jsx:32:    try { await setUserName(cleanName(nickname)); setEditing(false); setNotice('ユーザー名を更新しました'); }
+src\components\MyPageView.jsx:33:    catch { setNotice('更新に失敗しました。時間をおいて再度お試しください'); }
+src\components\MyPageView.jsx:38:    <h2 style={{ margin: '0 0 8px', fontSize: 22, color: '#075985' }}>{t('マイページ')}</h2>
+src\components\MyPageView.jsx:41:      {[[t('スコア'), userScore, 'pt'], [t('ポイント'), userPoints, 'pt'], [t('歩数'), steps, '歩']].map(([label, value, unit]) => <div key={label} style={{ minWidth: 0, padding: '13px 8px', background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', borderRadius: 14, textAlign: 'center' }}><div style={{ color: '#64748b', fontSize: 11, fontWeight: 700 }}>{label}</div><div style={{ marginTop: 4, color: '#075985', fontSize: 20, fontWeight: 800 }}>{value}<small> {unit}</small></div></div>)}
+src\components\MyPageView.jsx:43:    <aside aria-label={t('スコアとポイントのルール')} style={{ padding: 16, marginBottom: 16, background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 14, color: '#334155', fontSize: 13, lineHeight: 1.75 }}>
+src\components\MyPageView.jsx:44:      <h3 style={{ margin: '0 0 6px', color: '#075985', fontSize: 15 }}>{t('スコア・ポイントのルール')}</h3>
+src\components\MyPageView.jsx:45:      <p style={{ margin: 0 }}>{t('クイズに正解でスコアが通常100、')}<br/>{t('バディ状態では150加算(1日1回上限)')}<br/>{t('歩数は10歩ごとに通常1、バディ状態では5スコア加算')}</p>
+src\components\MyPageView.jsx:46:      <p style={{ margin: '6px 0 0' }}>{t('スコアが100増えるごとに10ポイント獲得可能')}<br/>{t('ポイントはクーポンの交換に使えるよ！')}</p>
+src\components\MyPageView.jsx:48:    <section aria-label={t('言語設定')} className="language-settings-card">
+src\components\MyPageView.jsx:49:      <div className="language-settings-heading"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18M5.6 6.5c1.8 1.2 4 1.8 6.4 1.8s4.6-.6 6.4-1.8M5.6 17.5c1.8-1.2 4-1.8 6.4-1.8s4.6.6 6.4 1.8"/></svg><h3>{t('言語設定')} / Language</h3></div>
+src\components\MyPageView.jsx:53:      <strong style={{ color: '#075985', lineHeight: 1.7 }}>{t('ゲストプレイ中')}<br/>{t('IDとパスワードを設定しデータを引き継ごう')}</strong>
+src\components\MyPageView.jsx:54:      <p style={{ color: '#475569', fontSize: 13, lineHeight: 1.6 }}>{t('今のデータをそのまま残して')}<br/>{t('いつでも続きから遊べるよ')}</p>
+src\components\MyPageView.jsx:55:      <button style={{ ...buttonStyle, width: '100%' }} onClick={() => { setNickname(userName || ''); setShowLink(value => !value); setShowLogin(false); }}>{t('ID・パスワードを設定する')}</button>
+src\components\MyPageView.jsx:57:        <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>{t('ユーザー名（2〜15文字）')}<input style={inputStyle} value={nickname} onChange={e => setNickname(e.target.value)} maxLength={30} required /></label>
+src\components\MyPageView.jsx:58:        <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>{t('ログイン用ユーザーID（半角英数字・_・-、3〜20文字）')}<input style={inputStyle} value={userId} onChange={e => setUserId(e.target.value)} maxLength={30} pattern="[A-Za-z0-9_-]{3,20}" autoCapitalize="none" required /></label>
+src\components\MyPageView.jsx:59:        {(!validName(nickname) || (userId && !validId(userId))) && <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: 13 }}>{t('ユーザー名またはユーザーIDの形式を確認してください。')}</p>}
+src\components\MyPageView.jsx:60:        <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>{t('パスワード（6文字以上）')}<span style={{ display: 'flex', gap: 6 }}><input style={inputStyle} type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} minLength={6} required /><button type="button" aria-label={t('パスワード表示切り替え')} onClick={() => setShowPassword(v => !v)}>{showPassword ? t('隠す') : t('表示')}</button></span></label>
+src\components\MyPageView.jsx:62:        <button type="submit" disabled={!validName(nickname) || !validId(userId) || password.length < 6} style={{ ...buttonStyle, opacity: !validName(nickname) || !validId(userId) || password.length < 6 ? .5 : 1 }}>{t('このデータを引き継いで連携')}</button>
+src\components\MyPageView.jsx:64:      {!showLink && <button type="button" onClick={() => { setShowLogin(true); setShowLink(false); }} style={{ marginTop: 14, border: 0, background: 'none', color: '#0369a1', textDecoration: 'underline', cursor: 'pointer' }}>{t('すでにIDをお持ちの方はこちら（ログイン）')}</button>}
+src\components\MyPageView.jsx:65:      {showLogin && <form onSubmit={submitLogin} style={{ display: 'grid', gap: 12, marginTop: 14 }}><label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>{t('ユーザーID')}<input style={inputStyle} value={userId} onChange={e => setUserId(e.target.value)} required /></label><label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>{t('パスワード')}<input style={inputStyle} type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label>{authMessage && <p role="alert" style={{ color: '#b91c1c' }}>{t(authMessage)}</p>}<button disabled={!validId(userId)} style={{ ...buttonStyle, opacity: validId(userId) ? 1 : .5 }}>{t('ログイン')}</button></form>}
+src\components\MyPageView.jsx:67:      <h3 style={{ margin: '0 0 8px', color: '#075985' }}>{t('アカウント')}</h3>
+src\components\MyPageView.jsx:68:      {!editing ? <><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><p style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#0c4a6e' }}>{userName}</p><button type="button" aria-label={t('ユーザー名を編集')} title={t('編集')} onClick={() => { setNickname(userName); setEditing(true); }} style={{ border: '1px solid #dbeafe', borderRadius: 9, background: '#f8fafc', color: '#0369a1', padding: '7px 10px', cursor: 'pointer' }}><svg className="edit-pencil-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m13.8 3.2 3 3-9.7 9.7-4 .9.9-4zM12 5l3 3"/></svg>{t('編集')}</button></div><p style={{ color: '#047857', fontWeight: 700 }}>{t('連携済み')}（ID: {user?.userId || t('設定済み')}）</p></> : <form onSubmit={saveNickname} style={{ display: 'grid', gap: 10 }}><label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>{t('ユーザー名（2〜15文字）')}<input autoFocus style={inputStyle} value={nickname} onChange={e => setNickname(e.target.value)} maxLength={30} /></label>{nickname && !validName(nickname) && <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: 13 }}>{t('2〜15文字で入力してください。記号、制御文字、連続した空白は使用できません。')}</p>}<div style={{ display: 'flex', gap: 8 }}><button type="submit" disabled={isSaving || !validName(nickname) || cleanName(nickname) === userName} style={{ ...buttonStyle, opacity: isSaving || !validName(nickname) || cleanName(nickname) === userName ? .5 : 1 }}>{isSaving ? t('保存中…') : t('保存')}</button><button type="button" disabled={isSaving} onClick={() => { setNickname(userName); setEditing(false); }} style={{ ...buttonStyle, background: '#e2e8f0', color: '#334155' }}>{t('キャンセル')}</button></div></form>}
+src\components\MyPageView.jsx:69:      {notice && <p role="status" style={{ margin: '12px 0 0', color: notice.includes('失敗') ? '#b91c1c' : '#047857', fontSize: 13, fontWeight: 700 }}>{t(notice)}</p>}
+src\components\MyPageView.jsx:70:      <button type="button" style={{ ...buttonStyle, width: '100%', marginTop: 14, background: '#fff', color: '#b91c1c', border: '1px solid #fecaca' }} onClick={() => setShowLogoutConfirm(true)}>{t('ログアウト')}</button>
+src\components\MyPageView.jsx:72:    {showLogoutConfirm && <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setShowLogoutConfirm(false); }} style={{ position: 'fixed', inset: 0, zIndex: 20000, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(15,23,42,.55)' }}><section role="alertdialog" aria-modal="true" aria-labelledby="logout-title" style={{ width: 'min(400px,100%)', boxSizing: 'border-box', padding: 24, borderRadius: 20, background: '#fff', boxShadow: '0 20px 60px #0f172a40' }}><h3 id="logout-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 20 }}>{t('ログアウトしますか？')}</h3><p style={{ margin: '0 0 20px', color: '#475569', fontSize: 14, lineHeight: 1.7 }}>{t('設定したユーザーID（{id} など）とパスワードを控えていない場合、再ログインできなくなります。').replace('{id}', user?.userId || 'test')}</p><div style={{ display: 'flex', gap: 10 }}><button type="button" onClick={() => setShowLogoutConfirm(false)} style={{ ...buttonStyle, flex: 1, background: '#e2e8f0', color: '#334155' }}>{t('キャンセル')}</button><button type="button" onClick={async () => { setShowLogoutConfirm(false); await onLogout(); }} style={{ ...buttonStyle, flex: 1, background: '#dc2626' }}>{t('ログアウトする')}</button></div></section></div>}
+src\components\QuizModal.jsx:16:        <p className="mission-step">{t('街を歩いて')} <span>・</span> {t('ミッション')} <span>・</span> {t('カードを集めよう')}</p>
+src\components\QuizModal.jsx:17:        <h3>{t('街の記憶クイズ')}</h3>
+src\components\QuizModal.jsx:27:        <p className="mission-reward-note">{t('正解すると、この場所のカードパックを獲得できます。')}</p>
+src\components\QuizModal.jsx:28:        <div className="modal-footer-btns"><button className="cancel-btn" onClick={onClose}>{t('閉じる')}</button></div>

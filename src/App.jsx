@@ -206,12 +206,13 @@ const COUPONS_DATA = [
 ];
 
 function CruiseCameraTrigger({ onClick }) {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
       className="cruise-camera-trigger"
       onClick={onClick}
-      aria-label="繧ｫ繝｡繝ｩ縺ｧ謦ｮ蠖ｱ縺吶ｋ"
+      aria-label={t('撮影する')}
     >
       <img
         src="/images/camerabutton.png"
@@ -224,7 +225,7 @@ function CruiseCameraTrigger({ onClick }) {
   );
 }
 export default function App() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const fogOverlayRef = useRef(null);
@@ -1243,11 +1244,11 @@ export default function App() {
   
         const iconSrc = isCleared ? '/images/spot-cleared.png' : '/images/spot-locked.png';
 
-        el.title = isCleared ? spot.name : '???';
-        el.setAttribute('aria-label', isCleared ? spot.name : '未発見のスポット (???)');
+        el.title = isCleared ? t(spot.name) : '???';
+        el.setAttribute('aria-label', isCleared ? t(spot.name) : t('未発見のスポット (???)'));
         el.innerHTML = `${isSpecialPier ? '<span class="special-pier-aura" aria-hidden="true"></span>' : ''}
         <img src="${iconSrc}" class="marker-icon-img" style="width: 36px; height: 36px; object-fit: contain; display: block; margin: 0 auto;" />
-        <div class="marker-core-label">${isCleared ? spot.name : ''}</div>
+        <div class="marker-core-label">${isCleared ? t(spot.name) : ''}</div>
         `;
         
         el.addEventListener('click', (e) => { 
@@ -1312,7 +1313,7 @@ export default function App() {
         markMapReady();
       });
     });
-  }, [obtainedCards, clearedSpots, distanceLimitEnabled, markMapReady, markMascotReady, updateFogPosition, isCruising]);
+  }, [obtainedCards, clearedSpots, distanceLimitEnabled, markMapReady, markMascotReady, updateFogPosition, isCruising, language]);
 
   // マップコンテナのあらゆるサイズ変化（モード切替・ウィンドウリサイズ・
   // モバイルのアドレスバー開閉など）に追従して地図下部の白抜けを防ぐ。
@@ -1585,7 +1586,7 @@ export default function App() {
         const current = !passed && timelineCurrentCheckpointId === point.id;
         const element = document.createElement('div');
         element.className = `cruise-route-marker${passed ? ' is-passed' : ''}${current ? ' is-current' : ''}`;
-        element.setAttribute('aria-label', `${point.name} ${passed ? '通過済み' : current ? '次の目的地' : '未通過'}`);
+        element.setAttribute('aria-label', `${t(point.name)} ${t(passed ? '通過済み' : current ? '次の目的地' : '未通過')}`);
         const inner = document.createElement('div');
         inner.className = 'cruise-route-marker-inner';
         const icon = document.createElement('span');
@@ -1600,7 +1601,7 @@ export default function App() {
         icon.appendChild(image);
         const label = document.createElement('span');
         label.className = 'cruise-route-marker-label';
-        label.textContent = point.name;
+        label.textContent = t(point.name);
         inner.append(icon, label);
         element.appendChild(inner);
         return new mapboxgl.Marker({ element, anchor: 'bottom' }).setLngLat(point.location).addTo(map);
@@ -1614,7 +1615,7 @@ export default function App() {
       markers.forEach(marker => marker.remove());
       if (cruiseRouteMarkersRef.current === markers) cruiseRouteMarkersRef.current = [];
     };
-  }, [isCruising, completedCruiseCheckpointIds, timelineCurrentCheckpointId]);
+  }, [isCruising, completedCruiseCheckpointIds, timelineCurrentCheckpointId, language]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1631,24 +1632,24 @@ export default function App() {
         const element = document.createElement('div');
         element.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none;';
         element.innerHTML = `<img src="/user-pin2.png" alt="" style="width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 4px #0f172a88);border:2px solid ${color};border-radius:50%;background:#fff"/><span style="font:600 11px sans-serif;color:#0f172a;background:#ffffffdd;border-radius:8px;padding:1px 5px;white-space:nowrap;box-shadow:0 1px 4px #0003"></span>`;
-        element.setAttribute('aria-label', `${peer.nickname || 'メンバー'}の現在地`);
-        element.querySelector('span').textContent = peer.nickname || 'メンバー';
+        element.setAttribute('aria-label', `${peer.nickname || t('メンバー')}${t('の現在地')}`);
+        element.querySelector('span').textContent = peer.nickname || t('メンバー');
         marker = new mapboxgl.Marker({ element, anchor: 'bottom' }).setLngLat(location).addTo(map);
         markersRef.current[id] = marker;
       }
       const markerElement = marker.getElement();
-      markerElement.setAttribute('aria-label', `${peer.nickname || 'メンバー'}の現在地`);
+      markerElement.setAttribute('aria-label', `${peer.nickname || t('メンバー')}${t('の現在地')}`);
       const pinImage = markerElement.querySelector('img');
       if (pinImage) pinImage.style.borderColor = getBuddyMemberColor(index + 1).solid;
       const label = markerElement.querySelector('span');
-      if (label) label.textContent = peer.nickname || 'メンバー';
+      if (label) label.textContent = peer.nickname || t('メンバー');
       marker.setLngLat(location);
     });
     Object.keys(markersRef.current).filter(id => id.startsWith('buddy-') && !activeIds.has(id)).forEach(id => {
       markersRef.current[id].remove();
       delete markersRef.current[id];
     });
-  }, [buddy]);
+  }, [buddy, language]);
 
   useEffect(() => {
     if (!mapReady) return;
@@ -1671,10 +1672,10 @@ export default function App() {
           aura = document.createElement('span'); aura.className = 'special-pier-aura'; aura.setAttribute('aria-hidden', 'true');
           element.prepend(aura);
         } else if (!isSpecialPier) { aura?.remove(); }
-        if (labelEl) labelEl.textContent = isCleared ? spot.name : '';
+        if (labelEl) labelEl.textContent = isCleared ? t(spot.name) : '';
         if (spot) {
-          element.title = isCleared ? spot.name : '???';
-          element.setAttribute('aria-label', isCleared ? spot.name : '未発見のスポット (???)');
+          element.title = isCleared ? t(spot.name) : '???';
+          element.setAttribute('aria-label', isCleared ? t(spot.name) : t('未発見のスポット (???)'));
         }
       }
     });
@@ -1689,7 +1690,7 @@ export default function App() {
       prevSelectedSpotIdRef.current = selectedSpotId;
       setTimeout(updateFogPosition, 650);
     }
-  }, [selectedSpotId, clearedSpots, obtainedCards, mapReady, distanceLimitEnabled, isCruising]);
+  }, [selectedSpotId, clearedSpots, obtainedCards, mapReady, distanceLimitEnabled, isCruising, language]);
 
   const handleRecenter = () => {
     enableUserFollowing();
@@ -1821,15 +1822,15 @@ export default function App() {
 
   const handleLinkGoogle = async () => {
     try {
-      if (!auth.currentUser) return alert('ログイン状態を確認できません。');
+      if (!auth.currentUser) return alert(t('ログイン状態を確認できません。'));
       const result = await linkWithPopup(auth.currentUser, googleProvider);
       setUser(result.user);
-      alert('Googleアカウントと連携しました。');
-    } catch (error) { alert(`Google連携に失敗しました: ${error.message}`); }
+      alert(t('Googleアカウントと連携しました。'));
+    } catch (error) { alert(t('Google連携に失敗しました。時間をおいて再度お試しください。')); }
   };
   const handleUnlinkProvider = async providerId => {
-    try { const current=auth.currentUser; if (!current) return; await unlink(current, providerId); await reload(current); setUser({ ...current }); alert('連携を解除しました。'); }
-    catch (error) { alert(`連携解除に失敗しました: ${error.message}`); }
+    try { const current=auth.currentUser; if (!current) return; await unlink(current, providerId); await reload(current); setUser({ ...current }); alert(t('連携を解除しました。')); }
+    catch (error) { alert(t('連携解除に失敗しました。時間をおいて再度お試しください。')); }
   };
   const [authMessage, setAuthMessage] = useState('');
   const authErrorMessage = error => {
@@ -1922,7 +1923,7 @@ export default function App() {
                       style={{ '--approach-swipe-x': `${approachSwipeX}px` }}
                     >
                       <p className="cruise-approach-message">
-                        <span className="cruise-approach-icon" aria-hidden="true">✦</span> <strong>{approachSpotName}エリアに接近中！</strong>
+                        <span className="cruise-approach-icon" aria-hidden="true">✦</span> <strong>{t(approachSpotName)}{t('エリアに接近中！')}</strong>
                       </p>
                       <div className="cruise-approach-actions">
                         <span className="cruise-approach-hint">← {t('スワイプで閉じる')}</span>
@@ -1938,16 +1939,16 @@ export default function App() {
               )}
 
               <div className="cruise-map-controls" style={{ position: 'absolute', top: isCruising ? '76px' : '16px', right: '16px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 42 }}>
-                {!isCruising && <button onClick={handleStartBuddy} aria-label="友達通信モード" title="友達通信モード" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+                {!isCruising && <button onClick={handleStartBuddy} aria-label={t('友達通信モード')} title={t('友達通信モード')} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.3-4.5 5.5-4.5s5.1 1.5 5.5 4.5M16 5.5a3 3 0 0 1 0 5.8M17 14.7c2.2.4 3.4 1.8 3.7 4.3"/></svg>
-                  {buddy && <span aria-label="オンライン" style={{ position: 'absolute', top: '0px', right: '0px', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#22c55e', border: '2px solid #ffffff' }} />}
+                  {buddy && <span aria-label={t('オンライン')} style={{ position: 'absolute', top: '0px', right: '0px', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#22c55e', border: '2px solid #ffffff' }} />}
                 </button>}
                 {!isCruising && (
-                  <button onClick={() => { try { const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (AudioContextClass) { cruiseAudioContextRef.current ||= new AudioContextClass(); cruiseAudioContextRef.current.resume(); } } catch { /* Audio may be unavailable. */ } setShowWaterBusQR(true); }} aria-label="水上バス乗船" title="水上バス乗船" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+                  <button onClick={() => { try { const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (AudioContextClass) { cruiseAudioContextRef.current ||= new AudioContextClass(); cruiseAudioContextRef.current.resume(); } } catch { /* Audio may be unavailable. */ } setShowWaterBusQR(true); }} aria-label={t('水上バス乗船')} title={t('水上バス乗船')} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 16.5 5 9h14l2 7.5-4 3-5-3-5 3-4-3Z"/><path d="M8 9V5h8v4M2 21c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0 2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0 2.3 1 3.5 0"/></svg>
                   </button>
                 )}
-                {!isCruising && <button onClick={handleRecenter} title="現在地へ移動" aria-label="現在地へ移動" style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
+                {!isCruising && <button onClick={handleRecenter} title={t('現在地へ移動')} aria-label={t('現在地へ移動')} style={{ position: 'relative', width: '48px', height: '48px', minWidth: '48px', minHeight: '48px', padding: 0, borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1.5px solid #bae6fd', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', cursor: 'pointer' }}>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
                 </button>}
               </div>
@@ -1969,8 +1970,8 @@ export default function App() {
                     type="button"
                     onClick={() => setShowDisembarkConfirm(true)}
                     className="cruise-disembark-button"
-                    aria-label="下船する"
-                    title="下船する"
+                    aria-label={t('下船する')}
+                    title={t('下船する')}
                   >
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <circle cx="12" cy="4.5" r="1.8" />
@@ -1981,7 +1982,7 @@ export default function App() {
                   </button>
                 )}
                 {isCruising && (
-                  <button type="button" onClick={handleRecenter} className="cruise-recenter-button" title="現在地へ移動" aria-label="現在地へ移動">
+                  <button type="button" onClick={handleRecenter} className="cruise-recenter-button" title={t('現在地へ移動')} aria-label={t('現在地へ移動')}>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
                   </button>
                 )}
@@ -2029,7 +2030,7 @@ export default function App() {
                   onClose={() => { setDockDismissed(true); setIsManuallySelected(false); }}
                 />
               )}
-              {!isCruising && !shouldShowDock && (isNearCurrentSpot || isManuallySelected) && <button type="button" aria-label="スポット情報を再表示" onClick={() => setDockDismissed(false)} style={{position:'fixed',right:14,bottom:'calc(88px + env(safe-area-inset-bottom))',zIndex:31,border:'1px solid #bae6fd',borderRadius:999,padding:'8px 12px',background:'#fff',color:'#075985',boxShadow:'0 4px 14px #07598533'}}>スポット情報</button>}
+              {!isCruising && !shouldShowDock && (isNearCurrentSpot || isManuallySelected) && <button type="button" aria-label={t('スポット情報を再表示')} onClick={() => setDockDismissed(false)} style={{position:'fixed',right:14,bottom:'calc(88px + env(safe-area-inset-bottom))',zIndex:31,border:'1px solid #bae6fd',borderRadius:999,padding:'8px 12px',background:'#fff',color:'#075985',boxShadow:'0 4px 14px #07598533'}}>{t('スポット情報')}</button>}
             </div>
 
             {/* 特典・クーポンタブ */}
@@ -2046,7 +2047,7 @@ export default function App() {
                 <div className="points-card"><p style={{fontSize:13,margin:0,fontWeight:600,opacity:.9}}>{t('現在のポイント残高')}</p><p style={{fontSize:34,fontWeight:800,margin:'6px 0 2px'}}>{userPoints} <span style={{fontSize:15,fontWeight:500}}>{t('pt')}</span></p><span style={{fontSize:11,letterSpacing:'.12em',opacity:.85}}>SUITO MEMBER</span></div>
                 <div style={{display:'flex',flexDirection:'column',gap:12}}><h3 style={{fontSize:16,fontWeight:800,color:'#075985',margin:0}}>{t('利用できるクーポン')}</h3>
                   {COUPONS_DATA.map(coupon=><div key={coupon.id} className="coupon-ticket"><div style={{display:'flex',gap:12,alignItems:'center'}}><span aria-hidden="true" style={{fontSize:27,background:'#e0f2fe',borderRadius:12,padding:8}}>{coupon.icon}</span><div><p style={{fontWeight:800,fontSize:15,margin:0,color:'#0c4a6e'}}>{t(coupon.title)}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>{t(coupon.description)}</p><p style={{fontSize:12,color:'#64748b',margin:'5px 0 0'}}>{t('必要ポイント')} <b style={{color:'#0284c7'}}>{coupon.price} {t('pt')}</b></p></div></div><button disabled={userPoints < coupon.price} onClick={()=>setPendingCoupon(coupon)} style={{background:userPoints < coupon.price ? '#94a3b8' : '#0284c7',color:'#fff',border:0,padding:'9px 14px',borderRadius:10,fontSize:12,fontWeight:800,cursor:userPoints < coupon.price?'not-allowed':'pointer',flexShrink:0}}>{userPoints < coupon.price ? <>{t('あと')}{coupon.price-userPoints}{t('pt')}</> : t('使う')}</button></div>)}
-                  {COUPONS_DATA.some(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()) && <button type="button" onClick={() => setShowCouponHistory(true)} style={{alignSelf:'flex-start',border:'1px solid #7dd3fc',borderRadius:12,padding:'11px 14px',background:'#fff',color:'#075985',fontWeight:700,cursor:'pointer'}}>使用中のクーポンを再表示</button>}
+                  {COUPONS_DATA.some(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()) && <button type="button" onClick={() => setShowCouponHistory(true)} style={{alignSelf:'flex-start',border:'1px solid #7dd3fc',borderRadius:12,padding:'11px 14px',background:'#fff',color:'#075985',fontWeight:700,cursor:'pointer'}}>{t('使用中のクーポンを再表示')}</button>}
                 </div>
                 </>}
               </div>
@@ -2054,15 +2055,15 @@ export default function App() {
             {/* ランキングタブ */}
             {activeTab === 'ranking' && (
               <div className="leaderboard page-watercolor">
-                <h2>スコアランキング</h2>
+                <h2>{t('スコアランキング')}</h2>
                 {!isRegisteredUser ? <section className="unregistered-card" style={{ margin: '18px 0', padding: 24, borderRadius: 20, background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', textAlign: 'center', color: '#0c4a6e' }}>
                   <div className="watercolor-icon-bubble trophy-icon" aria-hidden="true"><svg viewBox="0 0 32 32" role="img"><path d="M10 5h12v7a6 6 0 0 1-12 0z"/><path d="M10 8H6v3a5 5 0 0 0 5 5m11-8h4v3a5 5 0 0 1-5 5M16 18v6m-5 3h10m-8-3h6"/><path className="gold-stroke" d="m16 7 .8 1.7 1.9.3-1.4 1.3.3 1.9-1.6-.9-1.6.9.3-1.9-1.4-1.3 1.9-.3z"/></svg></div>
-                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>アカウント登録して<br/>ランキングに参加しよう</h3>
-                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>登録するとランキングに参加できるよ！<br/>今のデータを引き継いで<br/>別の端末でも続きから遊べるよ</p>
-                  <button className="watercolor-cta" type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>登録・データ引き継ぎへ</button>
+                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>{t('アカウント登録して')}<br/>{t('ランキングに参加しよう')}</h3>
+                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>{t('登録するとランキングに参加できるよ！')}<br/>{t('データを引き継いで')}<br/>{t('別の端末でも続きから遊べるよ')}</p>
+                  <button className="watercolor-cta" type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{t('登録・データ引き継ぎへ')}</button>
                 </section> : <div className="leader-list">{ranking.map((item,index)=>{const rank=index+1;const isMe=Boolean(user?.uid)&&item.uid===user.uid;return <div key={item.id||item.uid||index} className={`leader-row ${rank<=3?`leader-row-podium podium-${rank}`:'leader-row-standard'}${isMe?' me':''}`}>
                   {rank<=3&&<span className="leader-medal"><RankRosette rank={rank} /></span>}
-                  <span className="leader-rank">{rank}</span><span className="leader-name" title={item.nickname||'名無し'}>{item.nickname||'名無し'}</span>{isMe&&<span className="you-badge">あなた</span>}<span className="leader-score">{Number(item.score||0).toLocaleString()} <small>pt</small></span>
+                  <span className="leader-rank">{rank}</span><span className="leader-name" title={item.nickname||t('名無し')}>{item.nickname||t('名無し')}</span>{isMe&&<span className="you-badge">{t('あなた')}</span>}<span className="leader-score">{Number(item.score||0).toLocaleString()} <small>pt</small></span>
                   {rank>3&&<svg className="leader-ornament" viewBox="0 0 96 58" aria-hidden="true"><path d="M4 45C19 41 20 23 34 23c9 0 8 12 17 11 10-1 12-17 23-17 6 0 8 5 17 2M29 47c11-8 12-19 20-19m18 10c7-1 11-8 16-14"/><path d="m82 8 1.4 3.2 3.6.3-2.8 2.2.9 3.5-3.1-1.9-3 1.9.8-3.5-2.7-2.2 3.5-.3zM56 7l1 2.2 2.4.2-1.8 1.5.6 2.3-2.2-1.3-2 1.3.5-2.3-1.8-1.5 2.4-.2z"/><circle cx="16" cy="18" r="1.5"/><circle cx="9１" cy="3２" r="１.２"/></svg>}
                 </div>})}</div>}
               </div>
@@ -2134,7 +2135,7 @@ export default function App() {
             coupon={selectedCoupon}
           />
 
-          {pendingCoupon && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12000,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'white',padding:24,borderRadius:20,maxWidth:360,width:'100%',boxSizing:'border-box',textAlign:'center',boxShadow:'0 18px 48px #082f4940'}}><h3>{pendingCoupon.title}を使用しますか？</h3><p>{pendingCoupon.price}ptを消費します。現在の保有ポイントは{userPoints}ptです。</p><div style={{display:'flex',gap:10,marginTop:20}}><button style={{flex:1,minHeight:48,padding:'12px 14px',border:0,borderRadius:12,background:'#0284c7',color:'#fff',fontSize:15,fontWeight:800,cursor:'pointer',boxShadow:'0 4px 12px #0284c744'}} onClick={()=>{if(userPoints < pendingCoupon.price)return;const now=Date.now();localStorage.setItem(`tw_coupon_used_${pendingCoupon.id}`,String(now+5*60*1000));localStorage.setItem(`tw_coupon_used_at_${pendingCoupon.id}`,new Date(now).toISOString());setUserPoints(points=>points-pendingCoupon.price);setSelectedCoupon(pendingCoupon);setPendingCoupon(null);}}>確認して使う</button><button style={{flex:1,minHeight:48,padding:'12px 14px',border:'1px solid #94a3b8',borderRadius:12,background:'#fff',color:'#334155',fontSize:15,fontWeight:700,cursor:'pointer'}} onClick={()=>setPendingCoupon(null)}>キャンセル</button></div></div></div>}
+          {pendingCoupon && <div role="dialog" aria-modal="true" aria-labelledby="coupon-confirm-title" style={{position:'fixed',inset:0,zIndex:12000,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'white',padding:24,borderRadius:20,maxWidth:360,width:'100%',boxSizing:'border-box',textAlign:'center',boxShadow:'0 18px 48px #082f4940'}}><h3 id="coupon-confirm-title">{t('このクーポンを使用しますか？')}<br/>{t(pendingCoupon.title)}</h3><p>{t('クーポン消費案内', { price: pendingCoupon.price, balance: userPoints })}</p><div style={{display:'flex',gap:10,marginTop:20}}><button style={{flex:1,minHeight:48,padding:'12px 14px',border:0,borderRadius:12,background:'#0284c7',color:'#fff',fontSize:15,fontWeight:800,cursor:'pointer',boxShadow:'0 4px 12px #0284c744'}} onClick={()=>{if(userPoints < pendingCoupon.price)return;const now=Date.now();localStorage.setItem(`tw_coupon_used_${pendingCoupon.id}`,String(now+5*60*1000));localStorage.setItem(`tw_coupon_used_at_${pendingCoupon.id}`,new Date(now).toISOString());setUserPoints(points=>points-pendingCoupon.price);setSelectedCoupon(pendingCoupon);setPendingCoupon(null);}}>{t('確認して使う')}</button><button style={{flex:1,minHeight:48,padding:'12px 14px',border:'1px solid #94a3b8',borderRadius:12,background:'#fff',color:'#334155',fontSize:15,fontWeight:700,cursor:'pointer'}} onClick={()=>setPendingCoupon(null)}>{t('キャンセル')}</button></div></div></div>}
 
           <WaterBusQRModal
             isOpen={showWaterBusQR}
@@ -2162,7 +2163,7 @@ export default function App() {
 
           <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} initialJoinRoom={initialJoinRoom} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} clearedSpotIds={clearedSpots} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
 
-          {activeTab === 'rewards' && isRegisteredUser && showCouponHistory && <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3>使用済み・有効なクーポン</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>再表示：{coupon.title}</button>)}<button onClick={()=>setShowCouponHistory(false)}>閉じる</button></div></div>}
+          {activeTab === 'rewards' && isRegisteredUser && showCouponHistory && <div role="dialog" aria-modal="true" aria-labelledby="coupon-history-title" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3 id="coupon-history-title">{t('使用中・有効なクーポン')}</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>{t('再表示')}: {t(coupon.title)}</button>)}<button onClick={()=>setShowCouponHistory(false)}>{t('閉じる')}</button></div></div>}
           {showQuiz && (
             <QuizModal
               currentSpot={currentSpot}

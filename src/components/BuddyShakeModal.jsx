@@ -3,12 +3,26 @@ import { arrayRemove, collection, deleteDoc, deleteField, doc, getDoc, getDocs, 
 import { auth, db } from '../firebase';
 import { getBuddyMemberColor } from '../hooks/useFogOverlay';
 import { normalizeLocation, normalizeLocations, sanitizeBuddyData } from '../utils/buddyData';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 const codegen = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 const makeMember = value => sanitizeBuddyData({ uid: value.uid, nickname: value.nickname, location: normalizeLocation(value.location), visitedLocations: normalizeLocations(value.visitedLocations).slice(-400).map(point => ({ lat: Number(point.lat), lng: Number(point.lng) })), clearedSpotIds: value.clearedSpotIds || [], joinedAt: value.joinedAt || Date.now() });
 const inviteLink = roomId => `${window.location.origin}${window.location.pathname}?joinRoom=${encodeURIComponent(roomId)}`;
+const BUDDY_ERROR_KEYS = new Set([
+  'ログイン状態を確認してください。',
+  'グループが見つかりません。',
+  'このグループは満員です（最大3人）。',
+  'グループを作成できませんでした。もう一度お試しください。',
+  '近くの人を検索できませんでした。',
+  'モーションセンサーの利用が許可されていません。',
+]);
+const buddyErrorMessage = error => {
+  const message = typeof error?.message === 'string' ? error.message : '';
+  return BUDDY_ERROR_KEYS.has(message) ? message : '通信エラーが発生しました。電波の良い場所で再度お試しください。';
+};
 
 export default function BuddyShakeModal({ isOpen, uid, nickname, location, visitedLocations = [], clearedSpotIds = [], currentRoomId, initialJoinRoom, groupInfo, onClose, onPaired, onLeave }) {
+  const { t } = useTranslation();
   const [status, setStatus] = useState('シェイクまたは招待コードで、最大3人のグループを作れます。');
   const [roomCode, setRoomCode] = useState('');
   const [myCode, setMyCode] = useState('');
@@ -49,7 +63,7 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
   useEffect(() => {
     if (!isOpen || !initialJoinRoom || inviteHandled.current) return;
     inviteHandled.current = true;
-    join(initialJoinRoom).catch(error => setStatus(error.message));
+    join(initialJoinRoom).catch(error => setStatus(buddyErrorMessage(error)));
   }, [isOpen, initialJoinRoom, join]);
 
   const create = useCallback(async mode => {
@@ -96,7 +110,7 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
       const id = await create('shake');
       setStatus('近くの人を待っています。招待URLからも参加できます。');
       setMyCode(id);
-    } catch (error) { setStatus(error.message || '近くの人を検索できませんでした。'); }
+    } catch (error) { setStatus(error?.message ? buddyErrorMessage(error) : '近くの人を検索できませんでした。'); }
     finally { busy.current = false; }
   }, [uid, location, currentRoomId, join, create]);
 
@@ -143,9 +157,9 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
     try {
       const id = inviteRoom || await create('code');
       const url = inviteLink(id);
-      const message = `友達通信に参加して一緒に探索しよう！\n${url}`;
+      const message = `${t('友達通信に参加して一緒に探索しよう！')}\n${url}`;
       window.open(`https://line.me/R/share?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
-    } catch (error) { setStatus(error.message || '招待を共有できませんでした。'); }
+    } catch (error) { setStatus(error?.message ? buddyErrorMessage(error) : '招待を共有できませんでした。'); }
   };
 
   const leave = async dissolve => {
@@ -191,27 +205,27 @@ export default function BuddyShakeModal({ isOpen, uid, nickname, location, visit
     catch { setStatus('コピーできませんでした。'); }
   };
 
-  return <div role="dialog" aria-modal="true" aria-label="友達通信モード" style={{ position: 'fixed', inset: 0, zIndex: 15000, background: '#082f49aa', display: 'grid', placeItems: 'center', padding: 14 }}>
+  return <div role="dialog" aria-modal="true" aria-label={t('友達通信モード')} style={{ position: 'fixed', inset: 0, zIndex: 15000, background: '#082f49aa', display: 'grid', placeItems: 'center', padding: 14 }}>
     <style>{`.buddy-modal{width:min(420px,100%);max-height:92vh;overflow:auto;border-radius:22px;padding:22px;background:linear-gradient(150deg,#f0f9ff,#dff3fc);text-align:center;color:#0c4a6e;box-sizing:border-box;box-shadow:0 20px 55px #082f4955}.buddy-modal p{line-height:1.55;color:#475569}.buddy-modal button{min-height:46px;padding:10px 14px;border:1.5px solid rgba(255,255,255,.92);border-radius:12px;background:radial-gradient(ellipse at 25% 10%,rgba(255,255,255,.88),transparent 52%),linear-gradient(135deg,rgba(219,245,248,.9),rgba(202,235,228,.84));color:#1b4d66;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 5px 14px rgba(65,144,158,.18),inset 0 1px 0 rgba(255,255,255,.95)}.buddy-modal .primary{width:100%;margin-top:10px;background:radial-gradient(ellipse at 25% 8%,rgba(255,255,255,.48),transparent 52%),linear-gradient(135deg,rgba(101,192,211,.9),rgba(116,190,174,.88));color:#164e62}.buddy-member{display:flex;align-items:center;gap:9px;padding:10px;margin:7px 0;background:#fff;border-radius:12px;text-align:left}`}</style>
     <section className="buddy-modal">
-      <h2 style={{ margin: '2px 0 8px' }}>{currentRoomId ? '現在の探索グループ' : '友達通信モード'}</h2>
+      <h2 style={{ margin: '2px 0 8px' }}>{t(currentRoomId ? '現在の探索グループ' : '友達通信モード')}</h2>
       {currentRoomId ? <>
-        <p>グループコード：<strong>{effectiveGroupInfo?.roomCode || currentRoomId}</strong></p>
-        <p>参加人数：<strong>{members.length}</strong> / 3</p>
-        {members.map(member => { const colorIndex = member.uid === uid ? 0 : Math.max(1, members.filter(item => item.uid !== uid).findIndex(item => item.uid === member.uid) + 1); const color = getBuddyMemberColor(colorIndex).solid; return <div className="buddy-member" key={member.uid}><span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color }} /><span>{member.nickname || 'メンバー'}{member.uid === uid ? '（自分）' : ''}{member.uid === effectiveGroupInfo?.hostUid ? ' ・ホスト' : ''}</span></div>; })}
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? 'コピーしました！' : '招待URLをコピー'}</button><button style={{ flex: 1 }} onClick={shareInvite}>LINEで共有</button></div>
-        {isHost ? confirmDissolve ? <><p>全員の通信を終了してグループを削除しますか？</p><button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(true).catch(e => setStatus(e.message))}>解散を確定</button></> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => setConfirmDissolve(true)}>グループを解散する</button> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(false).catch(e => setStatus(e.message))}>自分がグループから抜ける</button>}
+        <p>{t('グループコード')}：<strong>{effectiveGroupInfo?.roomCode || currentRoomId}</strong></p>
+        <p>{t('参加人数')}：<strong>{members.length}</strong> / 3</p>
+        {members.map(member => { const colorIndex = member.uid === uid ? 0 : Math.max(1, members.filter(item => item.uid !== uid).findIndex(item => item.uid === member.uid) + 1); const color = getBuddyMemberColor(colorIndex).solid; return <div className="buddy-member" key={member.uid}><span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: color }} /><span>{member.nickname || t('メンバー')}{member.uid === uid ? `（${t('自分')}）` : ''}{member.uid === effectiveGroupInfo?.hostUid ? ` ・${t('ホスト')}` : ''}</span></div>; })}
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? t('コピーしました！') : t('招待URLをコピー')}</button><button style={{ flex: 1 }} onClick={shareInvite}>{t('LINEで共有')}</button></div>
+        {isHost ? confirmDissolve ? <><p>{t('全員の通信を終了してグループを削除しますか？')}</p><button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(true).catch(e => setStatus(buddyErrorMessage(e)))}>{t('解散を確定')}</button></> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => setConfirmDissolve(true)}>{t('グループを解散する')}</button> : <button className="primary" style={{ background: '#dc2626' }} onClick={() => leave(false).catch(e => setStatus(buddyErrorMessage(e)))}>{t('自分がグループから抜ける')}</button>}
       </> : myCode ? <>
-        <p>グループコード：<strong>{myCode}</strong></p>
-        <p>招待方法を選んでください。</p>
-        <div style={{ display: 'flex', gap: 8 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? 'コピーしました！' : '招待URLをコピー'}</button><button style={{ flex: 1 }} onClick={shareInvite}>LINEで共有</button></div>
+        <p>{t('グループコード')}：<strong>{myCode}</strong></p>
+        <p>{t('招待方法を選んでください。')}</p>
+        <div style={{ display: 'flex', gap: 8 }}><button style={{ flex: 1 }} onClick={copyInvite}>{copied ? t('コピーしました！') : t('招待URLをコピー')}</button><button style={{ flex: 1 }} onClick={shareInvite}>{t('LINEで共有')}</button></div>
       </> : <>
-        <button className="primary" onClick={() => requestMotion().catch(e => setStatus(e.message))}>{shake ? 'シェイク待機中' : 'シェイクで通信する'}</button>
-        <button className="primary" onClick={() => create('code').catch(e => setStatus(e.message))}>グループコードを発行</button>
-        <div style={{ display: 'flex', gap: 8, marginTop: 18 }}><input maxLength={6} placeholder="6桁コード" value={roomCode} onChange={event => setRoomCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} style={{ minWidth: 0, flex: 1, textAlign: 'center', fontSize: 16, padding: 10, borderRadius: 10, border: '1px solid #94a3b8' }} /><button onClick={() => join(roomCode).catch(e => setStatus(e.message))}>参加</button></div>
+        <button className="primary" onClick={() => requestMotion().catch(e => setStatus(buddyErrorMessage(e)))}>{shake ? t('シェイク待機中') : t('シェイクで通信する')}</button>
+        <button className="primary" onClick={() => create('code').catch(e => setStatus(buddyErrorMessage(e)))}>{t('グループコードを発行')}</button>
+        <div style={{ display: 'flex', gap: 8, marginTop: 18 }}><input maxLength={6} placeholder={t('6桁コード')} value={roomCode} onChange={event => setRoomCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} style={{ minWidth: 0, flex: 1, textAlign: 'center', fontSize: 16, padding: 10, borderRadius: 10, border: '1px solid #94a3b8' }} /><button onClick={() => join(roomCode).catch(e => setStatus(buddyErrorMessage(e)))}>{t('参加')}</button></div>
       </>}
-      <div role="status" style={{ padding: 8, minHeight: 20 }}>{status}</div>
-      <button className="primary" style={{ background: '#fff', color: '#075985' }} onClick={onClose}>閉じる</button>
+      <div role="status" style={{ padding: 8, minHeight: 20 }}>{t(status)}</div>
+      <button className="primary" style={{ background: '#fff', color: '#075985' }} onClick={onClose}>{t('閉じる')}</button>
     </section>
   </div>;
 }

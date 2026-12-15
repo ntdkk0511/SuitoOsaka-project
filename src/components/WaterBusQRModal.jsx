@@ -127,9 +127,9 @@ export default function WaterBusQRModal({ isOpen, onClose, onStartCruise }) {
             <p>{t('水都大阪の水辺へ出発します')}</p>
             <div className="waterbus-sail-lane">
               {!boatImageFailed ? (
-                <img className="waterbus-boat" src="/images/aqualiner.png" alt="水上バス AQUALINER" onError={() => setBoatImageFailed(true)} />
+                <img className="waterbus-boat" src="/images/aqualiner.png" alt={`${t('水上バス')} AQUALINER`} onError={() => setBoatImageFailed(true)} />
               ) : (
-                <svg className="waterbus-boat waterbus-boat-fallback" viewBox="0 0 240 100" role="img" aria-label="水上バス AQUALINER">
+                <svg className="waterbus-boat waterbus-boat-fallback" viewBox="0 0 240 100" role="img" aria-label={`${t('水上バス')} AQUALINER`}>
                   <path d="M24 58h194l-18 25H48z" fill="#164b78" stroke="#fff" strokeWidth="4" strokeLinejoin="round" />
                   <path d="M45 55 61 28q4-7 14-7h91q10 0 17 8l18 26z" fill="#f7fdff" stroke="#d7f5ff" strokeWidth="4" strokeLinejoin="round" />
                   <path d="m71 29-12 22h35V29zm31 0v22h30V29zm37 0v22h35l-15-19q-2-3-8-3z" fill="#4ba9d5" stroke="#fff" strokeWidth="3" strokeLinejoin="round" />

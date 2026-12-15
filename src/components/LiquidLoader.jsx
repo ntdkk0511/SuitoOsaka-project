@@ -1,5 +1,6 @@
 import React from 'react';
 import './LiquidLoader.css';
+import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 /**
  * 清涼感・透明感を極めた水満ちローディング演出コンポーネント
@@ -7,11 +8,13 @@ import './LiquidLoader.css';
 export default function LiquidLoader({ 
   show = true, 
   progress = 0, 
-  message = "水の都マップを読み込んでいます..." 
+  message
 }) {
+  const { t } = useTranslation();
   if (!show) return null;
 
   const currentProgress = Math.min(100, Math.max(0, progress));
+  const loaderMessage = message === undefined ? t('水の都マップを読み込んでいます...') : t(message);
 
   return (
     <div className="liquid-screen-overlay">
@@ -30,7 +33,7 @@ export default function LiquidLoader({
       {/* 📝 中央パーセント表示 */}
       <div className="liquid-screen-content">
         <div className="liquid-screen-percent">{Math.round(currentProgress)}%</div>
-        {message && <div className="liquid-screen-message">{message}</div>}
+        {loaderMessage && <div className="liquid-screen-message">{loaderMessage}</div>}
       </div>
     </div>
   );
