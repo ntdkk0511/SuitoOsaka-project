@@ -1544,6 +1544,27 @@ export default function App() {
   }, [isCruising, activeTab, showApproachBanner, updateFogPosition]);
 
   useEffect(() => {
+    if (!isCruising || activeTab !== 'map') return undefined;
+    const map = mapRef.current;
+    const container = mapContainerRef.current?.parentElement;
+    if (!map || !container || typeof ResizeObserver === 'undefined') return undefined;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        map.resize();
+        updateFogPosition();
+        map.triggerRepaint();
+      });
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      window.cancelAnimationFrame(frame);
+    };
+  }, [isCruising, activeTab, updateFogPosition]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !isCruising) {
       cruiseRouteMarkersRef.current.forEach(marker => marker.remove());
@@ -1869,7 +1890,7 @@ export default function App() {
     recenterToCurrentLocation();
   };
   return (
-    <div className="app-shell" style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden', backgroundColor: '#f9fafb' }}>
+    <div className="app-shell" style={{ width: '100%', height: '100%', maxHeight: '100%', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', backgroundColor: '#f9fafb' }}>
       {showSplash && <Splash exiting={splashExiting} />}
 
       <>
