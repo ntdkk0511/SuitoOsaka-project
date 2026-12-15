@@ -114,6 +114,9 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [captureFeedback, setCaptureFeedback] = useState(false);
+  const [facingMode, setFacingMode] = useState('environment');
+  const [isSwitchingCamera, setIsSwitchingCamera] = useState(false);
+  const switchingCameraRef = useRef(false);
 
   const arCanvasRef = useRef(null);
   const arRendererRef = useRef(null);
@@ -183,6 +186,57 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
       stopStream();
     };
   }, []);
+
+  const switchCamera = async () => {
+    if (switchingCameraRef.current || recording) return;
+    switchingCameraRef.current = true;
+    setIsSwitchingCamera(true);
+    const previousFacingMode = facingMode;
+    const nextFacingMode = previousFacingMode === 'environment' ? 'user' : 'environment';
+    const video = videoRef.current;
+    const previousStream = streamRef.current;
+    setReady(false);
+    if (previousStream) previousStream.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    if (video) video.srcObject = null;
+    await new Promise(resolve => window.setTimeout(resolve, 100));
+    const attach = async (stream) => {
+      if (!mountedRef.current || !videoRef.current) { stream.getTracks().forEach(track => track.stop()); return false; }
+      streamRef.current = stream;
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+      return true;
+    };
+    try {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: nextFacingMode }, audio: false });
+      } catch (firstError) {
+        const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+        const videoInputs = devices.filter(device => device.kind === 'videoinput');
+        const oldDeviceId = previousStream?.getVideoTracks?.()[0]?.getSettings?.().deviceId;
+        const alternate = videoInputs.find(device => device.deviceId && device.deviceId !== oldDeviceId) || videoInputs.find(device => device.deviceId);
+        try {
+          stream = alternate
+            ? await navigator.mediaDevices.getUserMedia({ video: { deviceId: { ideal: alternate.deviceId } }, audio: false })
+            : await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+      }
+      if (await attach(stream)) { setFacingMode(nextFacingMode); setReady(true); setError(''); }
+    } catch {
+      try {
+        const restored = await navigator.mediaDevices.getUserMedia({ video: { facingMode: previousFacingMode }, audio: false });
+        if (await attach(restored)) { setFacingMode(previousFacingMode); setReady(true); setError(''); }
+      } catch (restoreError) {
+        if (mountedRef.current) { setReady(false); setError(cameraErrorMessage(restoreError)); }
+      }
+    } finally {
+      switchingCameraRef.current = false;
+      if (mountedRef.current) setIsSwitchingCamera(false);
+    }
+  };
 
   useEffect(() => { arEnabledRef.current = arEnabled; }, [arEnabled]);
   useEffect(() => { arScaleRef.current = arScale; }, [arScale]);
@@ -432,7 +486,10 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
     if (!ctx) return false;
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, outputWidth, outputHeight);
-    drawVideoCover(ctx, video, outputWidth, outputHeight);
+    if (facingMode === 'user') {
+      ctx.save(); ctx.translate(outputWidth, 0); ctx.scale(-1, 1);
+      drawVideoCover(ctx, video, outputWidth, outputHeight); ctx.restore();
+    } else drawVideoCover(ctx, video, outputWidth, outputHeight);
     const arCanvas = arCanvasRef.current;
     if (arEnabledRef.current && arCanvas && arCanvas.width > 0 && arCanvas.height > 0) {
       ctx.drawImage(arCanvas, 0, 0, outputWidth, outputHeight);
@@ -454,6 +511,7 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
     canvas.width = v.videoWidth; canvas.height = v.videoHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) { setError('写真を保存できませんでした。'); return; }
+    if (facingMode === 'user') { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
     ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
     playShutterSound();
     canvas.toBlob(blob => { if (blob) { emitMemory(blob, 'photo'); if (mountedRef.current) { setError(''); setCaptureFeedback(true); window.setTimeout(() => setCaptureFeedback(false), 1050); } } }, 'image/jpeg', 0.95);
@@ -523,7 +581,7 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
   return (
       <div role="dialog" aria-modal="true" className="cruise-camera-overlay">
       {captureFeedback && <div className="camera-capture-flash" aria-hidden="true"/>}
-      <video ref={videoRef} autoPlay playsInline muted className="cruise-camera-video" />
+      <video ref={videoRef} autoPlay playsInline muted className="cruise-camera-video" style={{ transform: facingMode === 'user' ? 'scaleX(-1)' : 'scaleX(1)' }} />
       {arEnabled && (
         <canvas
           ref={arCanvasRef}
@@ -564,6 +622,13 @@ export function CruiseCameraModal({ spot, onClose, onSave, initialAction = null,
           <button type="button" role="tab" aria-selected={mode === 'video'} className={`cruise-camera-mode${mode === 'video' ? ' is-active' : ''}`} disabled={recording} onClick={() => setMode('video')}>{t('動画')}</button>
         </div>
         <div className="cruise-camera-controls">
+          <button type="button" className="cruise-camera-switch" aria-label={t('カメラ切り替え')} title={t('カメラ切り替え')} disabled={!ready || isSwitchingCamera || recording} onClick={switchCamera}>
+            <svg className={`cruise-camera-switch-icon${isSwitchingCamera ? ' is-spinning' : ''}`} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+              <path d="M17 13h-4a4 4 0 0 0-4 4v14a4 4 0 0 0 4 4h22a4 4 0 0 0 4-4V17a4 4 0 0 0-4-4h-4l-3-4h-8l-3 4Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              <circle cx="24" cy="24" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d="M10 10a18 18 0 0 1 27 4m1-7v7h-7M38 38a18 18 0 0 1-27-4m-1 7v-7h7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
           <button type="button" className={`cruise-camera-ar-toggle${arEnabled ? ' is-active' : ''}`} aria-label="AR" aria-pressed={arEnabled} title={t('ARマスコット')} onClick={toggleARMascot}>AR</button>
           <button type="button" className={`cruise-camera-shutter${recording ? ' is-recording' : ''}${mode === 'video' ? ' is-video' : ''}`} aria-label={recording ? t('録画停止') : mode === 'video' ? t('録画開始') : t('撮影する')} disabled={!ready} onClick={shutterAction}>
             <span className="cruise-camera-shutter-core" aria-hidden="true" />

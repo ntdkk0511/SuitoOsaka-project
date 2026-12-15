@@ -1606,3 +1606,7 @@ button[aria-pressed]:active,
 .cruise-debug-content button { padding:5px 7px; cursor:pointer; font-weight:750; }
 .cruise-debug-content button:disabled { opacity:.55; cursor:wait; }
 .cruise-debug-field { display:grid; gap:3px; color:#527c89; font-size:10px; font-weight:750; }
+.cruise-camera-switch { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px; z-index: 5; display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; padding: 9px; border: 1.5px solid rgba(255,255,255,.96); border-radius: 50%; background: radial-gradient(ellipse at 27% 24%,rgba(255,255,255,.98) 0 12%,transparent 43%), radial-gradient(ellipse at 76% 74%,rgba(121,220,218,.44) 0 15%,transparent 53%), radial-gradient(ellipse at 23% 82%,rgba(163,231,231,.38) 0 12%,transparent 49%), rgba(250,247,231,.92); color: #1B4D66; box-shadow: 0 5px 16px rgba(3,20,30,.2), inset 0 1px 1px rgba(255,255,255,.98), inset 0 -1px 5px rgba(93,191,198,.16); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); cursor: pointer; touch-action: manipulation; }
+.cruise-camera-switch:disabled { opacity: .5; cursor: not-allowed; }
+.cruise-camera-switch-icon { display: block; width: 100%; height: 100%; transition: transform .42s cubic-bezier(.2,.8,.2,1); }
+.cruise-camera-switch:active:not(:disabled) .cruise-camera-switch-icon, .cruise-camera-switch-icon.is-spinning { transform: rotate(180deg); }

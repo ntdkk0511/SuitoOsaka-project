@@ -8,6 +8,7 @@ export const LANGUAGES = [
 ];
 
 const dictionary = {
+  'カメラ切り替え': ['Switch Camera', '切换摄像头', '카메라 전환'],
   '距離制限: ON': ['Distance limit: ON', '距离限制：开启', '거리 제한: 켜짐'],
   '距離制限: OFF (テスト用)': ['Distance limit: OFF (test)', '距离限制：关闭（测试）', '거리 제한: 꺼짐 (테스트)'],
   '航行中': ['Cruising', '航行中', '운항 중'],
