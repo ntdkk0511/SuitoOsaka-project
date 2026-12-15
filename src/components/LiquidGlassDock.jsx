@@ -2,12 +2,24 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './LiquidGlassDock.css';
 
 const tabs = [
-  { id: 'map', label: 'マップ', icon: '/icons/3-1.png' },
-  { id: 'encyclopedia', label: '図鑑', icon: '/icons/3-2.png' },
-  { id: 'rewards', label: '特典', icon: '/icons/3-3.png' },
-  { id: 'ranking', label: 'ランキング', icon: '/icons/3-4.png' },
-  { id: 'mypage', label: 'マイページ', icon: '/icons/3-5.png' },
+  { id: 'map', label: 'マップ' },
+  { id: 'encyclopedia', label: '図鑑' },
+  { id: 'rewards', label: '特典' },
+  { id: 'ranking', label: 'ランキング' },
+  { id: 'mypage', label: 'マイページ' },
 ];
+
+function DockIcon({ id }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
+  const paths = {
+    map: <><path d="m3.5 6 5-2 7 2 5-2v14l-5 2-7-2-5 2z" /><path d="M8.5 4v14M15.5 6v14" /></>,
+    encyclopedia: <><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21z" /><path d="M4 4.5v16.5M8 6h8M8 10h8" /></>,
+    rewards: <><path d="M5 8h14l-1 13H6L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2M3 4l2 2m16-2-2 2" /></>,
+    ranking: <><path d="M4 20V11h4v9M10 20V5h4v15M16 20V8h4v12" /><path d="m4 7 5-3 4 2 6-4" /></>,
+    mypage: <><circle cx="12" cy="8" r="3.5" /><path d="M4.5 21a7.5 7.5 0 0 1 15 0" /></>,
+  };
+  return <svg className="liquid-dock-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" style={common}>{paths[id]}</svg>;
+}
 
 const FULLSCREEN_VS = `#version 300 es
 const vec2 POS[3] = vec2[3](vec2(-1.0,-1.0),vec2(3.0,-1.0),vec2(-1.0,3.0));
@@ -60,20 +72,6 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
     const source = document.createElement('canvas'); source.width = width; source.height = height;
     const ctx = source.getContext('2d');
     ctx.fillStyle = '#FCFAF5'; ctx.fillRect(0, 0, width, height);
-    tabs.forEach((tab, i) => {
-      const ICON_XS = [.1, .3, .5, .7, .9]; const x = ICON_XS[i] * width;
-      const icon = new Image(); icon.src = tab.icon;
-      // Draw each existing app icon into the high-DPI canvas when it has loaded.
-      const draw = () => {
-        const box = 37 * dpr;
-        const iconCanvas = document.createElement('canvas'); iconCanvas.width = box; iconCanvas.height = box;
-        const iconCtx = iconCanvas.getContext('2d');
-        iconCtx.drawImage(icon, 0, 0, box, box);
-        iconCtx.globalCompositeOperation = 'source-in'; iconCtx.fillStyle = '#5A534A'; iconCtx.fillRect(0, 0, box, box);
-        ctx.drawImage(iconCanvas, x - box / 2, height / 2 - box / 2);
-      };
-      if (icon.complete && icon.naturalWidth) draw(); else icon.onload = () => { draw(); renderTexture(); };
-    });
     gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     state.width = width; state.height = height; state.dpr = dpr;
@@ -93,14 +91,8 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
     gl.useProgram(program); gl.uniform1i(gl.getUniformLocation(program, 'u_tex'), 0);
     glState.current = { gl, canvas, texture, program, started: performance.now(), x: null, velocity: 0, target: 0, springStart: null, springFrom: 0 };
     let cancelled = false;
-    Promise.all(tabs.map((tab) => new Promise((resolve) => {
-      const image = new Image();
-      image.onload = () => resolve(true);
-      image.onerror = () => resolve(false);
-      image.src = tab.icon;
-      if (image.complete) resolve(Boolean(image.naturalWidth));
-    }))).then((loaded) => {
-      if (cancelled || !loaded.every(Boolean)) return;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
       renderTexture();
       setWebglReady(true);
     });
@@ -143,7 +135,7 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
   return <nav ref={rootRef} className={`bottom-tab-bar liquid-glass-dock${webglReady ? ' has-webgl' : ''}`} aria-label="メインナビゲーション" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <canvas ref={canvasRef} className="liquid-dock-canvas" aria-hidden="true" />
     {tabs.map((tab) => <button key={tab.id} type="button" className={`bottom-tab liquid-dock-tab${activeTab === tab.id ? ' is-active' : ''}`} aria-current={activeTab === tab.id ? 'page' : undefined} aria-label={tab.label} onClick={() => setActiveTab(tab.id)}>
-      <img src={tab.icon} alt="" aria-hidden="true" />
+      <DockIcon id={tab.id} />
     </button>)}
   </nav>;
 }

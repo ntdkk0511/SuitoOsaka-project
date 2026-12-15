@@ -4,20 +4,36 @@
   width: 100%;
   min-width: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, #f4fcff 0%, #f8fdff 56%, #fff 100%);
+  min-height: 100dvh !important;
+  background-color: #FCFAF5 !important;
+  background-image: radial-gradient(ellipse at 12% 18%, rgba(130, 208, 248, .24), transparent 34%), radial-gradient(ellipse at 88% 42%, rgba(168, 237, 224, .20), transparent 38%), url('/images/paper-texture.jpg') !important;
+  background-size: auto, auto, 420px auto !important;
+  background-repeat: no-repeat, no-repeat, repeat !important;
 }
 
 .my-page-view::before,
 .my-page-view::after {
   position: absolute;
   z-index: -1;
-  right: -4%;
-  bottom: 0;
-  left: -4%;
-  width: 108%;
+  display: none;
+  right: -4%; bottom: 0; left: -4%; width: 108%;
   content: "";
   pointer-events: none;
   will-change: transform;
+}
+
+.my-page-view > div[style*="linear-gradient(145deg,#fff,#effaff)"],
+.my-page-view > div[style*="grid-template-columns"] > div,
+.my-page-view aside[style*="#f0f9ff"],
+.my-page-view > div[style*="padding: 18px"],
+.my-page-view > div[style*="background: rgb(239, 250, 255)"],
+.my-page-view > div[style*="background: rgb(255, 255, 255)"] {
+  background-color: rgba(255, 253, 249, .88) !important;
+  background-image: radial-gradient(ellipse at 85% 12%, rgba(130,208,248,.16), transparent 44%), repeating-linear-gradient(115deg, rgba(126,104,77,.025) 0 1px, transparent 1px 5px) !important;
+  border: 1.5px solid rgba(255,255,255,.92) !important;
+  box-shadow: 0 10px 26px rgba(90,80,68,.09), inset 0 1px 0 rgba(255,255,255,.95) !important;
+  backdrop-filter: blur(12px) saturate(1.08);
+  -webkit-backdrop-filter: blur(12px) saturate(1.08);
 }
 
 .my-page-view::before {

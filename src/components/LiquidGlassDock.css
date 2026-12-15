@@ -19,7 +19,8 @@
 }
 
 .liquid-dock-tab {
-  z-index: 1;
+  z-index: 3;
+  position: relative;
   pointer-events: auto;
   opacity: 1;
   color: #5A534A;
@@ -35,16 +36,23 @@
   backdrop-filter: none;
 }
 
-.liquid-glass-dock.has-webgl .liquid-dock-tab img,
 .liquid-glass-dock.has-webgl .liquid-dock-tab .bottom-tab-label { visibility: hidden; }
 
 .liquid-glass-dock.has-webgl .liquid-dock-tab { opacity: 1; }
 
 .liquid-glass-dock:not(.has-webgl) .liquid-dock-canvas { display: none; }
-.liquid-glass-dock:not(.has-webgl) .liquid-dock-tab img { visibility: visible; }
 
 @media (prefers-reduced-motion: reduce) {
   .liquid-glass-dock { scroll-behavior: auto; }
 }
 
-.liquid-dock-tab img { width: 37px; height: 37px; opacity: 1; object-fit: contain; display: block; }
+.liquid-dock-icon {
+  width: 22px !important;
+  height: 22px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  display: block !important;
+  position: relative;
+  z-index: 3;
+  flex: 0 0 22px;
+}

@@ -1869,13 +1869,13 @@ export default function App() {
     recenterToCurrentLocation();
   };
   return (
-    <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden', backgroundColor: '#f9fafb' }}>
+    <div className="app-shell" style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden', backgroundColor: '#f9fafb' }}>
       {showSplash && <Splash exiting={splashExiting} />}
 
       <>
           <Header userScore={score} userName={nickname} />
 
-          <div className={isCruising ? 'cruise-viewport' : undefined} style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto', zIndex: 20, pointerEvents: 'auto' }}>
+          <div className={`app-page-viewport${isCruising ? ' cruise-viewport' : ''}`} style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto', zIndex: 20, pointerEvents: 'auto' }}>
             
             {/* マップタブ */}
             <div className={isCruising ? 'cruise-map-layout' : ''} style={{ width: '100%', height: '100%', position: 'relative', display: activeTab === 'map' ? 'block' : 'none' }}>
@@ -2007,14 +2007,14 @@ export default function App() {
 
             {/* 特典・クーポンタブ */}
             {activeTab === 'rewards' && (
-              <div className="rewards-page">
+              <div className="rewards-page page-watercolor">
                 <style>{`.rewards-page{max-width:520px;margin:0 auto;padding:20px 16px 28px}.rewards-page h2{letter-spacing:.02em}.rewards-page h3{margin:2px 0 0}.rewards-page .points-card{border:1px solid #ffffff80;background:radial-gradient(circle at 88% 12%,#ffffff55 0 2%,transparent 2.5% 100%),linear-gradient(135deg,rgba(2,132,199,.96),rgba(14,165,233,.93) 58%,rgba(125,211,252,.96));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 18px 40px rgba(2,132,199,.24),inset 0 1px 0 #ffffff80}.rewards-page .coupon-ticket{background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(240,249,255,.68));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.94);box-shadow:0 10px 26px rgba(3,105,161,.12),inset 0 1px 0 #fff;transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s}.rewards-page .coupon-ticket:hover{transform:translateY(-2px);box-shadow:0 15px 30px rgba(3,105,161,.17),inset 0 1px 0 #fff}.rewards-page .coupon-ticket button{box-shadow:0 5px 14px rgba(2,132,199,.25)}.rewards-page h2{color:#075985;margin:0 0 16px;font-size:22px}.points-card{position:relative;overflow:hidden;padding:22px;border-radius:23px;background:linear-gradient(135deg,#0284c7,#0ea5e9 58%,#7dd3fc);color:#fff;box-shadow:0 16px 30px #0284c733;margin-bottom:22px}.points-card:after{content:'';position:absolute;width:170px;height:170px;border-radius:50%;right:-48px;top:-70px;background:#ffffff25}.points-card *{color:#fff!important}.coupon-ticket{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;background:linear-gradient(120deg,#fff,#f0f9ff);border:1px solid #bae6fd;border-radius:17px;box-shadow:0 7px 18px #0369a115}.coupon-ticket:before,.coupon-ticket:after{content:'';position:absolute;top:50%;width:18px;height:18px;background:#e0f2fe;border:1px solid #bae6fd;border-radius:50%;transform:translateY(-50%)}.coupon-ticket:before{left:-10px}.coupon-ticket:after{right:-10px}.coupon-ticket button{transition:transform .18s,background .18s}.coupon-ticket button:hover{background:#0369a1!important;transform:translateY(-1px)}.coupon-ticket button:active{transform:scale(.96)}`}</style>
                 <h2>特典・クーポン</h2>
-                {!isRegisteredUser ? <section style={{ margin: '18px 0', padding: 24, borderRadius: 20, background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', textAlign: 'center', color: '#0c4a6e' }}>
-                  <div aria-hidden="true" style={{ fontSize: 38, marginBottom: 8 }}>🎟️</div>
-                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>アカウント登録してクーポンを利用しよう</h3>
-                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>登録するとポイントやクーポンを利用でき、今のスコアやポイントなどのデータを引き継いで、別の端末でも続きから遊べます。</p>
-                  <button type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>登録・データ引き継ぎへ</button>
+                {!isRegisteredUser ? <section className="unregistered-card" style={{ margin: '18px 0', padding: 24, borderRadius: 20, background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', textAlign: 'center', color: '#0c4a6e' }}>
+                  <div className="watercolor-icon-bubble" aria-hidden="true"><svg viewBox="0 0 32 32" role="img"><path d="M5 9.5A2.5 2.5 0 0 1 7.5 7h17A2.5 2.5 0 0 1 27 9.5v3a3.5 3.5 0 0 0 0 7v3a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 5 22.5v-3a3.5 3.5 0 0 0 0-7z"/><path d="M12 11v2m0 3v2m0 3v1m5-11h5m-5 4h5m-5 4h5"/></svg></div>
+                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>アカウント登録して<br/>クーポンを利用しよう</h3>
+                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>登録するとクーポンを利用できるよ！<br/>データを引き継いで<br/>別の端末でも続きから遊べるよ</p>
+                  <button className="watercolor-cta" type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>登録・データ引き継ぎへ</button>
                 </section> : <>
                 <div className="points-card"><p style={{fontSize:13,margin:0,fontWeight:600,opacity:.9}}>現在のポイント残高</p><p style={{fontSize:34,fontWeight:800,margin:'6px 0 2px'}}>{userPoints} <span style={{fontSize:15,fontWeight:500}}>pt</span></p><span style={{fontSize:11,letterSpacing:'.12em',opacity:.85}}>SUITO MEMBER</span></div>
                 <div style={{display:'flex',flexDirection:'column',gap:12}}><h3 style={{fontSize:16,fontWeight:800,color:'#075985',margin:0}}>利用できるクーポン</h3>
@@ -2026,17 +2026,17 @@ export default function App() {
             )}
             {/* ランキングタブ */}
             {activeTab === 'ranking' && (
-              <div className="leaderboard">
+              <div className="leaderboard page-watercolor">
                 <h2>スコアランキング</h2>
-                {!isRegisteredUser ? <section style={{ margin: '18px 0', padding: 24, borderRadius: 20, background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', textAlign: 'center', color: '#0c4a6e' }}>
-                  <div aria-hidden="true" style={{ fontSize: 38, marginBottom: 8 }}>🏆</div>
-                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>アカウント登録してランキングに参加しよう</h3>
-                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>登録するとランキングに参加でき、今のスコアやポイントなどのデータを引き継いで、別の端末でも続きから遊べます。</p>
-                  <button type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>登録・データ引き継ぎへ</button>
+                {!isRegisteredUser ? <section className="unregistered-card" style={{ margin: '18px 0', padding: 24, borderRadius: 20, background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', textAlign: 'center', color: '#0c4a6e' }}>
+                  <div className="watercolor-icon-bubble trophy-icon" aria-hidden="true"><svg viewBox="0 0 32 32" role="img"><path d="M10 5h12v7a6 6 0 0 1-12 0z"/><path d="M10 8H6v3a5 5 0 0 0 5 5m11-8h4v3a5 5 0 0 1-5 5M16 18v6m-5 3h10m-8-3h6"/><path className="gold-stroke" d="m16 7 .8 1.7 1.9.3-1.4 1.3.3 1.9-1.6-.9-1.6.9.3-1.9-1.4-1.3 1.9-.3z"/></svg></div>
+                  <h3 style={{ margin: '0 0 10px', color: '#075985' }}>アカウント登録して<br/>ランキングに参加しよう</h3>
+                  <p style={{ margin: '0 0 18px', lineHeight: 1.7, color: '#475569' }}>登録するとランキングに参加できるよ！<br/>今のデータを引き継いで<br/>別の端末でも続きから遊べるよ</p>
+                  <button className="watercolor-cta" type="button" onClick={() => handleTabChange('mypage')} style={{ minHeight: 46, padding: '11px 18px', border: 0, borderRadius: 12, background: '#0284c7', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>登録・データ引き継ぎへ</button>
                 </section> : <div className="leader-list">{ranking.map((item,index)=>{const rank=index+1;const isMe=Boolean(user?.uid)&&item.uid===user.uid;return <div key={item.id||item.uid||index} className={`leader-row ${rank<=3?`leader-row-podium podium-${rank}`:'leader-row-standard'}${isMe?' me':''}`}>
                   {rank<=3&&<span className="leader-medal"><RankRosette rank={rank} /></span>}
                   <span className="leader-rank">{rank}</span><span className="leader-name" title={item.nickname||'名無し'}>{item.nickname||'名無し'}</span>{isMe&&<span className="you-badge">あなた</span>}<span className="leader-score">{Number(item.score||0).toLocaleString()} <small>pt</small></span>
-                  {rank>3&&<svg className="leader-ornament" viewBox="0 0 96 58" aria-hidden="true"><path d="M4 45C19 41 20 23 34 23c9 0 8 12 17 11 10-1 12-17 23-17 6 0 8 5 17 2M29 47c11-8 12-19 20-19m18 10c7-1 11-8 16-14"/><path d="m82 8 1.4 3.2 3.6.3-2.8 2.2.9 3.5-3.1-1.9-3 1.9.8-3.5-2.7-2.2 3.5-.3zM56 7l1 2.2 2.4.2-1.8 1.5.6 2.3-2.2-1.3-2 1.3.5-2.3-1.8-1.5 2.4-.2z"/><circle cx="16" cy="18" r="1.5"/><circle cx="91" cy="32" r="1.2"/></svg>}
+                  {rank>3&&<svg className="leader-ornament" viewBox="0 0 96 58" aria-hidden="true"><path d="M4 45C19 41 20 23 34 23c9 0 8 12 17 11 10-1 12-17 23-17 6 0 8 5 17 2M29 47c11-8 12-19 20-19m18 10c7-1 11-8 16-14"/><path d="m82 8 1.4 3.2 3.6.3-2.8 2.2.9 3.5-3.1-1.9-3 1.9.8-3.5-2.7-2.2 3.5-.3zM56 7l1 2.2 2.4.2-1.8 1.5.6 2.3-2.2-1.3-2 1.3.5-2.3-1.8-1.5 2.4-.2z"/><circle cx="16" cy="18" r="1.5"/><circle cx="9１" cy="3２" r="１.２"/></svg>}
                 </div>})}</div>}
               </div>
             )}
@@ -2061,7 +2061,7 @@ export default function App() {
           {isCruising && showCruiseCamera && <CruiseCameraModal spot={cameraSpotForRender} initialAction={selectedCruiseCameraAction} onClose={closeCruiseCamera} onSave={handleCruiseMemorySave} approachSpot={approachSpotForCamera} onOpenQuiz={openApproachQuiz} onDismissApproach={(id) => setDismissedApproachSpotId(id || approachingSpot?.id || null)} />}
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={closeCruiseGift} />}
 
-          {(!showSplash || splashExiting) && !isCruising && <LiquidGlassDock activeTab={activeTab} setActiveTab={handleTabChange} />}
+          {(!showSplash || splashExiting) && !isCruising && <LiquidGlassDock key={!showSplash ? 'dock-ready' : 'dock-init'} activeTab={activeTab} setActiveTab={handleTabChange} />}
 
           {!showSplash && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
 
