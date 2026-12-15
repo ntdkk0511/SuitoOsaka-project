@@ -653,8 +653,12 @@ export function useFogOverlay({
     let attachFrame = null;
     let cancelled = false;
     let attachedMap = null;
-    const throttledEvents = ['render', 'move'];
-    const forcedEvents = ['resize', 'moveend', 'zoomend', 'pitchend', 'rotateend'];
+    const throttledEvents = isCruising ? [] : ['render', 'move'];
+    // During a cruise camera animation, keep the existing masks on screen and
+    // rebuild them only after the camera settles (MapLibre's idle event).
+    const forcedEvents = isCruising
+      ? ['resize', 'moveend', 'pitchend', 'rotateend']
+      : ['resize', 'moveend', 'zoomend', 'pitchend', 'rotateend'];
     const onReady = () => scheduleMapDrawForced();
     const attachToMap = () => {
       if (cancelled) return;

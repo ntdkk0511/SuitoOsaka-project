@@ -6,7 +6,6 @@ const COLORS = [
   'rgba(168, 166, 234, 0.54)', 'rgba(202, 164, 228, 0.54)',
   'rgba(238, 156, 186, 0.54)', 'rgba(228, 152, 124, 0.54)'
 ];
-const hash = value => { let h = 2166136261; for (const c of String(value)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const lngLat = p => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1]) ? [+p[0], +p[1]] : null;
 const xy = (p, lat0) => [p[0] * 111320 * Math.cos(lat0 * Math.PI / 180), p[1] * 110574];
 const ringMeasure = (point, ring) => {
@@ -30,7 +29,20 @@ const distanceToPolygon = (point, polygon) => {
   const containingHole = holes.find(hole => hole.inside);
   return containingHole ? containingHole.distance : 0;
 };
-const featureKey = f => f.id ?? f.properties?.id ?? f.properties?.['@id'] ?? JSON.stringify(f.geometry?.coordinates?.[0]?.[0] || f.geometry?.coordinates?.[0] || []);
+const featureKey = f => {
+  if (f.id != null) return f.id;
+  if (f.properties?.id != null) return f.properties.id;
+  if (f.properties?.['@id'] != null) return f.properties['@id'];
+  if (f.properties?.name != null) return f.properties.name;
+  const ring = polygons(f.geometry)[0]?.[0] || [];
+  if (ring.length) {
+    // Use a rounded first vertex as a deterministic fallback; polygon centroid,
+    // size and vertex count can all change when vector tiles are re-cut.
+    const [lng, lat] = ring[0];
+    return `${Math.round(Number(lng) * 10000)},${Math.round(Number(lat) * 10000)}`;
+  }
+  return JSON.stringify(f.geometry?.coordinates || []);
+};
 const projectRing = (ctx, map, ring) => { ring.forEach((coord, i) => { const p = map.project(coord); if (i) ctx.lineTo(p.x,p.y); else ctx.moveTo(p.x,p.y); }); ctx.closePath(); };
 
 export function drawBuildingArtLayer(canvas, map, trail, visitedSpots = [], plateauFeatures = []) {
@@ -49,11 +61,11 @@ export function drawBuildingArtLayer(canvas, map, trail, visitedSpots = [], plat
   const buildings = new Map();
   for (const feature of features) {
     const key = String(featureKey(feature));
-    if (!buildings.has(key)) buildings.set(key, { key, polys: [], id: feature.id });
+    if (!buildings.has(key)) buildings.set(key, { key, polys: [], properties: feature.properties || {} });
     buildings.get(key).polys.push(...polygons(feature.geometry));
   }
   for (const building of buildings.values()) {
-    const { key, polys } = building;
+    const { key, polys, properties } = building;
     const explored = polys.some(poly => gps.some(p => distanceToPolygon(p,poly) <= 14) || spots.some(p => distanceToPolygon(p,poly) <= 80));
     // Fog openings are wider than the whole-building threshold. Cover every
     // complete footprint first so an unqualified building cannot show as a
@@ -64,10 +76,13 @@ export function drawBuildingArtLayer(canvas, map, trail, visitedSpots = [], plat
     }
     ctx.restore();
     if (!explored) continue;
-    const firstRing = polys[0]?.[0] || [];
-    const centroid = firstRing.reduce((sum, point) => [sum[0] + (Number(point[0]) || 0), sum[1] + (Number(point[1]) || 0)], [0, 0]);
-    const centerKey = firstRing.length ? `${centroid[0] / firstRing.length},${centroid[1] / firstRing.length}` : '';
-    const color = COLORS[hash(`${key}:${centerKey}`)%COLORS.length];
+    // Match mapStyle.js: feature id first, then rounded height * 13, modulo
+    // palette length. This keeps both modes on the same zoom independent rule.
+    const rawId = key && /^-?\d+(?:\.\d+)?$/.test(key) ? Number(key) : null;
+    const height = Number(properties.height);
+    const fallbackId = Math.round((Number.isFinite(height) ? height : 10) * 13);
+    const colorIndex = ((rawId ?? fallbackId) % COLORS.length + COLORS.length) % COLORS.length;
+    const color = COLORS[colorIndex];
     for (const poly of polys) {
       ctx.save(); ctx.beginPath(); poly.forEach(ring => projectRing(ctx,map,ring)); ctx.clip('evenodd');
       const pts = poly[0].map(p => map.project(p));

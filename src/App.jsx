@@ -467,7 +467,8 @@ export default function App() {
       const container = map.getCanvasContainer();
       if (fogOverlayRef.current?.parentElement !== container) container.appendChild(fogOverlayRef.current);
       container.appendChild(canvas); container.appendChild(paper);
-      ['render','move','resize','moveend','zoomend','style.load','idle','load'].forEach(event => map.on(event, draw));
+      const drawEvents = ['render','move','resize','moveend','zoomend','style.load','idle','load'];
+      drawEvents.forEach(event => map.on(event, draw));
       draw();
     };
     fetch('/research/plateau-osaka-2025/plateau-buildings-evaluation.json').then(r => r.ok ? r.json() : null)
@@ -475,11 +476,14 @@ export default function App() {
     attach();
     return () => {
       stopped = true; cancelAnimationFrame(frame);
-      if (attachedMap) ['render','move','resize','moveend','zoomend','style.load','idle','load'].forEach(event => attachedMap.off(event, draw));
+      if (attachedMap) {
+        const drawEvents = ['render','move','resize','moveend','zoomend','style.load','idle','load'];
+        drawEvents.forEach(event => attachedMap.off(event, draw));
+      }
       canvas.remove(); paper.remove();
       buildingArtCanvasRef.current = null; buildingPaperRef.current = null;
     };
-  }, [visitedLocations, clearedSpots]);
+  }, [visitedLocations, clearedSpots, isCruising]);
 
   // 地図の初回描画・霧の初回描画が終わったらスプラッシュ終了判定を進める。
   const markMapReady = useCallback(() => {
