@@ -286,13 +286,15 @@ export function useFogOverlay({
   fogRadiiRef,
   buddyActive = false,
   isCruising = false,
-  isActive = true
+  isActive = true,
+  onInitialDraw
 }) {
   const canvasRef = useRef(null);
   const paperTextureLayerRef = useRef(null);
   const composeCanvasRef = useRef(null);
   const buddyCanvasesRef = useRef([]);
   const frameRef = useRef(null);
+  const drawTimerRef = useRef(null);
   const drawRef = useRef(null);
   const lastViewRef = useRef(null);
   const resizeObserverRef = useRef(null);
@@ -300,14 +302,20 @@ export function useFogOverlay({
   const cruiseMaskRef = useRef(null);
   const glowBlurRef = useRef(null);
   const glowEdgeRef = useRef(null);
+  const initialDrawReportedRef = useRef(false);
 
   const scheduleDraw = useCallback((force = false) => {
     if (force) lastViewRef.current = null;
-    if (frameRef.current !== null) return;
-    frameRef.current = requestAnimationFrame(() => {
-      frameRef.current = null;
-      drawRef.current?.();
-    });
+    if (frameRef.current !== null || drawTimerRef.current !== null) return;
+    // MapLibre can emit render/move continuously. Limit expensive canvas
+    // compositing to 30 fps; the latest camera state is read when it runs.
+    drawTimerRef.current = window.setTimeout(() => {
+      drawTimerRef.current = null;
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = null;
+        drawRef.current?.();
+      });
+    }, 33);
   }, []);
 
   const updateFogPosition = useCallback(() => {
@@ -373,7 +381,7 @@ export function useFogOverlay({
 
     if (!(width > 0 && height > 0)) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     const pixelWidth = Math.round(width * dpr);
@@ -634,8 +642,12 @@ export function useFogOverlay({
       mainCtx.globalCompositeOperation = 'source-over';
       mainCtx.clearRect(0, 0, pixelWidth, pixelHeight);
       mainCtx.drawImage(composeCanvas, 0, 0);
+      if (!initialDrawReportedRef.current) {
+        initialDrawReportedRef.current = true;
+        onInitialDraw?.();
+      }
     }
-  }, [clearedSpots, mainClearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, mainSpots, cruiseSpots, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef]);
+  }, [clearedSpots, mainClearedSpots, visitedLocations, ownVisitedLocations, peerTrails, cruisedLocations, mainSpots, cruiseSpots, userLocation, fogRadiiRef, buddyActive, isCruising, mapRef, fogOverlayRef, onInitialDraw]);
 
   useEffect(() => {
     let attachFrame = null;
@@ -677,6 +689,8 @@ export function useFogOverlay({
       resizeObserverRef.current = null;
       drawRef.current = null;
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      if (drawTimerRef.current !== null) window.clearTimeout(drawTimerRef.current);
+      drawTimerRef.current = null;
       frameRef.current = null;
     };
   }, [renderFog, scheduleDraw, scheduleMapDraw, scheduleMapDrawForced, mapRef]);

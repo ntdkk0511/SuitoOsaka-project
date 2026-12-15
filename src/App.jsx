@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as mapboxgl from 'mapbox-gl/esm';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
@@ -314,6 +314,10 @@ export default function App() {
   const [splashExiting, setSplashExiting] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const mapReadyRef = useRef(false);
+  const mapLoadReadyRef = useRef(false);
+  const mapIdleReadyRef = useRef(false);
+  const watercolorReadyRef = useRef(false);
+  const spotPinsReadyRef = useRef(false);
   const mascotReadyRef = useRef(false);
   const latestUserLocationRef = useRef(null);
   const splashMinElapsedRef = useRef(false);
@@ -402,6 +406,12 @@ export default function App() {
   }, [clearedSpots]);
 
   // 霧の表示を更新
+  const markWatercolorReady = useCallback(() => {
+    if (watercolorReadyRef.current) return;
+    watercolorReadyRef.current = true;
+    splashCheckRef.current?.();
+  }, []);
+
   const { updateFogPosition } = useFogOverlay({
     mapRef,
     fogOverlayRef,
@@ -425,7 +435,8 @@ export default function App() {
     fogRadiiRef,
     buddyActive: Boolean(buddy),
     isActive: activeTab === 'map',
-    isCruising
+    isCruising,
+    onInitialDraw: markWatercolorReady
   });
 
   useEffect(() => {
@@ -472,6 +483,7 @@ export default function App() {
 
   // 地図の初回描画・霧の初回描画が終わったらスプラッシュ終了判定を進める。
   const markMapReady = useCallback(() => {
+    if (!mapLoadReadyRef.current || !mapIdleReadyRef.current) return;
     if (mapReadyRef.current) return;
     mapReadyRef.current = true;
     setMapReady(true);
@@ -541,7 +553,9 @@ export default function App() {
       // 1) 最小演出時間 2) 初回位置の確定と移動 3) 移動後の描画完了
       const positionReady = initialGeolocationResolvedRef.current
         && initialPositionSettledRef.current
-        && postMoveIdleRef.current;
+        && postMoveIdleRef.current
+        && watercolorReadyRef.current
+        && spotPinsReadyRef.current;
       if (splashMinElapsedRef.current && (positionReady || splashTimedOutRef.current)) {
         beginSplashExit();
       }
@@ -1175,7 +1189,8 @@ export default function App() {
       touchZoomRotate: true,
       // ズーム範囲と移動範囲を設定し、地図を表示領域内に保つ
       minZoom: 10.5,
-      maxBounds: OSAKA_HIRAKATA_BOUNDS
+      maxBounds: OSAKA_HIRAKATA_BOUNDS,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
     });
 
     if (fogOverlayRef.current && mapRef.current.getCanvasContainer()) {
@@ -1192,6 +1207,7 @@ export default function App() {
     });
 
     mapRef.current.on('load', () => {
+      mapLoadReadyRef.current = true;
       applyCozyMapStyle(mapRef.current);
       mapRef.current.touchZoomRotate.disableRotation();
       mapRef.current.dragRotate.disable();
@@ -1240,6 +1256,26 @@ export default function App() {
         markersRef.current[spot.id] = { element: el };
       });
 
+      const markerImages = Object.values(markersRef.current)
+        .map(marker => marker.element?.querySelector('.marker-icon-img'))
+        .filter(Boolean);
+      Promise.allSettled(markerImages.map(image => (
+        typeof image.decode === 'function'
+          ? image.decode()
+          : new Promise(resolve => {
+            if (image.complete) resolve();
+            else {
+              image.addEventListener('load', resolve, { once: true });
+              image.addEventListener('error', resolve, { once: true });
+            }
+          })
+      ))).then(() => {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          spotPinsReadyRef.current = true;
+          splashCheckRef.current?.();
+        }));
+      });
+
       const updateLabelVisibility = () => {
         const labelsVisible = mapRef.current.getZoom() >= 16;
         Object.values(markersRef.current).forEach(({ element }) => {
@@ -1263,12 +1299,12 @@ export default function App() {
       });
 
       setTimeout(updateFogPosition, 200);
-      // 初回描画が終わったフレームで霧をもう一度描き、その完了後にスプラッシュ終了判定へ。
-      window.requestAnimationFrame(() => {
+      // マップ本体の load と初回タイル描画完了 idle の両方が揃ってから準備完了にする。
+      mapRef.current.once('idle', () => {
+        mapIdleReadyRef.current = true;
         updateFogPosition();
-        window.requestAnimationFrame(markMapReady);
+        markMapReady();
       });
-      mapRef.current.once('idle', markMapReady);
     });
   }, [obtainedCards, clearedSpots, distanceLimitEnabled, markMapReady, markMascotReady, updateFogPosition, isCruising]);
 
@@ -1839,7 +1875,7 @@ export default function App() {
       <>
           <Header userScore={score} userName={nickname} />
 
-          <div className={isCruising ? 'cruise-viewport' : undefined} style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto' }}>
+          <div className={isCruising ? 'cruise-viewport' : undefined} style={{ position: 'absolute', top: '48px', bottom: '82px', left: 0, right: 0, overflowY: 'auto', zIndex: 20, pointerEvents: 'auto' }}>
             
             {/* マップタブ */}
             <div className={isCruising ? 'cruise-map-layout' : ''} style={{ width: '100%', height: '100%', position: 'relative', display: activeTab === 'map' ? 'block' : 'none' }}>

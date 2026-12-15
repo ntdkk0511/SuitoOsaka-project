@@ -1,4 +1,6 @@
 .liquid-glass-dock {
+  z-index: 10001;
+  pointer-events: auto;
   overflow: hidden;
   isolation: isolate;
   touch-action: pan-x;
@@ -18,8 +20,10 @@
 
 .liquid-dock-tab {
   z-index: 1;
+  pointer-events: auto;
+  opacity: 1;
   color: #5A534A;
-  opacity: 0;
+  opacity: 1;
   background: transparent !important;
 }
 
@@ -33,6 +37,11 @@
 
 .liquid-glass-dock.has-webgl .liquid-dock-tab img,
 .liquid-glass-dock.has-webgl .liquid-dock-tab .bottom-tab-label { visibility: hidden; }
+
+.liquid-glass-dock.has-webgl .liquid-dock-tab { opacity: 1; }
+
+.liquid-glass-dock:not(.has-webgl) .liquid-dock-canvas { display: none; }
+.liquid-glass-dock:not(.has-webgl) .liquid-dock-tab img { visibility: visible; }
 
 @media (prefers-reduced-motion: reduce) {
   .liquid-glass-dock { scroll-behavior: auto; }

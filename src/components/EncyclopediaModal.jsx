@@ -2,8 +2,44 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SPOTS_DATA } from '../constants/spots';
 import { UkiyoePlaceholder } from './CardPackModal';
 
-const styles = `.ency-overlay{position:fixed;inset:12px 0 82px;z-index:9990;background:#11424faa;backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:14px}.ency-shell{width:min(100%,820px);height:min(94vh,900px);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:#f8f5ee;padding:18px;box-sizing:border-box}.ency-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px}.ency-head h2{min-width:0;flex:1;font-size:clamp(15px,4vw,21px);line-height:1.25}.ency-head button{flex:none;white-space:nowrap;padding:10px 12px;border:1px solid #b6dce8;border-radius:12px;background:#fff;color:#174b5a;font-size:clamp(12px,3.2vw,14px);font-weight:700;line-height:1.2}.ency-head .ency-mode{background:#287f9b;color:white;border-color:#287f9b}.ency-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,154px),1fr));grid-auto-rows:260px;align-content:start;gap:14px;overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px 4px 10px}.ency-grid .ency-tile{position:relative;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;width:100%!important;height:260px!important;min-width:0;min-height:0!important;padding:0!important;border:1px solid #d8e7e9!important;border-radius:16px!important;background:#fff!important;overflow:hidden!important;box-sizing:border-box!important;text-align:left;box-shadow:0 5px 14px #174b5a18;white-space:normal!important}.ency-grid .ency-tile:disabled{opacity:.72}.ency-grid .ency-art{position:relative;width:100%;height:auto!important;min-height:0;flex:1 1 auto!important;overflow:hidden;background:linear-gradient(145deg,#dbeafe,#effaff)}.ency-grid .ency-art>div{width:100%;height:100%}.ency-grid .ukiyoe-placeholder{width:100%;height:100%;border-radius:0;background:#effaff}.ency-grid .ukiyoe-photo{object-fit:contain}.ency-grid .ency-art>div>svg{width:100%;height:100%;object-fit:contain}.ency-grid .ency-title{display:flex;align-items:center;justify-content:center;flex:0 0 52px;width:100%;min-height:52px;padding:8px 9px!important;box-sizing:border-box;color:#174b5a!important;font-size:14px;line-height:1.3;text-align:center;overflow-wrap:anywhere}.ency-earned{position:absolute;right:7px;top:7px;z-index:2;padding:5px 8px;border-radius:999px;background:#0284c7;color:#fff!important;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 8px #082f4940}.ency-detail{position:fixed;inset:0;z-index:9991;background:#11424fee;display:grid;place-items:center;padding:12px}.ency-detail-panel{width:min(100%,430px);height:min(92vh,760px);display:flex;flex-direction:column;align-items:center;gap:10px;color:white}.ency-detail-head{width:100%;display:flex;justify-content:space-between}.ency-card-row{display:flex;align-items:center;gap:8px;flex:1;min-height:0}.ency-card-perspective{perspective:1200px;width:min(280px,70vw,40vh);height:auto;aspect-ratio:2 / 3;touch-action:pan-y}.ency-card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s}.ency-card-inner.flipped{transform:rotateY(180deg)}.ency-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;background:#f8f5ee;color:#174b5a;padding:14px;box-sizing:border-box;overflow:hidden}.ency-front{display:flex;flex-direction:column;padding:0}.ency-front .ency-art{position:relative;width:100%;height:auto;min-height:0;flex:1 1 0%;overflow:hidden;border-radius:16px}.ency-front .ency-art .ukiyoe-placeholder{width:100%;height:100%;border-radius:0}.ency-front h3{flex:none;width:100%;margin:0;padding:10px 8px;box-sizing:border-box;text-align:center}.ency-back{transform:rotateY(180deg);overflow-x:hidden;overflow-y:auto;scrollbar-width:none}.ency-back::-webkit-scrollbar{display:none}.ency-back p{line-height:1.7}.ency-nav button,.ency-detail-head button,.ency-actions button{padding:9px;border:0;border-radius:10px}.ency-actions{display:flex;gap:12px}.ency-mode{padding:10px;border:0;border-radius:20px;background:#287f9b;color:white}@media(max-width:480px){.ency-overlay{inset:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));padding:8px}.ency-shell{width:100%;height:100%;padding:12px;border-radius:18px}.ency-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;padding:4px 2px 12px}.ency-head h2{grid-column:1/-1;margin:0 0 4px;font-size:19px;line-height:1.35}.ency-head button{padding:10px 12px;font-size:13px}.ency-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:224px;gap:10px}.ency-grid .ency-tile{height:224px!important}.ency-grid .ency-title{flex-basis:50px;min-height:50px;padding:7px 6px!important;font-size:13px;line-height:1.25}.ency-detail{padding:8px}.ency-detail-panel{height:calc(100dvh - 16px);max-height:760px;gap:8px}.ency-card-row{width:100%;gap:4px}.ency-card-perspective{width:min(280px,72vw,38.6667dvh);height:auto;aspect-ratio:2 / 3}.ency-nav button,.ency-detail-head button,.ency-actions button{min-height:42px;padding:10px 12px}.ency-actions{padding-bottom:env(safe-area-inset-bottom)}}
+const styles = `.ency-overlay{position:fixed;inset:calc(var(--header-height, 48px) + env(safe-area-inset-top)) 0 calc(82px + env(safe-area-inset-bottom));z-index:9990;background:#11424faa;backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:0 14px 14px}.ency-shell{width:min(100%,820px);height:min(94vh,900px);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:#f8f5ee;padding:8px 18px 18px;box-sizing:border-box}.ency-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px}.ency-head h2{min-width:0;flex:1;font-size:clamp(15px,4vw,21px);line-height:1.25}.ency-head button{flex:none;white-space:nowrap;padding:10px 12px;border:1px solid #b6dce8;border-radius:12px;background:#fff;color:#174b5a;font-size:clamp(12px,3.2vw,14px);font-weight:700;line-height:1.2}.ency-head .ency-mode{background:#287f9b;color:white;border-color:#287f9b}.ency-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,154px),1fr));grid-auto-rows:260px;align-content:start;gap:14px;overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px 4px 10px}.ency-grid .ency-tile{position:relative;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;width:100%!important;height:260px!important;min-width:0;min-height:0!important;padding:0!important;border:1px solid #d8e7e9!important;border-radius:16px!important;background:#fff!important;overflow:hidden!important;box-sizing:border-box!important;text-align:left;box-shadow:0 5px 14px #174b5a18;white-space:normal!important}.ency-grid .ency-tile:disabled{opacity:.72}.ency-grid .ency-art{position:relative;width:100%;height:auto!important;min-height:0;flex:1 1 auto!important;overflow:hidden;background:linear-gradient(145deg,#dbeafe,#effaff)}.ency-grid .ency-art>div{width:100%;height:100%}.ency-grid .ukiyoe-placeholder{width:100%;height:100%;border-radius:0;background:#effaff}.ency-grid .ukiyoe-photo{object-fit:contain}.ency-grid .ency-art>div>svg{width:100%;height:100%;object-fit:contain}.ency-grid .ency-title{display:flex;align-items:center;justify-content:center;flex:0 0 52px;width:100%;min-height:52px;padding:8px 9px!important;box-sizing:border-box;color:#174b5a!important;font-size:14px;line-height:1.3;text-align:center;overflow-wrap:anywhere}.ency-earned{position:absolute;right:7px;top:7px;z-index:2;padding:5px 8px;border-radius:999px;background:#0284c7;color:#fff!important;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 8px #082f4940}.ency-detail{position:fixed;inset:0;z-index:9991;background:#11424fee;display:grid;place-items:center;padding:12px}.ency-detail-panel{width:min(100%,430px);height:min(92vh,760px);display:flex;flex-direction:column;align-items:center;gap:10px;color:white}.ency-detail-head{width:100%;display:flex;justify-content:space-between}.ency-card-row{display:flex;align-items:center;gap:8px;flex:1;min-height:0}.ency-card-perspective{perspective:1200px;width:min(280px,70vw,40vh);height:auto;aspect-ratio:2 / 3;touch-action:pan-y}.ency-card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s}.ency-card-inner.flipped{transform:rotateY(180deg)}.ency-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;background:#f8f5ee;color:#174b5a;padding:14px;box-sizing:border-box;overflow:hidden}.ency-front{display:flex;flex-direction:column;padding:0}.ency-front .ency-art{position:relative;width:100%;height:auto;min-height:0;flex:1 1 0%;overflow:hidden;border-radius:16px}.ency-front .ency-art .ukiyoe-placeholder{width:100%;height:100%;border-radius:0}.ency-front h3{flex:none;width:100%;margin:0;padding:10px 8px;box-sizing:border-box;text-align:center}.ency-back{transform:rotateY(180deg);overflow-x:hidden;overflow-y:auto;scrollbar-width:none}.ency-back::-webkit-scrollbar{display:none}.ency-back p{line-height:1.7}.ency-nav button,.ency-detail-head button,.ency-actions button{padding:9px;border:0;border-radius:10px}.ency-actions{display:flex;gap:12px}.ency-mode{padding:10px;border:0;border-radius:20px;background:#287f9b;color:white}@media(max-width:480px){.ency-overlay{inset:calc(var(--header-height, 48px) + env(safe-area-inset-top)) 0 calc(76px + env(safe-area-inset-bottom));padding:0 8px 8px}.ency-shell{width:100%;height:100%;padding:0 12px 12px;border-radius:18px}.ency-head{display:flex;gap:6px;padding:4px 2px 10px}.ency-head h2{margin:0;font-size:19px;line-height:1.25}.ency-head button{padding:10px 12px;font-size:13px}.ency-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:224px;gap:10px}.ency-grid .ency-tile{height:224px!important}.ency-grid .ency-title{flex-basis:50px;min-height:50px;padding:7px 6px!important;font-size:13px;line-height:1.25}.ency-detail{padding:8px}.ency-detail-panel{height:100%;max-height:100%;gap:8px}.ency-card-row{width:100%;gap:4px}.ency-card-perspective{width:min(280px,72vw);height:auto;max-width:280px;max-height:min(46dvh,360px);aspect-ratio:3 / 4;flex:none}.ency-nav button,.ency-detail-head button,.ency-actions button{min-height:42px;padding:10px 12px}.ency-actions{padding-bottom:env(safe-area-inset-bottom)}}
 `;
+
+const responsiveStyles = `
+.ency-overlay { background-color: #FCFAF5 !important; background-image: radial-gradient(ellipse at 8% 10%, rgba(125,205,224,.23), transparent 32%), radial-gradient(ellipse at 92% 18%, rgba(165,220,194,.2), transparent 30%), url('/images/paper-texture.jpg') !important; background-size: auto, auto, 420px auto !important; background-repeat: no-repeat, no-repeat, repeat !important; }
+.ency-shell { background: rgba(252,250,245,.9) !important; border: 1px solid rgba(255,255,255,.88) !important; box-shadow: 0 12px 32px rgba(73,103,103,.12), inset 0 1px 0 #fff !important; }
+.ency-head { flex: 0 0 auto; min-height: 44px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.9); border-radius: 18px; background-color: rgba(252,250,245,.76); background-image: radial-gradient(ellipse at 12% 20%,rgba(125,205,224,.24),transparent 48%),radial-gradient(ellipse at 88% 78%,rgba(165,220,194,.2),transparent 48%),linear-gradient(135deg,rgba(255,255,255,.68),rgba(188,228,224,.22)); -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15); box-shadow: inset 0 1px 0 #fff, 0 5px 16px rgba(90,130,130,.08); }
+.ency-grid .ency-tile { background: linear-gradient(145deg,#fff,#FCFAF5) !important; border-color: rgba(255,255,255,.94) !important; box-shadow: 0 7px 18px rgba(77,105,105,.14), inset 0 1px 0 #fff !important; }
+.ency-detail { position: fixed; inset: calc(var(--header-height, 56px) + env(safe-area-inset-top) + 8px) 0 calc(var(--dock-height, 84px) + 12px + env(safe-area-inset-bottom)); z-index: 9991; display: flex; align-items: stretch; justify-content: center; padding: 8px 12px; box-sizing: border-box; overflow: hidden; background-color: #FCFAF5 !important; background-image: radial-gradient(ellipse at 5% 10%,rgba(125,205,224,.25),transparent 35%),radial-gradient(ellipse at 95% 16%,rgba(165,220,194,.22),transparent 32%),url('/images/paper-texture.jpg') !important; background-size: auto,auto,420px auto !important; background-repeat:no-repeat,no-repeat,repeat !important; }
+.ency-detail-panel { width: min(100%,430px); height: 100%; min-height: 0; max-height: 100%; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap: clamp(4px,1.4vh,12px); color:#4A453E !important; }
+.ency-detail-head { flex: 0 0 44px; align-items:center; }
+.ency-card-row { width:100%; flex:1 1 auto; min-height:0; justify-content:center; gap:clamp(4px,2vw,12px); }
+.ency-card-perspective { width:min(280px,70vw); height:auto; max-width:280px; max-height:min(46dvh,360px); aspect-ratio:3 / 4; flex:none; min-height:0; }
+.ency-card-inner { height:100%; }
+.ency-front .ency-art { flex:1 1 0%; min-height:0; }
+.ency-front h3 { flex:0 0 auto; min-height:52px; }
+.ency-face { background:#FFFDF9 !important; color:#4A453E !important; border:1px solid rgba(255,255,255,.96) !important; box-shadow:0 10px 28px rgba(80,121,126,.18), inset 0 1px 0 #fff !important; }
+.ency-nav button,.ency-detail-head button,.ency-actions button { width:44px; height:44px; min-width:44px; min-height:44px; padding:0 !important; display:grid; place-items:center; border-radius:50% !important; border:1px solid rgba(255,255,255,.98) !important; background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(167,222,226,.5)) !important; color:#286477 !important; box-shadow:0 5px 16px rgba(67,126,142,.18),inset 0 1px 0 #fff !important; }
+.ency-detail-head button { margin-right:auto; }
+.ency-detail-head span { margin-left:auto; align-self:center; }
+.ency-actions { flex:0 0 48px; display:flex; justify-content:center; gap:16px; padding:0 0 2px; }
+.ency-actions button { width:48px; height:48px; }
+.ency-detail-hint { flex:0 0 auto; margin:0; font-size:12px; line-height:1.3; text-align:center; }
+.ency-head .ency-mode { background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(167,222,226,.54)) !important; color:#286477 !important; border-color:rgba(255,255,255,.95) !important; }
+@media (max-height:650px) { .ency-detail-panel { gap:3px; } .ency-detail-head { flex-basis:40px; } .ency-nav button { width:40px; height:40px; min-width:40px; min-height:40px; } .ency-actions { flex-basis:40px; } .ency-actions button { width:42px; height:42px; min-width:42px; min-height:42px; } }
+`;
+
+function ActionIcon({ type }) {
+  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+  const paths = {
+    back: <><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></>,
+    left: <path d="m15 18-6-6 6-6" />,
+    right: <path d="m9 18 6-6-6-6" />,
+    save: <><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 19h14" /></>,
+    share: <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.5-4.5M8.2 13.2l7.5 4.5" /></>,
+  };
+  return <svg {...common}>{paths[type]}</svg>;
+}
 
 export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
   const [selectedId, setSelectedId] = useState(null);
@@ -147,6 +183,7 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
   return (
     <>
       <style>{styles}</style>
+      <style>{responsiveStyles}</style>
       <div className="ency-overlay" role="dialog" aria-modal="true" aria-label="歴史図鑑">
         <div className="ency-shell">
           <div className="ency-head">
@@ -154,7 +191,6 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
             <button className="ency-mode" onClick={() => owned.length && setSelectedId(owned[0].id)}>
               カード閲覧
             </button>
-            <button onClick={onClose}>閉じる</button>
           </div>
           <div className="ency-grid">
             {allCards.map((spot) => {
@@ -183,12 +219,12 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
         <div className="ency-detail">
           <div className="ency-detail-panel">
             <div className="ency-detail-head">
-              <button onClick={() => setSelectedId(null)}>一覧に戻る</button>
+              <button type="button" aria-label="Back to card list" title="Back to card list" onClick={() => setSelectedId(null)}><ActionIcon type="back" /></button>
               <span>{index + 1} / {owned.length}</span>
             </div>
             <div className="ency-card-row">
               <div className="ency-nav">
-                <button onClick={() => move(-1)}>‹</button>
+                <button type="button" aria-label="Previous card" title="Previous card" onClick={() => move(-1)}><ActionIcon type="left" /></button>
               </div>
               <div
                 className="ency-card-perspective"
@@ -219,7 +255,7 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
                   </div>
                   <div className="ency-face ency-back">
                     <h3>{selected.name}</h3>
-                    <p>入手日：{obtainedCards[selected.id]?.obtainedAt || '記録なし'}</p>
+                    <p className="ency-detail-hint">Tap the card to flip ? Swipe to browse</p>
                     <p>
                       <strong>江戸時代の呼び名</strong>
                       <br />
@@ -239,13 +275,13 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
                 </div>
               </div>
               <div className="ency-nav">
-                <button onClick={() => move(1)}>›</button>
+                <button type="button" aria-label="Next card" title="Next card" onClick={() => move(1)}><ActionIcon type="right" /></button>
               </div>
             </div>
             <p>タップで裏返す・左右にスワイプしてカードを切り替える</p>
             <div className="ency-actions">
-              <button onClick={save}>画像を保存</button>
-              <button onClick={share}>共有</button>
+              <button type="button" aria-label="Save card image" title="Save card image" onClick={save}><ActionIcon type="save" /></button>
+              <button type="button" aria-label="Share card" title="Share card" onClick={share}><ActionIcon type="share" /></button>
             </div>
           </div>
         </div>

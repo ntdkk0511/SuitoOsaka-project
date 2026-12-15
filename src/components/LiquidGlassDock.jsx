@@ -114,7 +114,9 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
       gl.uniform2f(gl.getUniformLocation(s.program, 'u_halfSize'), ...s.halfSize);
       gl.uniform1f(gl.getUniformLocation(s.program, 'u_vel'), s.velocity / Math.max(w, 1));
       gl.uniform1f(gl.getUniformLocation(s.program, 'u_scale'), s.dpr);
-      gl.drawArrays(gl.TRIANGLES, 0, 3); raf.current = requestAnimationFrame(frame);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // Keep the glass animation alive only while the pointer or spring is moving.
+      if (pointerX.current !== null || s.springStart !== null) raf.current = requestAnimationFrame(frame);
     };
     raf.current = requestAnimationFrame(frame);
     const resize = () => renderTexture(); window.addEventListener('resize', resize);
@@ -130,7 +132,7 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
   return <nav ref={rootRef} className={`bottom-tab-bar liquid-glass-dock${webglReady ? ' has-webgl' : ''}`} aria-label="メインナビゲーション" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <canvas ref={canvasRef} className="liquid-dock-canvas" aria-hidden="true" />
     {tabs.map((tab) => <button key={tab.id} type="button" className={`bottom-tab liquid-dock-tab${activeTab === tab.id ? ' is-active' : ''}`} aria-current={activeTab === tab.id ? 'page' : undefined} aria-label={tab.label} onClick={() => setActiveTab(tab.id)}>
-      
+      <img src={tab.icon} alt="" aria-hidden="true" />
     </button>)}
   </nav>;
 }
