@@ -879,7 +879,6 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
         {step === 'present' && (
           <div className="cruise-present-step">
             <PresentBox3D onOpened={() => setStep('card')} />
-            <button type="button" onClick={onClose} className="cruise-btn-ghost">閉じる</button>
           </div>
         )}
         {step === 'card' && (
@@ -921,7 +920,7 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
                     <path d="m7 10 5 5 5-5" />
                     <path d="M5 21h14" />
                   </svg>
-                  <span>ダイジェスト動画をダウンロード</span>
+                  <span>動画をダウンロード</span>
                 </button>
               </div>
             </section>
@@ -939,7 +938,7 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
                   </div>
                   <button type="button" onClick={downloadAllPhotos} className="cruise-btn-secondary cruise-btn-block">すべての写真をダウンロード</button>
                 </>
-              ) : <p className="cruise-media-empty">今回の乗船では写真の撮影がありませんでした。</p>}
+              ) : <p className="cruise-media-empty">今回の乗船では写真の撮影が<br />ありませんでした。</p>}
             </section>
             <section className="cruise-media-panel">
               <h3>撮影した動画 <span className="cruise-media-count">{videos.length}本</span></h3>
@@ -955,9 +954,9 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
                   </div>
                   <button type="button" onClick={downloadAllVideos} className="cruise-btn-secondary cruise-btn-block">すべての動画をダウンロード</button>
                 </>
-              ) : <p className="cruise-media-empty">今回の乗船では動画の撮影がありませんでした。</p>}
+              ) : <p className="cruise-media-empty">今回の乗船では動画の撮影が<br />ありませんでした。</p>}
             </section>
-            <button type="button" onClick={onClose} className="cruise-btn-primary cruise-btn-complete">完了してマップに戻る</button>
+            <button type="button" onClick={onClose} className="cruise-btn-primary cruise-btn-complete">戻る</button>
           </div>
         )}
       </section>

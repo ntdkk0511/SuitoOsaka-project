@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as mapboxgl from 'mapbox-gl/esm';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
@@ -2072,17 +2072,17 @@ export default function App() {
             onStartCruise={startCruise}
           />
 
-          {isCruising && showDisembarkConfirm && <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setShowDisembarkConfirm(false); }} style={{ position: 'fixed', inset: 0, zIndex: 13000, display: 'grid', placeItems: 'center', background: 'rgba(8,47,73,.55)', padding: 20 }}>
-            <section role="alertdialog" aria-modal="true" aria-labelledby="disembark-title" style={{ width: 'min(380px,100%)', boxSizing: 'border-box', padding: 24, borderRadius: 20, background: '#fff', border: '1px solid #bae6fd', boxShadow: '0 20px 60px #0f172a40', textAlign: 'center' }}>
-              <div aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 54, height: 54, margin: '0 auto 12px', borderRadius: '50%', background: '#e0f2fe', color: '#0284c7' }}>
+          {isCruising && showDisembarkConfirm && <div className="cruise-disembark-overlay" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setShowDisembarkConfirm(false); }} style={{ position: 'fixed', inset: 0, zIndex: 13000, display: 'grid', placeItems: 'center', background: 'rgba(8,47,73,.55)', padding: 20 }}>
+            <section className="cruise-disembark-modal" role="alertdialog" aria-modal="true" aria-labelledby="disembark-title" style={{ width: 'min(380px,100%)', boxSizing: 'border-box', padding: 24, borderRadius: 20, background: '#fff', border: '1px solid #bae6fd', boxShadow: '0 20px 60px #0f172a40', textAlign: 'center' }}>
+              <div className="cruise-disembark-icon" aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 54, height: 54, margin: '0 auto 12px', borderRadius: '50%', background: '#e0f2fe', color: '#0284c7' }}>
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="4.5" r="1.8" />
                   <path d="M12 7v13M8 10h8M4 15c0 3.3 3.6 6 8 6s8-2.7 8-6" />
                   <path d="m2.6 12.6 1.4 2.6 2.5-1.4M21.4 12.6 20 15.2l-2.5-1.4" />
                 </svg>
               </div>
-              <h3 id="disembark-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 19 }}>水上バスから下船して終了しますか？</h3>
-              <p style={{ margin: '0 0 20px', color: '#475569', fontSize: 13, lineHeight: 1.7 }}>下船すると通常モードに戻ります。撮影した思い出は記念カードとして受け取れます。</p>
+              <h3 id="disembark-title" style={{ margin: '0 0 10px', color: '#0f172a', fontSize: 19 }}>水上バスから降りますか？</h3>
+              <p style={{ margin: '0 0 20px', color: '#475569', fontSize: 13, lineHeight: 1.7 }}>下船すると通常モードに戻ります。<br />撮影した思い出は記念カードとして受け取れます。</p>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button type="button" onClick={() => setShowDisembarkConfirm(false)} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: '1px solid #94a3b8', borderRadius: 12, background: '#fff', color: '#334155', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>キャンセル</button>
                 <button type="button" onClick={finishCruise} style={{ flex: 1, minHeight: 48, padding: '12px 14px', border: 0, borderRadius: 12, background: 'linear-gradient(145deg,#0284c7,#0369a1)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', boxShadow: '0 4px 12px #0284c744' }}>下船する</button>

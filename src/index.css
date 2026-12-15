@@ -883,8 +883,6 @@ button[aria-pressed] {
 .cruise-btn-primary:disabled { opacity: .6; cursor: not-allowed; box-shadow: none; }
 .cruise-btn-secondary { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid #CBE8F5; border-radius: 999px; background: #E8F6FC; color: #1B5E7A; font-size: 14px; font-weight: 800; cursor: pointer; touch-action: manipulation; transition: background .15s ease, border-color .15s ease; }
 .cruise-btn-secondary:hover { background: #dcf0fa; border-color: #a9d8ec; }
-.cruise-btn-ghost { align-self: center; min-height: 40px; padding: 6px 16px; border: 0; border-radius: 999px; background: transparent; color: #5b93a8; font-size: 13px; font-weight: 700; cursor: pointer; }
-.cruise-btn-ghost:hover { background: #E8F6FC; color: #1B5E7A; }
 .cruise-btn-block { margin-top: 10px; }
 .cruise-btn-complete { margin-top: 4px; }
 .cruise-card-step { display: grid; gap: 0; }
@@ -913,6 +911,79 @@ button[aria-pressed] {
 .cruise-photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cruise-photo-thumb button { position: absolute; right: 4px; bottom: 4px; padding: 4px 9px; border: 0; border-radius: 999px; background: rgba(27,94,122,.82); color: #fff; font-size: 10px; font-weight: 800; cursor: pointer; backdrop-filter: blur(4px); }
 .cruise-media-empty { margin: 4px 0; padding: 16px 14px; border-radius: 12px; background: #eef8fd; border: 1px dashed #CBE8F5; color: #5b93a8; font-size: 13px; font-weight: 700; text-align: center; }
+
+/* Watercolor paper and liquid glass finish for the disembark reward flow. */
+.cruise-disembark-overlay,
+.aquatic-modal-overlay:has(.cruise-gift-modal) {
+  background: radial-gradient(ellipse at 18% 16%,rgba(130,208,248,.24),transparent 48%),radial-gradient(ellipse at 84% 82%,rgba(168,237,224,.2),transparent 52%),rgba(18,79,105,.34) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.08);
+  backdrop-filter: blur(8px) saturate(1.08);
+}
+.cruise-disembark-modal,
+.cruise-gift-modal {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #FFFDF9 !important;
+  background-image: radial-gradient(ellipse at 8% 4%,rgba(130,208,248,.28),transparent 39%),radial-gradient(ellipse at 92% 88%,rgba(168,237,224,.24),transparent 42%),repeating-linear-gradient(0deg,rgba(122,103,75,.018) 0,rgba(122,103,75,.018) 1px,transparent 1px,transparent 4px),repeating-linear-gradient(93deg,rgba(122,103,75,.012) 0,rgba(122,103,75,.012) 1px,transparent 1px,transparent 5px) !important;
+  border: 1.5px solid rgba(255,255,255,.92) !important;
+  box-shadow: 0 16px 40px rgba(68,142,178,.20),inset 0 1px 0 rgba(255,255,255,.92) !important;
+}
+.cruise-disembark-modal > *, .cruise-gift-modal > * { position: relative; z-index: 1; }
+.cruise-disembark-icon {
+  border: 1.5px solid rgba(255,255,255,.96) !important;
+  background: radial-gradient(circle at 32% 25%,rgba(255,255,255,.94),rgba(130,208,248,.42) 58%,rgba(168,237,224,.34)) !important;
+  color: #167899 !important;
+  box-shadow: inset 0 1px 0 #fff,0 6px 18px rgba(68,142,178,.18) !important;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.cruise-disembark-modal button { border-radius: 999px !important; -webkit-backdrop-filter: blur(10px) saturate(1.15); backdrop-filter: blur(10px) saturate(1.15); }
+.cruise-disembark-modal button:first-child {
+  border: 1px solid rgba(130,208,248,.58) !important;
+  background: linear-gradient(130deg,rgba(255,255,255,.78),rgba(168,237,224,.22)) !important;
+  color: #28677d !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.96),0 5px 14px rgba(68,142,178,.12) !important;
+}
+.cruise-disembark-modal button:last-child, .cruise-gift-modal .cruise-btn-primary {
+  border: 1px solid rgba(255,255,255,.92) !important;
+  background: linear-gradient(120deg,rgba(100,190,225,.96),rgba(130,208,248,.92) 52%,rgba(137,220,202,.94)) !important;
+  color: #14536d !important;
+  box-shadow: 0 8px 20px rgba(68,142,178,.20),inset 0 1px 0 rgba(255,255,255,.96),inset 0 -2px 8px rgba(130,208,248,.24) !important;
+}
+.cruise-btn-secondary {
+  border: 1px solid rgba(130,208,248,.62) !important;
+  background: linear-gradient(130deg,rgba(255,255,255,.86),rgba(168,237,224,.28)) !important;
+  color: #28677d !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.96),0 5px 14px rgba(68,142,178,.12) !important;
+}
+.cruise-gift-dot { background: rgba(130,208,248,.36); }
+.cruise-gift-dot.done { background: rgba(130,208,248,.7); }
+.cruise-gift-dot.active { background: linear-gradient(90deg,#82d0f8,#a8ede0) !important; box-shadow: 0 2px 8px rgba(68,142,178,.2); }
+.cruise-present-canvas { background: radial-gradient(circle at 50% 44%,rgba(255,255,255,.86) 0%,rgba(248,220,148,.3) 25%,rgba(130,208,248,.34) 48%,rgba(168,237,224,.20) 64%,transparent 76%) !important; }
+.cruise-present-hint {
+  border: 1px solid rgba(255,255,255,.94);
+  background: linear-gradient(120deg,rgba(255,255,255,.76),rgba(248,220,148,.34),rgba(130,208,248,.34),rgba(168,237,224,.28));
+  color: #28677d; box-shadow: inset 0 1px 0 #fff,0 7px 18px rgba(68,142,178,.16);
+  -webkit-backdrop-filter: blur(9px) saturate(1.15); backdrop-filter: blur(9px) saturate(1.15);
+}
+.cruise-gift-card {
+  background-color: #FFFDF9 !important;
+  background-image: radial-gradient(ellipse at 8% 4%,rgba(130,208,248,.22),transparent 44%),radial-gradient(ellipse at 94% 94%,rgba(248,220,148,.24),transparent 48%),repeating-linear-gradient(0deg,rgba(122,103,75,.018) 0,rgba(122,103,75,.018) 1px,transparent 1px,transparent 4px) !important;
+  border: 1px solid rgba(248,220,148,.72) !important;
+  box-shadow: 0 12px 28px rgba(68,142,178,.16),inset 0 1px 0 #fff !important;
+}
+.cruise-gift-card::after { border-color: rgba(130,208,248,.52) !important; box-shadow: inset 0 0 0 1px rgba(248,220,148,.22); }
+.cruise-media-panel {
+  background-color: #FFFDF9 !important;
+  background-image: radial-gradient(ellipse at 0% 0%,rgba(130,208,248,.2),transparent 46%),radial-gradient(ellipse at 100% 100%,rgba(168,237,224,.17),transparent 45%),repeating-linear-gradient(0deg,rgba(122,103,75,.016) 0,rgba(122,103,75,.016) 1px,transparent 1px,transparent 4px) !important;
+  border: 1px solid rgba(255,255,255,.94) !important;
+  box-shadow: 0 8px 22px rgba(68,142,178,.12),inset 0 1px 0 #fff !important;
+}
+.cruise-digest-preview, .cruise-video-thumb video {
+  border: 1.5px solid rgba(255,255,255,.96) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 14px rgba(68,142,178,.16),inset 0 1px 0 rgba(255,255,255,.8);
+}
 
 @media(max-width:420px) {
   .cruise-map-layout { grid-template-rows: auto minmax(210px,1fr) auto; gap: 7px; padding: 5px 8px calc(16px + env(safe-area-inset-bottom)); }
