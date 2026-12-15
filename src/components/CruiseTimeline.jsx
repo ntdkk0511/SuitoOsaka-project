@@ -3,7 +3,9 @@ import React from 'react';
 export default function CruiseTimeline({ checkpoints, visitedIds = [], currentCheckpointId }) {
   return (
     <section className="cruise-timeline-card" aria-label="クルーズ航行進捗">
-      <div className="cruise-timeline-track" aria-hidden="true" />
+      <div className="cruise-timeline-track" aria-hidden="true">
+        <span className="cruise-timeline-track-progress" style={{ width: `${Math.min(100, (visitedIds.length / Math.max(1, checkpoints.length - 1)) * 100)}%` }} />
+      </div>
       <ol className="cruise-timeline-list">
         {checkpoints.map((point, index) => {
           const passed = visitedIds.includes(point.id);

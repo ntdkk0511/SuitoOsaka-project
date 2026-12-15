@@ -1110,6 +1110,120 @@ html, body, #root,
 .cruise-approach-banner { border-color: rgba(255,255,255,.92); box-shadow: 0 5px 16px rgba(42,125,154,.13), inset 0 1px 0 rgba(255,255,255,.92); }
 .cruise-timeline-track { background: linear-gradient(90deg, rgba(126,204,226,.9), rgba(255,255,255,.9) 48%, rgba(168,228,245,.8)); }
 
+/* Cruise watercolor paper treatment. Decoration only: dimensions and positioning stay intact. */
+.cruise-viewport,
+.cruise-map-layout {
+  background-color: #FCFAF5;
+  background-image:
+    radial-gradient(ellipse at 16% 14%, rgba(130, 208, 248, 0.34) 0%, rgba(130, 208, 248, 0.12) 31%, transparent 60%),
+    radial-gradient(ellipse at 86% 36%, rgba(158, 236, 224, 0.28) 0%, rgba(158, 236, 224, 0.10) 30%, transparent 58%),
+    radial-gradient(ellipse at 50% 100%, rgba(130, 208, 248, 0.25) 0%, transparent 56%),
+    url('/images/paper-texture.jpg');
+  background-size: auto, auto, auto, 420px auto;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+.cruise-timeline-card,
+.cruise-bottom-panel {
+  isolation: isolate;
+  background-color: #FCFAF5;
+  background-image:
+    radial-gradient(ellipse at 12% 10%, rgba(130, 208, 248, 0.34), transparent 64%),
+    radial-gradient(ellipse at 92% 92%, rgba(158, 236, 224, 0.28), transparent 62%),
+    url('/images/paper-texture.jpg');
+  background-size: auto, auto, 420px auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+  box-shadow: 0 7px 18px rgba(35,123,154,.13), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.cruise-timeline-card::before,
+.cruise-bottom-panel::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 20% 28%, rgba(130, 208, 248, 0.16), transparent 42%),
+    radial-gradient(circle at 78% 72%, rgba(158, 236, 224, 0.14), transparent 44%),
+    rgba(255, 253, 249, 0.70);
+  pointer-events: none;
+}
+.cruise-bottom-panel { border-color: rgba(255,255,255,.92); }
+.cruise-approach-banner {
+  --approach-swipe-x: 0px;
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid rgba(255,255,255,.9);
+  background-color: #FFFDF9;
+  background-image: radial-gradient(ellipse at 12% 30%,rgba(246,200,104,.32),transparent 58%),radial-gradient(ellipse at 34% 72%,rgba(130,208,248,.30),transparent 60%),url('/images/paper-texture.jpg');
+  background-size: auto,auto,420px auto;
+  background-repeat: no-repeat,no-repeat,repeat;
+  box-shadow: 0 6px 18px rgba(72,148,184,.22),inset 0 1px 0 rgba(255,255,255,.9);
+  touch-action: pan-y;
+  user-select: none;
+  transform: translateX(var(--approach-swipe-x));
+  transition: transform .24s cubic-bezier(.2,.8,.25,1),opacity .24s ease;
+  cursor: grab;
+}
+.cruise-approach-banner:active { cursor: grabbing; }
+.cruise-approach-banner.is-dismissing { opacity: 0; }
+.cruise-approach-message,.cruise-approach-message strong { color: #28596b; }
+.cruise-approach-icon { position: relative; display: inline-grid; place-items: center; width: 25px; height: 25px; margin-right: 3px; border-radius: 50%; background: rgba(255,255,255,.68); color: #b98124; }
+.cruise-approach-icon::after { content: ''; position: absolute; inset: -4px; border: 1px solid rgba(130,208,248,.58); border-radius: 50%; animation: approachRipple 2s ease-out infinite; }
+@keyframes approachRipple { 0% { transform: scale(.72); opacity: .8; } 100% { transform: scale(1.45); opacity: 0; } }
+.cruise-approach-hint { color: #5d8794; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.cruise-bottom-panel { box-sizing: border-box; height: auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
+.cruise-bottom-panel-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; width: 100%; }
+.cruise-bottom-panel .cruise-feature-copy,
+.cruise-bottom-panel .cruise-next-copy { flex: 1 1 auto; padding-right: 0; }
+.cruise-bottom-panel .cruise-camera-trigger { position: relative; right: auto; bottom: auto; flex: 0 0 112px; width: 112px; margin: -14px 0 0; }
+.cruise-bottom-panel .cruise-approach-quiz { box-sizing: border-box; position: relative; z-index: 2; display: block; flex: 0 0 auto; width: 100%; min-height: 44px; margin: 0; padding: 10px 12px; border: 1px solid rgba(255,255,255,.88); border-radius: 16px; background: linear-gradient(120deg,rgba(255,255,255,.68),rgba(130,208,248,.38),rgba(255,255,255,.56)); color: #155b78; font-size: 15px; font-weight: 900; box-shadow: inset 0 1px 0 #fff,inset 0 -2px 8px rgba(130,208,248,.25),0 4px 12px rgba(72,148,184,.16); backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); cursor: pointer; touch-action: manipulation; }
+.cruise-bottom-panel .cruise-approach-quiz:active { transform: scale(.98); }
+.cruise-camera-trigger { z-index: 4; }
+.cruise-feature-copy,
+.cruise-next-copy { position: relative; z-index: 1; }
+.cruise-feature-copy > span:first-child,
+.cruise-next-copy > span:first-child,
+.cruise-status-badge {
+  width: fit-content;
+  border: 1px solid rgba(130,208,248,.40);
+  border-radius: 999px;
+  background: linear-gradient(120deg, rgba(130,208,248,.22), rgba(158,236,224,.20));
+  color: #3784a4;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
+}
+.cruise-feature-copy > span:first-child,
+.cruise-next-copy > span:first-child { padding: 2px 8px; }
+.cruise-status-badge { padding: 2px 7px; }
+.cruise-status-badge b { color: #0b5a7a; }
+.cruise-timeline-track {
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, rgba(111,194,226,.38) 0 5px, rgba(111,194,226,.08) 5px 9px);
+  box-shadow: 0 0 8px rgba(130,208,248,.22);
+}
+.cruise-timeline-track-progress {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(65,183,220,.92), rgba(130,208,248,.82));
+  box-shadow: 0 0 8px rgba(65,183,220,.35);
+}
+.cruise-timeline-point.is-current .cruise-timeline-icon {
+  box-shadow: 0 0 0 5px rgba(130,208,248,.16), 0 0 15px rgba(130,208,248,.40);
+}
+.cruise-user-marker-pulse {
+  border: 0;
+  background: radial-gradient(circle, rgba(130,208,248,.08) 54%, rgba(130,208,248,.32) 64%, rgba(158,236,224,.17) 72%, transparent 78%);
+  box-shadow: 0 0 0 2px rgba(130,208,248,.12), 0 0 18px rgba(130,208,248,.28);
+  animation: cruiseWatercolorRipple 3.2s ease-in-out infinite;
+}
+@keyframes cruiseWatercolorRipple {
+  0%, 100% { transform: scale(.88); opacity: .62; }
+  50% { transform: scale(1.16); opacity: .92; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cruise-user-marker-pulse { animation-duration: 8s; }
+}
+
 
 /* Bubble liquid glass controls: visual treatment only; component dimensions remain unchanged. */
 .bubble-glass-btn,

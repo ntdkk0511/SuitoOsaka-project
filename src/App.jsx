@@ -290,6 +290,8 @@ export default function App() {
   const [selectedCruiseCameraSpot,setSelectedCruiseCameraSpot]=useState(null);
   const [selectedCruiseCameraAction,setSelectedCruiseCameraAction]=useState(null);
   const [dismissedApproachSpotId,setDismissedApproachSpotId]=useState(null);
+  const [approachSwipeX, setApproachSwipeX] = useState(0);
+  const approachSwipeRef = useRef(null);
   const [cruiseToast,setCruiseToast]=useState(null);
   const cruiseAudioContextRef = useRef(null);
   const cruiseNotifiedCheckpointsRef = useRef(new Set((() => { try { return JSON.parse(localStorage.getItem('tw_cruise_notified_checkpoints') || '[]'); } catch { return []; } })()));
@@ -404,6 +406,7 @@ export default function App() {
     mapRef,
     fogOverlayRef,
     clearedSpots,
+    mainClearedSpots,
     mainSpots: MAIN_SPOTS_DATA,
     cruiseSpots: CRUISE_SPOTS_DATA,
     visitedLocations,
@@ -1845,13 +1848,21 @@ export default function App() {
                 <section className="cruise-top-panel">
                   <CruiseTimeline checkpoints={CRUISE_ROUTE_CHECKPOINTS} visitedIds={[...completedCruiseCheckpointIds]} currentCheckpointId={timelineCurrentCheckpointId} />
                   {showApproachBanner && approachingSpot && (
-                    <div className="cruise-approach-banner" role="status" aria-live="polite">
+                    <div
+                      className={`cruise-approach-banner${Math.abs(approachSwipeX) >= 60 ? ' is-dismissing' : ''}`}
+                      role="status"
+                      aria-live="polite"
+                      onPointerDown={event => { if (event.button !== undefined && event.button !== 0) return; approachSwipeRef.current = { pointerId: event.pointerId, startX: event.clientX }; event.currentTarget.setPointerCapture?.(event.pointerId); }}
+                      onPointerMove={event => { if (approachSwipeRef.current?.pointerId === event.pointerId) setApproachSwipeX(event.clientX - approachSwipeRef.current.startX); }}
+                      onPointerUp={event => { if (approachSwipeRef.current?.pointerId !== event.pointerId) return; const delta = event.clientX - approachSwipeRef.current.startX; approachSwipeRef.current = null; if (Math.abs(delta) >= 60) { setApproachSwipeX(Math.sign(delta) * Math.max(window.innerWidth, 320)); window.setTimeout(() => { setDismissedApproachSpotId(approachingSpot.id); setApproachSwipeX(0); }, 230); } else setApproachSwipeX(0); }}
+                      onPointerCancel={() => { approachSwipeRef.current = null; setApproachSwipeX(0); }}
+                      style={{ '--approach-swipe-x': `${approachSwipeX}px` }}
+                    >
                       <p className="cruise-approach-message">
-                        <span aria-hidden="true">✨</span> <strong>{approachSpotName}エリアに接近中！</strong>
+                        <span className="cruise-approach-icon" aria-hidden="true">✦</span> <strong>{approachSpotName}エリアに接近中！</strong>
                       </p>
                       <div className="cruise-approach-actions">
-                        <button type="button" className="cruise-approach-quiz" onClick={() => openApproachQuiz(approachingSpot)}>クイズに挑戦 →</button>
-                        <button type="button" className="cruise-approach-close" aria-label="閉じる" onClick={() => setDismissedApproachSpotId(approachingSpot.id)}>×</button>
+                        <span className="cruise-approach-hint">← スワイプで閉じる</span>
                       </div>
                     </div>
                   )}
@@ -1914,6 +1925,7 @@ export default function App() {
               </main>
 
               {isCruising && <section className="cruise-bottom-panel" aria-live="polite">
+                <div className="cruise-bottom-panel-row">
                 {featuredCruiseSpot ? (
                   <>
                     <div className="cruise-feature-copy">
@@ -1933,6 +1945,10 @@ export default function App() {
                     </div>
                     <CruiseCameraTrigger onClick={openCruiseCamera} />
                   </>
+                )}
+                </div>
+                {approachingSpot?.isQuizCheckpoint && !completedCruiseCheckpointIds.has(approachingSpot.checkpointId) && (
+                  <button type="button" className="cruise-approach-quiz" onClick={() => openApproachQuiz(approachingSpot)}>✦ クイズに挑戦</button>
                 )}
               </section>}
 
