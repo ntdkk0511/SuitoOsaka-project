@@ -46,3 +46,5 @@
 @media (prefers-reduced-motion: reduce) {
   .liquid-glass-dock { scroll-behavior: auto; }
 }
+
+.liquid-dock-tab img { width: 37px; height: 37px; opacity: 1; object-fit: contain; display: block; }

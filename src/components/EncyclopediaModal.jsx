@@ -10,15 +10,22 @@ const responsiveStyles = `
 .ency-shell { background: rgba(252,250,245,.9) !important; border: 1px solid rgba(255,255,255,.88) !important; box-shadow: 0 12px 32px rgba(73,103,103,.12), inset 0 1px 0 #fff !important; }
 .ency-head { flex: 0 0 auto; min-height: 44px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.9); border-radius: 18px; background-color: rgba(252,250,245,.76); background-image: radial-gradient(ellipse at 12% 20%,rgba(125,205,224,.24),transparent 48%),radial-gradient(ellipse at 88% 78%,rgba(165,220,194,.2),transparent 48%),linear-gradient(135deg,rgba(255,255,255,.68),rgba(188,228,224,.22)); -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15); box-shadow: inset 0 1px 0 #fff, 0 5px 16px rgba(90,130,130,.08); }
 .ency-grid .ency-tile { background: linear-gradient(145deg,#fff,#FCFAF5) !important; border-color: rgba(255,255,255,.94) !important; box-shadow: 0 7px 18px rgba(77,105,105,.14), inset 0 1px 0 #fff !important; }
-.ency-detail { position: fixed; inset: calc(var(--header-height, 56px) + env(safe-area-inset-top) + 8px) 0 calc(var(--dock-height, 84px) + 12px + env(safe-area-inset-bottom)); z-index: 9991; display: flex; align-items: stretch; justify-content: center; padding: 8px 12px; box-sizing: border-box; overflow: hidden; background-color: #FCFAF5 !important; background-image: radial-gradient(ellipse at 5% 10%,rgba(125,205,224,.25),transparent 35%),radial-gradient(ellipse at 95% 16%,rgba(165,220,194,.22),transparent 32%),url('/images/paper-texture.jpg') !important; background-size: auto,auto,420px auto !important; background-repeat:no-repeat,no-repeat,repeat !important; }
-.ency-detail-panel { width: min(100%,430px); height: 100%; min-height: 0; max-height: 100%; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap: clamp(4px,1.4vh,12px); color:#4A453E !important; }
+.ency-detail { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9991; display: flex; align-items: stretch; justify-content: center; padding: 0 12px; box-sizing: border-box; overflow: hidden; background-color: #FCFAF5 !important; background-image: radial-gradient(ellipse at 5% 10%,rgba(125,205,224,.25),transparent 35%),radial-gradient(ellipse at 95% 16%,rgba(165,220,194,.22),transparent 32%),url('/images/paper-texture.jpg') !important; background-size: auto,auto,420px auto !important; background-repeat:no-repeat,no-repeat,repeat !important; border-radius: 0 !important; box-shadow: none !important; }
+.ency-detail-panel { width: min(100%,430px); height: 100%; min-height: 0; max-height: 100%; padding-top: calc(var(--header-height, 56px) + 12px); padding-bottom: calc(var(--dock-height, 84px) + 12px); box-sizing: border-box; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap: clamp(4px,1.4vh,12px); color:#4A453E !important; }
 .ency-detail-head { flex: 0 0 44px; align-items:center; }
 .ency-card-row { width:100%; flex:1 1 auto; min-height:0; justify-content:center; gap:clamp(4px,2vw,12px); }
 .ency-card-perspective { width:min(280px,70vw); height:auto; max-width:280px; max-height:min(46dvh,360px); aspect-ratio:3 / 4; flex:none; min-height:0; }
-.ency-card-inner { height:100%; }
+.ency-card-inner { height:100%; transform:none !important; transform-style:flat; will-change:auto; }
+.ency-card-inner.flipped { transform:none !important; }
 .ency-front .ency-art { flex:1 1 0%; min-height:0; }
 .ency-front h3 { flex:0 0 auto; min-height:52px; }
-.ency-face { background:#FFFDF9 !important; color:#4A453E !important; border:1px solid rgba(255,255,255,.96) !important; box-shadow:0 10px 28px rgba(80,121,126,.18), inset 0 1px 0 #fff !important; }
+.ency-face { background:#FFFDF9 !important; color:#4A453E !important; border:1px solid rgba(255,255,255,.96) !important; box-shadow:0 10px 28px rgba(80,121,126,.18), inset 0 1px 0 #fff !important; backface-visibility:visible !important; -webkit-backface-visibility:visible !important; transition:opacity .22s ease; }
+.ency-front { transform:none !important; opacity:1; }
+.ency-back { transform:none !important; opacity:0; pointer-events:none; padding:clamp(12px,3.5vw,18px) !important; font-size:clamp(12px,3.25vw,14px); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.ency-card-inner.flipped .ency-front { opacity:0; pointer-events:none; }
+.ency-card-inner.flipped .ency-back { opacity:1; pointer-events:auto; }
+.ency-back h3 { margin:0 0 8px; font-size:clamp(15px,4vw,18px); line-height:1.3; }
+.ency-back p { margin:0 0 10px; line-height:1.5; overflow-wrap:anywhere; }
 .ency-nav button,.ency-detail-head button,.ency-actions button { width:44px; height:44px; min-width:44px; min-height:44px; padding:0 !important; display:grid; place-items:center; border-radius:50% !important; border:1px solid rgba(255,255,255,.98) !important; background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(167,222,226,.5)) !important; color:#286477 !important; box-shadow:0 5px 16px rgba(67,126,142,.18),inset 0 1px 0 #fff !important; }
 .ency-detail-head button { margin-right:auto; }
 .ency-detail-head span { margin-left:auto; align-self:center; }
@@ -255,7 +262,6 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
                   </div>
                   <div className="ency-face ency-back">
                     <h3>{selected.name}</h3>
-                    <p className="ency-detail-hint">Tap the card to flip ? Swipe to browse</p>
                     <p>
                       <strong>江戸時代の呼び名</strong>
                       <br />

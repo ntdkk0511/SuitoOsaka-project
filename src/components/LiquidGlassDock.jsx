@@ -92,7 +92,18 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
     [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((p) => gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR));
     gl.useProgram(program); gl.uniform1i(gl.getUniformLocation(program, 'u_tex'), 0);
     glState.current = { gl, canvas, texture, program, started: performance.now(), x: null, velocity: 0, target: 0, springStart: null, springFrom: 0 };
-    setWebglReady(true); renderTexture();
+    let cancelled = false;
+    Promise.all(tabs.map((tab) => new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(true);
+      image.onerror = () => resolve(false);
+      image.src = tab.icon;
+      if (image.complete) resolve(Boolean(image.naturalWidth));
+    }))).then((loaded) => {
+      if (cancelled || !loaded.every(Boolean)) return;
+      renderTexture();
+      setWebglReady(true);
+    });
     const frame = (now) => {
       const s = glState.current; if (!s) return;
       const rect = rootRef.current.getBoundingClientRect(); const w = s.width; const h = s.height;
@@ -121,7 +132,7 @@ function LiquidGlassDock({ activeTab, setActiveTab }) {
     raf.current = requestAnimationFrame(frame);
     const resize = () => renderTexture(); window.addEventListener('resize', resize);
     document.fonts?.ready?.then(renderTexture);
-    return () => { window.removeEventListener('resize', resize); cancelAnimationFrame(raf.current); glState.current = null; };
+    return () => { cancelled = true; window.removeEventListener('resize', resize); cancelAnimationFrame(raf.current); glState.current = null; };
   }, [activeTab, renderTexture]);
 
   useEffect(() => { renderTexture(); }, [activeTab, renderTexture]);
