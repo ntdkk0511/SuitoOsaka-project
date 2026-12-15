@@ -2172,6 +2172,7 @@ export default function App() {
               setQuizSelected={setQuizSelected}
               quizFeedback={quizFeedback}
               feedbackCorrect={feedbackCorrect}
+              buddyActive={Boolean(buddy)}
               isSubmitting={isSubmittingAnswer}
               onClose={() => { setShowQuiz(false); setQuizSelected(null); setQuizFeedback(''); setIsSubmittingAnswer(false); answerLockRef.current = false; if (!clearedSpots.includes(currentSpot.id)) setDismissedApproachSpotId(null); }}
               onSubmit={handleAnswerSubmit}
