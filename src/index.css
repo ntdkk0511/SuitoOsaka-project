@@ -1222,8 +1222,23 @@ html, body, #root,
 
 .liquid-glass-dock { background-color: rgba(255, 255, 255, 0.48) !important; }
 
-/* Keep the map's paper finish behind the companion artwork. */
-.corner-mascot-overlay { z-index: 12 !important; }
+/* Keep the fixed mascot visible above the map and dock, with its feet clear of the nav. */
+.corner-mascot-overlay {
+  z-index: 10002 !important;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 80px);
+  width: 122px;
+  height: 142px;
+}
+
+@media (max-width: 480px) {
+  .corner-mascot-overlay {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 80px);
+    width: 116px;
+    height: 136px;
+  }
+}
 
 /* Cruise mode keeps the paper map while adding a light glass sheen to route accents. */
 .cruise-route-map { background-color: #FCFAF5; }

@@ -107,12 +107,10 @@ export default function CornerMascotOverlay() {
     <div
       className="corner-mascot-overlay"
       aria-hidden="true"
-      style={{ right: '25px', bottom: '112px' }}
     >
       <div
         ref={containerRef}
         className="corner-mascot-canvas"
-        style={{ width: '165px', height: '190px' }}
       />
     </div>
   );

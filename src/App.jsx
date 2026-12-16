@@ -2091,7 +2091,7 @@ export default function App() {
 
           {(!showSplash || splashExiting) && !isCruising && <LiquidGlassDock key={!showSplash ? 'dock-ready' : 'dock-init'} activeTab={activeTab} setActiveTab={handleTabChange} />}
 
-          {!showSplash && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
+          {(!showSplash || splashExiting) && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
 
           <EncyclopediaModal 
             isOpen={isEncyclopediaOpen} 
