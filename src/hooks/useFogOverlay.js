@@ -330,7 +330,7 @@ export function useFogOverlay({
     const map = mapRef.current;
     const overlay = fogOverlayRef.current;
 
-    // 繧ｪ繝ｼ繝舌・繝ｬ繧､隕∫ｴ縺ｮCSS蟷ｲ貂峨ｒ辟｡蜉ｹ蛹悶＠縲√け繝ｪ繝・け騾城℃繝ｻ蜈ｨ髱｢驟咲ｽｮ繧剃ｿ晁ｨｼ
+    // Keep the overlay transparent and positioned over the map during rendering.
     overlay.style.pointerEvents = 'none';
     overlay.style.background = 'none';
     overlay.style.webkitMaskImage = 'none';
@@ -340,7 +340,7 @@ export function useFogOverlay({
     overlay.style.zIndex = '5';
 
     // Load the supplied watercolor paper once, then redraw when it is ready.
-    // 蜀・Κ縺ｫ謠冗判逕ｨCanvas繧・蠎ｦ縺縺醍函謌・
+    // Create the rendering canvas only once.
     if (!canvasRef.current) {
       const canvas = document.createElement('canvas');
       canvas.style.position = 'absolute';
