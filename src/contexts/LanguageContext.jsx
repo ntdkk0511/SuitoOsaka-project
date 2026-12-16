@@ -59,6 +59,8 @@ const dictionary = {
   'ドラッグストア コスモス 50円引き': ['¥50 off at Cosmos Drugstore', 'Cosmos 药妆店优惠50日元', '코스모스 드럭스토어 50엔 할인'], '対象店舗でのお買い物に使えるクーポン': ['Coupon for purchases at participating stores', '可在指定门店购物时使用', '제휴 매장에서 사용할 수 있는 쿠폰'], '水都カフェ 100円OFFクーポン': ['¥100 off at Suito Cafe', '水都咖啡优惠100日元', '스이토 카페 100엔 할인'], '中之島・北浜エリアの提携カフェでドリンク100円引き': ['¥100 off a drink at participating cafes in Nakanoshima and Kitahama', '在中之岛、北滨合作咖啡店购买饮品优惠100日元', '나카노시마·기타하마 제휴 카페 음료 100엔 할인'], '大阪水上バス（アクアライナー）乗船料 10%OFF': ['10% off Osaka Aqua-Liner tickets', '大阪水上巴士 Aqua-Liner 乘船费优惠10%', '오사카 아쿠아라이너 승선료 10% 할인'], '大阪城港・八軒家浜船着場窓口で提示': ['Present at the Osaka Castle or Hachikenya pier ticket counter', '请在大阪城港或八轩家码头窗口出示', '오사카성항·핫켄야 선착장 매표소에서 제시'], '枚方宿 歴史街道 お土産・和菓子 1品プレゼント': ['Free souvenir or Japanese sweet in Hirakata-juku', '枚方宿历史街道赠送纪念品或和果子一份', '히라카타주쿠 기념품·화과자 1개 증정'], '枚方公園〜枚方市駅周辺の提携和菓子店で使用可能': ['Valid at participating confectionery shops near Hirakata-koen and Hirakata-shi stations', '可在枚方公园至枚方市站附近的合作和果子店使用', '히라카타 공원~히라카타시역 주변 제휴 화과자점에서 사용 가능'],
   '大阪城を最初に築城した戦国武将は誰でしょう？': ['Which Sengoku warlord first built Osaka Castle?', '最初修建大阪城的战国武将是谁？', '오사카성을 처음 축성한 센고쿠 무장은 누구일까요?'], '豊臣秀吉': ['Toyotomi Hideyoshi', '丰臣秀吉', '도요토미 히데요시'], '徳川家康': ['Tokugawa Ieyasu', '德川家康', '도쿠가와 이에야스'], '織田信長': ['Oda Nobunaga', '织田信长', '오다 노부나가'],
   'マイページ': ['My Page', '我的页面', '마이페이지'], 'スコア': ['Score', '得分', '점수'], 'ポイント': ['Points', '积分', '포인트'], '歩数': ['Steps', '步数', '걸음 수'],
+  'カード表示スタイル': ['Card Style', '卡片显示样式', '카드 표시 스타일'], 'イラスト版': ['Illustration', '插画版', '일러스트'], '写真版': ['Photo', '照片版', '사진'], 'デフォルト': ['Default', '默认', '기본'],
+  'カードのイラスト版表示の説明': ['Displays cards with illustrated artwork. This is the default style.', '以插画显示卡片。这是默认样式。', '카드를 일러스트로 표시합니다. 기본 스타일입니다.'], 'カードの写真版表示の説明': ['Displays cards with photos when photo assets are available.', '有照片素材时以照片显示卡片。', '사진 자료가 있는 경우 사진으로 카드를 표시합니다.'],
   'スコア・ポイントのルール': ['Score & points rules', '得分与积分规则', '점수·포인트 규칙'], 'クイズに正解でスコアが通常100、': ['Correct quiz answers earn 100 score,', '答对问答通常获得100分，', '퀴즈 정답 시 기본 100점,'],
   'バディ状態では150加算(1日1回上限)': ['150 with a buddy (once daily)', '伙伴状态加150（每日一次）', '버디 상태에서는 150점(하루 1회)'],
   '歩数は10歩ごとに通常1、バディ状態では5スコア加算': ['1 point per 10 steps, or 5 with a buddy', '每10步通常加1分，伙伴状态加5分', '10걸음마다 기본 1점, 버디 상태는 5점'],
@@ -92,16 +94,25 @@ export function LanguageProvider({ children }) {
     try { const saved = localStorage.getItem('tekuteku_lang'); return LANGUAGES.some(item => item.code === saved) ? saved : 'ja'; }
     catch { return 'ja'; }
   });
+  const [cardStyle, setCardStyleState] = useState(() => {
+    try { return localStorage.getItem('tekuteku_card_style') === 'photo' ? 'photo' : 'illust'; }
+    catch { return 'illust'; }
+  });
   const setLanguage = useCallback(code => {
     if (!LANGUAGES.some(item => item.code === code)) return;
     setLanguageState(code);
     try { localStorage.setItem('tekuteku_lang', code); } catch { /* storage may be unavailable */ }
   }, []);
+  const setCardStyle = useCallback(style => {
+    if (style !== 'illust' && style !== 'photo') return;
+    setCardStyleState(style);
+    try { localStorage.setItem('tekuteku_card_style', style); } catch { /* storage may be unavailable */ }
+  }, []);
   const t = useCallback((text, values) => {
     const translated = language === 'ja' ? text : (dictionary[text]?.[['ja', 'en', 'zh', 'ko'].indexOf(language) - 1] || text);
     return values ? translated.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? `{${key}}`) : translated;
   }, [language]);
-  const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
+  const value = useMemo(() => ({ language, setLanguage, cardStyle, setCardStyle, t }), [language, setLanguage, cardStyle, setCardStyle, t]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 export function useTranslation() {

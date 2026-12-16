@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SPOTS_DATA } from '../constants/spots';
 import { useTranslation } from '../contexts/LanguageContext.jsx';
 import { UkiyoePlaceholder } from './CardPackModal';
+import { getCardImageSources } from '../utils/cardImages';
 
-const styles = `.ency-overlay{position:fixed;inset:calc(var(--header-height, 48px) + env(safe-area-inset-top)) 0 calc(82px + env(safe-area-inset-bottom));z-index:9990;background:#11424faa;backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:0 14px 14px}.ency-shell{width:min(100%,820px);height:min(94vh,900px);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:#f8f5ee;padding:8px 18px 18px;box-sizing:border-box}.ency-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px}.ency-head h2{min-width:0;flex:1;font-size:clamp(15px,4vw,21px);line-height:1.25}.ency-head button{flex:none;white-space:nowrap;padding:10px 12px;border:1px solid #b6dce8;border-radius:12px;background:#fff;color:#174b5a;font-size:clamp(12px,3.2vw,14px);font-weight:700;line-height:1.2}.ency-head .ency-mode{background:#287f9b;color:white;border-color:#287f9b}.ency-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,154px),1fr));grid-auto-rows:260px;align-content:start;gap:14px;overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px 4px 10px}.ency-grid .ency-tile{position:relative;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;width:100%!important;height:260px!important;min-width:0;min-height:0!important;padding:0!important;border:1px solid #d8e7e9!important;border-radius:16px!important;background:#fff!important;overflow:hidden!important;box-sizing:border-box!important;text-align:left;box-shadow:0 5px 14px #174b5a18;white-space:normal!important}.ency-grid .ency-tile:disabled{opacity:.72}.ency-grid .ency-art{position:relative;width:100%;height:auto!important;min-height:0;flex:1 1 auto!important;overflow:hidden;background:linear-gradient(145deg,#dbeafe,#effaff)}.ency-grid .ency-art>div{width:100%;height:100%}.ency-grid .ukiyoe-placeholder{width:100%;height:100%;border-radius:0;background:#effaff}.ency-grid .ukiyoe-photo{object-fit:contain}.ency-grid .ency-art>div>svg{width:100%;height:100%;object-fit:contain}.ency-grid .ency-title{display:flex;align-items:center;justify-content:center;flex:0 0 52px;width:100%;min-height:52px;padding:8px 9px!important;box-sizing:border-box;color:#174b5a!important;font-size:14px;line-height:1.3;text-align:center;overflow-wrap:anywhere}.ency-earned{position:absolute;right:7px;top:7px;z-index:2;padding:5px 8px;border-radius:999px;background:#0284c7;color:#fff!important;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 8px #082f4940}.ency-detail{position:fixed;inset:0;z-index:9991;background:#11424fee;display:grid;place-items:center;padding:12px}.ency-detail-panel{width:min(100%,430px);height:min(92vh,760px);display:flex;flex-direction:column;align-items:center;gap:10px;color:white}.ency-detail-head{width:100%;display:flex;justify-content:space-between}.ency-card-row{display:flex;align-items:center;gap:8px;flex:1;min-height:0}.ency-card-perspective{perspective:1200px;width:min(280px,70vw,40vh);height:auto;aspect-ratio:2 / 3;touch-action:pan-y}.ency-card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s}.ency-card-inner.flipped{transform:rotateY(180deg)}.ency-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;background:#f8f5ee;color:#174b5a;padding:14px;box-sizing:border-box;overflow:hidden}.ency-front{display:flex;flex-direction:column;padding:0}.ency-front .ency-art{position:relative;width:100%;height:auto;min-height:0;flex:1 1 0%;overflow:hidden;border-radius:16px}.ency-front .ency-art .ukiyoe-placeholder{width:100%;height:100%;border-radius:0}.ency-front h3{flex:none;width:100%;margin:0;padding:10px 8px;box-sizing:border-box;text-align:center}.ency-back{transform:rotateY(180deg);overflow-x:hidden;overflow-y:auto;scrollbar-width:none}.ency-back::-webkit-scrollbar{display:none}.ency-back p{line-height:1.7}.ency-nav button,.ency-detail-head button,.ency-actions button{padding:9px;border:0;border-radius:10px}.ency-actions{display:flex;gap:12px}.ency-mode{padding:10px;border:0;border-radius:20px;background:#287f9b;color:white}@media(max-width:480px){.ency-overlay{inset:calc(var(--header-height, 48px) + env(safe-area-inset-top)) 0 calc(76px + env(safe-area-inset-bottom));padding:0 8px 8px}.ency-shell{width:100%;height:100%;padding:0 12px 12px;border-radius:18px}.ency-head{display:flex;gap:6px;padding:4px 2px 10px}.ency-head h2{margin:0;font-size:19px;line-height:1.25}.ency-head button{padding:10px 12px;font-size:13px}.ency-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:224px;gap:10px}.ency-grid .ency-tile{height:224px!important}.ency-grid .ency-title{flex-basis:50px;min-height:50px;padding:7px 6px!important;font-size:13px;line-height:1.25}.ency-detail{padding:8px}.ency-detail-panel{height:100%;max-height:100%;gap:8px}.ency-card-row{width:100%;gap:4px}.ency-card-perspective{width:min(280px,72vw);height:auto;max-width:280px;max-height:min(46dvh,360px);aspect-ratio:3 / 4;flex:none}.ency-nav button,.ency-detail-head button,.ency-actions button{min-height:42px;padding:10px 12px}.ency-actions{padding-bottom:env(safe-area-inset-bottom)}}
+const styles = `.ency-overlay{position:fixed;inset:calc(var(--header-height, 48px) + env(safe-area-inset-top)) 0 calc(82px + env(safe-area-inset-bottom));z-index:9990;background:#11424faa;backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:0 14px 14px}.ency-shell{width:min(100%,820px);height:min(94vh,900px);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:#f8f5ee;padding:8px 18px 18px;box-sizing:border-box}.ency-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px}.ency-head h2{min-width:0;flex:1;font-size:clamp(15px,4vw,21px);line-height:1.25}.ency-head button{flex:none;white-space:nowrap;padding:10px 12px;border:1px solid #b6dce8;border-radius:12px;background:#fff;color:#174b5a;font-size:clamp(12px,3.2vw,14px);font-weight:700;line-height:1.2}.ency-head .ency-mode{background:#287f9b;color:white;border-color:#287f9b}.ency-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,154px),1fr));grid-auto-rows:auto;align-content:start;gap:14px;overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px 4px 10px}.ency-grid .ency-tile{position:relative;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;width:100%!important;height:auto!important;aspect-ratio:3/4;min-width:0;min-height:0!important;padding:0!important;border:1px solid #d8e7e9!important;border-radius:16px!important;background:#fff!important;overflow:hidden!important;box-sizing:border-box!important;text-align:left;box-shadow:0 5px 14px #174b5a18;white-space:normal!important}.ency-grid .ency-tile:disabled{opacity:.72}.ency-grid .ency-art{position:relative;width:100%;height:auto!important;min-height:0;flex:1 1 auto!important;overflow:hidden;background:linear-gradient(145deg,#dbeafe,#effaff)}.ency-grid .ency-art>div{width:100%;height:100%}.ency-grid .ukiyoe-placeholder{width:100%;height:100%;border-radius:0;background:#effaff}.ency-grid .ukiyoe-photo{object-fit:contain}.ency-grid .ency-art>div>svg{width:100%;height:100%;object-fit:contain}.ency-grid .ency-title{display:flex;align-items:center;justify-content:center;flex:0 0 52px;width:100%;min-height:52px;padding:8px 9px!important;box-sizing:border-box;color:#174b5a!important;font-size:14px;line-height:1.3;text-align:center;overflow-wrap:anywhere}.ency-earned{position:absolute;right:7px;top:7px;z-index:2;padding:5px 8px;border-radius:999px;background:#0284c7;color:#fff!important;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 8px #082f4940}.ency-detail{position:fixed;inset:0;z-index:9991;background:#11424fee;display:grid;place-items:center;padding:12px}.ency-detail-panel{width:min(100%,430px);height:min(92vh,760px);display:flex;flex-direction:column;align-items:center;gap:10px;color:white}.ency-detail-head{width:100%;display:flex;justify-content:space-between}.ency-card-row{display:flex;align-items:center;gap:8px;flex:1;min-height:0}.ency-card-perspective{perspective:1200px;width:min(280px,70vw,40vh);height:auto;aspect-ratio:2 / 3;touch-action:pan-y}.ency-card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s}.ency-card-inner.flipped{transform:rotateY(180deg)}.ency-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;background:#f8f5ee;color:#174b5a;padding:14px;box-sizing:border-box;overflow:hidden}.ency-front{display:flex;flex-direction:column;padding:0}.ency-front .ency-art{position:relative;width:100%;height:auto;min-height:0;flex:1 1 0%;overflow:hidden;border-radius:16px}.ency-front .ency-art .ukiyoe-placeholder{width:100%;height:100%;border-radius:0}.ency-front h3{flex:none;width:100%;margin:0;padding:10px 8px;box-sizing:border-box;text-align:center}.ency-back{transform:rotateY(180deg);overflow-x:hidden;overflow-y:auto;scrollbar-width:none}.ency-back::-webkit-scrollbar{display:none}.ency-back p{line-height:1.7}.ency-nav button,.ency-detail-head button,.ency-actions button{padding:9px;border:0;border-radius:10px}.ency-actions{display:flex;gap:12px}.ency-mode{padding:10px;border:0;border-radius:20px;background:#287f9b;color:white}@media(max-width:480px){.ency-overlay{inset:calc(var(--header-height, 48px) + env(safe-area-inset-top)) 0 calc(76px + env(safe-area-inset-bottom));padding:0 8px 8px}.ency-shell{width:100%;height:100%;padding:0 12px 12px;border-radius:18px}.ency-head{display:flex;gap:6px;padding:4px 2px 10px}.ency-head h2{margin:0;font-size:19px;line-height:1.25}.ency-head button{padding:10px 12px;font-size:13px}.ency-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;gap:10px}.ency-grid .ency-tile{height:auto!important;aspect-ratio:3/4}.ency-grid .ency-title{flex-basis:50px;min-height:50px;padding:7px 6px!important;font-size:13px;line-height:1.25}.ency-detail{padding:8px}.ency-detail-panel{height:100%;max-height:100%;gap:8px}.ency-card-row{width:100%;gap:4px}.ency-card-perspective{width:min(280px,72vw);height:auto;max-width:280px;max-height:min(46dvh,360px);aspect-ratio:3 / 4;flex:none}.ency-nav button,.ency-detail-head button,.ency-actions button{min-height:42px;padding:10px 12px}.ency-actions{padding-bottom:env(safe-area-inset-bottom)}}
 `;
 
 const responsiveStyles = `
@@ -34,6 +35,15 @@ const responsiveStyles = `
 .ency-actions button { width:48px; height:48px; }
 .ency-detail-hint { flex:0 0 auto; margin:0; font-size:12px; line-height:1.3; text-align:center; }
 .ency-head .ency-mode { background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(167,222,226,.54)) !important; color:#286477 !important; border-color:rgba(255,255,255,.95) !important; }
+.ency-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:12px; align-items:start; }
+.ency-grid .ency-tile { position:relative; width:100%; margin:0; transform:none; height:auto; min-height:0; max-height:none; aspect-ratio:auto; align-self:start; }
+.ency-grid .ency-art { position:relative; width:100%; height:auto; aspect-ratio:3 / 4; flex:none; overflow:hidden; }
+.ency-grid .ency-art .ukiyoe-placeholder { width:100%; height:100%; }
+.ency-grid .ency-art .ukiyoe-photo { position:static; display:block; width:100%; height:100%; object-fit:cover; }
+.ency-grid.card-style-illust .ency-title { display:none; }
+.ency-grid.card-style-photo .ency-title { display:flex; flex:none; min-height:44px; }
+.ency-overlay .ency-grid { display:grid!important; grid-template-columns:repeat(auto-fill,minmax(145px,1fr))!important; grid-auto-rows:max-content!important; align-content:start!important; align-items:start!important; gap:12px!important; overflow-y:auto!important; }
+.ency-overlay .ency-grid > .ency-tile { position:relative!important; top:auto!important; margin:0!important; height:auto!important; min-height:0!important; transform:none!important; }
 @media (max-height:650px) { .ency-detail-panel { gap:3px; } .ency-detail-head { flex-basis:40px; } .ency-nav button { width:40px; height:40px; min-width:40px; min-height:40px; } .ency-actions { flex-basis:40px; } .ency-actions button { width:42px; height:42px; min-width:42px; min-height:42px; } }
 `;
 
@@ -50,7 +60,7 @@ function ActionIcon({ type }) {
 }
 
 export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
-  const { t } = useTranslation();
+  const { t, cardStyle } = useTranslation();
   const [selectedId, setSelectedId] = useState(null);
   const [flipped, setFlipped] = useState(false);
   const touchStart = useRef(null);
@@ -135,8 +145,7 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
       y += 70;
     }
 
-    const img = selected.ukiyoeImage;
-    if (img) {
+    for (const img of getCardImageSources(selected, cardStyle)) {
       try {
         const image = new Image();
         image.crossOrigin = 'anonymous';
@@ -146,7 +155,8 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
           image.onerror = reject;
         });
         ctx.drawImage(image, 180, 820, 540, 300);
-      } catch {}
+        break;
+      } catch { /* Try the other card style before leaving the canvas illustration in place. */ }
     }
 
     return await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
@@ -186,13 +196,7 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
     }
   };
 
-  const renderArt = (spot) => (
-    <UkiyoePlaceholder
-      spot={spot}
-      containerStyle={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}
-      photoStyle={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-    />
-  );
+  const renderArt = (spot) => <UkiyoePlaceholder key={`${spot.id}-${cardStyle}`} spot={spot} className="ency-image" />;
 
   return (
     <>
@@ -206,7 +210,7 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
               {t('カード閲覧')}
             </button>
           </div>
-          <div className="ency-grid">
+          <div className={`ency-grid card-style-${cardStyle}`}>
             {allCards.map((spot) => {
               const isOwned = Boolean(obtainedCards[spot.id]);
               return (
@@ -221,7 +225,7 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
                   }}
                 >
                   <div className="ency-art">{isOwned && renderArt(spot)}</div>
-                  <strong className="ency-title">{isOwned ? t(spot.name) : '???'}</strong>
+                  {cardStyle === 'photo' && <strong className="ency-title">{isOwned ? t(spot.name) : '???'}</strong>}
                 </button>
               );
             })}
@@ -262,7 +266,7 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
                   if (!suppress.current) setFlipped((v) => !v);
                 }}
               >
-                <div key={selected.id} className={`ency-card-inner${flipped ? ' flipped' : ''}`}>
+                <div key={selected.id} className={`ency-card-inner${flipped ? ' flipped' : ''} card-style-${cardStyle}`}>
                   <div className="ency-face ency-front">
                     <div className="ency-art">{renderArt(selected)}</div>
                     <h3>{t(selected.name)}</h3>

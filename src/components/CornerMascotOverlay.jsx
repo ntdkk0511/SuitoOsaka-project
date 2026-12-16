@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export default function CornerMascotOverlay() {
   const containerRef = useRef(null);
+  const [isTapped, setIsTapped] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -106,12 +107,16 @@ export default function CornerMascotOverlay() {
   return (
     <div
       className="corner-mascot-overlay"
-      aria-hidden="true"
     >
-      <div
-        ref={containerRef}
-        className="corner-mascot-canvas"
-      />
+      <button
+        type="button"
+        className={`corner-mascot-hitbox${isTapped ? ' is-tapped' : ''}`}
+        aria-label="マスコット"
+        onClick={() => setIsTapped(true)}
+        onAnimationEnd={() => setIsTapped(false)}
+      >
+        <div ref={containerRef} className="corner-mascot-canvas" aria-hidden="true" />
+      </button>
     </div>
   );
 }

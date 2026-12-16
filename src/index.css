@@ -1224,17 +1224,46 @@ html, body, #root,
 
 /* Keep the fixed mascot visible above the map and dock, with its feet clear of the nav. */
 .corner-mascot-overlay {
-  z-index: 10002 !important;
+  z-index: 10005 !important;
+  pointer-events: none !important;
   right: max(16px, env(safe-area-inset-right));
-  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 80px);
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 96px);
   width: 122px;
   height: 142px;
+}
+
+.corner-mascot-hitbox {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.corner-mascot-hitbox.is-tapped {
+  animation: corner-mascot-tap .32s ease-out;
+}
+
+@keyframes corner-mascot-tap {
+  45% { transform: translateY(-8px) scale(1.06); }
+}
+
+.bottom-tab-bar.liquid-glass-dock {
+  z-index: 10010 !important;
 }
 
 @media (max-width: 480px) {
   .corner-mascot-overlay {
     right: max(12px, env(safe-area-inset-right));
-    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 80px);
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 96px);
     width: 116px;
     height: 136px;
   }
@@ -1625,3 +1654,39 @@ button[aria-pressed]:active,
 .cruise-camera-switch:disabled { opacity: .5; cursor: not-allowed; }
 .cruise-camera-switch-icon { display: block; width: 100%; height: 100%; transition: transform .42s cubic-bezier(.2,.8,.2,1); }
 .cruise-camera-switch:active:not(:disabled) .cruise-camera-switch-icon, .cruise-camera-switch-icon.is-spinning { transform: rotate(180deg); }
+.ukiyoe-placeholder.is-photo-layout { background: #e5eef0; border: 1px solid rgba(45, 86, 96, .18); }
+.ukiyoe-placeholder.is-photo-layout .ukiyoe-photo { object-fit: cover; }
+.ency-grid .ukiyoe-placeholder.is-photo-layout .ukiyoe-photo { object-fit: cover; }
+.ency-front .ukiyoe-placeholder.is-photo-layout { border-radius: 0; }
+.ency-card-inner.card-style-illust:not(:has(.is-photo-layout)) .ency-front h3 { display: none; }
+.ency-card-inner.card-style-illust:not(:has(.is-photo-layout)) .ency-front .ency-art { flex: 1 1 100%; height: 100%; }
+.ency-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:12px; align-items:start; }
+.ency-grid .ency-tile { position:relative; width:100%; margin:0; transform:none; height:auto; min-height:0; max-height:none; aspect-ratio:auto; align-self:start; }
+.ency-grid .ency-art { position:relative; width:100%; height:auto; aspect-ratio:3 / 4; flex:none; overflow:hidden; }
+.ency-grid .ency-art .ukiyoe-placeholder { width:100%; height:100%; border-radius:0; }
+.ency-grid .ency-art .ukiyoe-photo { position:static; display:block; width:100%; height:100%; object-fit:cover; }
+.ency-grid.card-style-illust .ency-title { display:none; }
+.ency-grid.card-style-photo .ency-title { display:flex; flex:none; min-height:44px; }
+.ency-card-perspective:has(.card-style-illust .is-illust-image) { aspect-ratio: 3 / 4 !important; }
+.ency-front .ukiyoe-photo { object-fit: cover !important; }
+.ency-card-inner.card-style-illust:not(:has(.is-photo-layout)) .ency-front .ukiyoe-photo { object-fit: contain !important; }
+.ency-grid .ukiyoe-placeholder,
+.ency-front .ukiyoe-placeholder { overflow: hidden; border-radius: inherit; }
+
+.ency-overlay .ency-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)) !important;
+  grid-auto-rows: max-content !important;
+  align-content: start !important;
+  align-items: start !important;
+  gap: 12px !important;
+  overflow-y: auto !important;
+}
+.ency-overlay .ency-grid > .ency-tile {
+  position: relative !important;
+  top: auto !important;
+  margin: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  transform: none !important;
+}

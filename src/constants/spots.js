@@ -1,4 +1,4 @@
-const SPOTS_BASE_DATA = [
+﻿const SPOTS_BASE_DATA = [
   {id: 'central-hall',name: '中央公会堂',englishName: 'Central Public Hall',lngLat: [135.50403026, 34.69352882],desc: '大正時代の美しい建築。現地では過去の姿がARで蘇ります。',quiz: {q: '中央公会堂の建築資金を寄付した、当時の大阪の相場師は誰でしょう？',choices: ['岩本栄之助', '五代友厚', '鴻池善右衛門'],ans: 0}},
   {id: 'nakanishima-park',name: '中之島公園 (バラ園)',englishName: 'Nakanoshima Park',lngLat: [135.5080964, 34.69230774],desc: '水辺に広がる大阪市内で最も古い公園。美しいバラと川の対比が見所です。',quiz: {q: '中之島公園が開園したのは、西暦何年でしょう？',choices: ['1889年 (明治22年)', '1912年 (明治45年)', '1930年 (昭和5年)'],ans: 0}},
   {id: 'osaka-castle-pier',name: '大阪城港 (水上バス乗り場)',englishName: 'Osaka Castle Pier',lngLat: [135.5327933, 34.68971791],desc: 'アクアライナー（水上バス）の発着拠点。ここから水の回廊を大冒険できます！',quiz: {q: '水上バス「アクアライナー」が、低い橋をくげる際が行う特殊な変形はどれ？',choices: ['船の屋根が下がる', '船体が左右に縮む', '船底が沈み込む'],ans: 0}},
@@ -55,36 +55,40 @@ const EDO_NAMES = {
 const SPOT_COMPLETION_BY_ID = new Map(OSAKA_SPOT_COMPLETIONS.map(spot => [spot.id, spot]));
 const COMPLETED_SPOTS_BASE_DATA = SPOTS_BASE_DATA.map(spot => ({ ...spot, ...(SPOT_COMPLETION_BY_ID.get(spot.id) || {}) }));
 const EXISTING_SPOT_IDS = new Set(SPOTS_BASE_DATA.map(spot => spot.id));
+const PHOTO_IMAGE_FILES = {
+  'oie-bridge': 'ooebashi.jpg', 'yodoyabashi-bridge': 'yodoyabashi.jpg', 'suisho-bridge': 'suisyoubashi.jpg',
+  'namba-bridge': 'naniwabashi.jpg', 'tenjinbashi-bridge': 'tenjinbashi.jpg', 'le-pont-de-ciel': 'rupon.jpg',
+  'kitahama-terrace': 'kitahamaterasu.jpg', 'kitahama-retro': 'kitahamaretoro.jpg', 'central-hall': 'centralhall.jpg',
+  'cosmos-kitayama': 'cosmos-kitayama.jpg', 'fujita-museum': 'fujita.jpg', 'kitayama-park': 'kitayama-park.jpg',
+  'nakanishima-park': 'nakanosimapark.jpg', 'oit-hirakata': 'oit-hirakata.jpg', 'osaka-castle-pier': 'osaka-castle-pier.jpg',
+  zouheikyoku: 'zouheikyoku.jpg', 'baseball-stadium': 'baseball-stadium.jpg', 'dx-field': 'dx-field.jpg',
+  'sasatani-park': 'sasatani-park.jpg', 'soccer-field': 'soccer-field.png', 'oriental-ceramics-museum': 'touyoutouji.jpg',
+  'osaka-castle': 'osakacastle.jpg', 'hachikenya-pier': 'osaka-castle-pier.jpg', 'hokonagashi-bridge': 'tenjinbashi.jpg',
+};
 export const SPOTS_DATA = [...[...COMPLETED_SPOTS_BASE_DATA, ...OSAKA_SPOT_COMPLETIONS.filter(spot => !EXISTING_SPOT_IDS.has(spot.id))].map((spot, index) => ({
   ...spot,
   edoName: EDO_NAMES[spot.id] || '—',
-  ukiyoeImage: `/images/ukiyoe/${({
-    'oie-bridge': 'ooebashi.jpg',
-    'yodoyabashi-bridge': 'yodoyabashi.jpg',
-    'suisho-bridge': 'suisyoubashi.jpg',
-    'namba-bridge': 'naniwabashi.jpg',
-    'tenjinbashi-bridge': 'tenjinbashi.jpg',
-    'le-pont-de-ciel': 'rupon.jpg',
-    'kitahama-terrace': 'kitahamaterasu.jpg',
-    'kitahama-retro': 'kitahamaretoro.jpg',
-    'central-hall': 'centralhall.jpg',
-    'cosmos-kitayama': 'cosmos-kitayama.jpg',
-    'fujita-museum': 'fujita.jpg',
-    'kitayama-park': 'kitayama-park.jpg',
-    'nakanishima-park': 'nakanosimapark.jpg',
-    'oit-hirakata': 'oit-hirakata.jpg',
-    'osaka-castle-pier': 'osaka-castle-pier.jpg',
-    zouheikyoku: 'zouheikyoku.jpg',
-    'baseball-stadium': 'baseball-stadium.jpg',
-    'dx-field': 'dx-field.jpg',
-    'sasatani-park': 'sasatani-park.jpg',
-    'soccer-field': 'soccer-field.png',
-    'oriental-ceramics-museum': 'touyoutouji.jpg',
-    'osaka-castle': 'osakacastle.jpg',
-    'hachikenya-pier': 'osaka-castle-pier.jpg',
-    'osaka-castle-pier': 'osaka-castle-pier.jpg',
-    'hokonagashi-bridge': 'tenjinbashi.jpg', // TODO: hokonagashibashi.jpg 追加後に差し替え
-  })[spot.id] || `${spot.id}.svg`}`,
+  ukiyoeImage: ({
+    'oie-bridge': 'ooebashi.webp', 'yodoyabashi-bridge': 'yodoyabashi.webp', 'suisho-bridge': 'suisyoubashi.webp',
+    'namba-bridge': 'naniwabashi.webp', 'tenjinbashi-bridge': 'tenjinbashi.webp', 'le-pont-de-ciel': 'rupon.webp',
+    'kitahama-terrace': 'kitahamaterasu.webp', 'kitahama-retro': 'kitahamaretro.webp', 'central-hall': 'osakacentralhall.webp',
+    'cosmos-kitayama': 'cosmos.webp', 'fujita-museum': 'fujita.webp', 'kitayama-park': 'kitayama-park.webp',
+    'nakanishima-park': 'nakanoshimapark.webp', 'oit-hirakata': 'oit-hirakata.webp', 'osaka-castle-pier': 'osaka-castle-pier.webp',
+    zouheikyoku: 'zouheikyoku.webp', 'baseball-stadium': 'baseball.webp', 'dx-field': 'dxfield.webp',
+    'sasatani-park': 'sasatani-park.webp', 'soccer-field': 'soccer-field.webp', 'oriental-ceramics-museum': 'touyoutouji.webp',
+    'osaka-castle': 'osakacastle.webp', 'hachikenya-pier': 'osaka-castle-pier.webp', 'hokonagashi-bridge': 'tenjinbashi.webp',
+  })[spot.id] ? `/images/spots-illust/${({
+    'oie-bridge': 'ooebashi.webp', 'yodoyabashi-bridge': 'yodoyabashi.webp', 'suisho-bridge': 'suisyoubashi.webp',
+    'namba-bridge': 'naniwabashi.webp', 'tenjinbashi-bridge': 'tenjinbashi.webp', 'le-pont-de-ciel': 'rupon.webp',
+    'kitahama-terrace': 'kitahamaterasu.webp', 'kitahama-retro': 'kitahamaretro.webp', 'central-hall': 'osakacentralhall.webp',
+    'cosmos-kitayama': 'cosmos.webp', 'fujita-museum': 'fujita.webp', 'kitayama-park': 'kitayama-park.webp',
+    'nakanishima-park': 'nakanoshimapark.webp', 'oit-hirakata': 'oit-hirakata.webp', 'osaka-castle-pier': 'osaka-castle-pier.webp',
+    zouheikyoku: 'zouheikyoku.webp', 'baseball-stadium': 'baseball.webp', 'dx-field': 'dxfield.webp',
+    'sasatani-park': 'sasatani-park.webp', 'soccer-field': 'soccer-field.webp', 'oriental-ceramics-museum': 'touyoutouji.webp',
+    'osaka-castle': 'osakacastle.webp', 'hachikenya-pier': 'osaka-castle-pier.webp', 'hokonagashi-bridge': 'tenjinbashi.webp',
+  })[spot.id]}` : '',
+  photoImage: PHOTO_IMAGE_FILES[spot.id] ? `/images/spots-photo/${PHOTO_IMAGE_FILES[spot.id]}` : '',
+  image: PHOTO_IMAGE_FILES[spot.id] ? `/images/spots-photo/${PHOTO_IMAGE_FILES[spot.id]}` : '',
   trivia: spot.trivia || `${spot.name}は、大阪の水辺の歴史と人々の暮らしを今に伝える場所です。周辺の町並みや水運の記憶にも目を向けてみましょう。`,
   spotNumber: index + 1,
 }))];

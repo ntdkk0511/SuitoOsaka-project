@@ -9,7 +9,7 @@ const validName = value => { const v = cleanName(value); return v.length >= 2 &&
 const validId = value => /^[A-Za-z0-9_-]{3,20}$/.test(value.trim());
 
 export default function MyPageView({ userName, setUserName, userScore, userPoints, steps, user, onLinkAccount, onLogin, onLogout, authMessage }) {
-  const { language, setLanguage, t } = useTranslation();
+  const { language, setLanguage, cardStyle, setCardStyle, t } = useTranslation();
   const [showLink, setShowLink] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -48,6 +48,14 @@ export default function MyPageView({ userName, setUserName, userScore, userPoint
     <section aria-label={t('言語設定')} className="language-settings-card">
       <div className="language-settings-heading"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18M5.6 6.5c1.8 1.2 4 1.8 6.4 1.8s4.6-.6 6.4-1.8M5.6 17.5c1.8-1.2 4-1.8 6.4-1.8s4.6.6 6.4 1.8"/></svg><h3>{t('言語設定')} / Language</h3></div>
       <div className="language-settings-grid">{LANGUAGES.map(item => <button key={item.code} type="button" lang={item.code} aria-pressed={language === item.code} className={`language-settings-pill${language === item.code ? ' is-selected' : ''}`} onClick={() => setLanguage(item.code)}>{item.name}</button>)}</div>
+    </section>
+    <section aria-label={t('カード表示スタイル')} className="language-settings-card card-style-settings">
+      <div className="language-settings-heading"><h3>{t('カード表示スタイル')}</h3></div>
+      <div className="language-settings-grid" role="group" aria-label={t('カード表示スタイル')}>
+        <button type="button" aria-pressed={cardStyle === 'illust'} className={`language-settings-pill${cardStyle === 'illust' ? ' is-selected' : ''}`} onClick={() => setCardStyle('illust')}>{t('イラスト版')} ({t('デフォルト')})</button>
+        <button type="button" aria-pressed={cardStyle === 'photo'} className={`language-settings-pill${cardStyle === 'photo' ? ' is-selected' : ''}`} onClick={() => setCardStyle('photo')}>{t('写真版')}</button>
+      </div>
+      <p style={{ margin: '10px 0 0', color: '#475569', fontSize: 13, lineHeight: 1.6 }}>{t(cardStyle === 'illust' ? 'カードのイラスト版表示の説明' : 'カードの写真版表示の説明')}</p>
     </section>
     {user?.isAnonymous ? <div style={{ padding: 18, background: '#effaff', border: '1px solid #7dd3fc', borderRadius: 18, marginBottom: 16 }}>
       <strong style={{ color: '#075985', lineHeight: 1.7 }}>{t('ゲストプレイ中')}<br/>{t('IDとパスワードを設定しデータを引き継ごう')}</strong>
