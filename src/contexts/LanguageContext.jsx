@@ -86,6 +86,7 @@ const dictionary = {
   'ARマスコットを読み込めませんでした。': ['Could not load the AR mascot.', '无法加载 AR 吉祥物。', 'AR 마스코트를 불러오지 못했습니다.'], '水の都マップを読み込んでいます...': ['Loading the water city map…', '正在加载水都地图…', '물의 도시 지도를 불러오는 중…'], '水都クルーズ記念カード': ['Osaka Water City Cruise Keepsake Card', '水都大阪游船纪念卡', '물의 도시 오사카 크루즈 기념 카드'], '水上バス限定': ['Water bus exclusive', '水上巴士限定', '수상버스 한정'], '水上バスに乗船して大阪の水辺を巡った記念カードです。': ['A keepsake card for exploring Osaka’s waterfront aboard the water bus.', '乘坐水上巴士游览大阪水岸的纪念卡。', '수상버스를 타고 오사카 수변을 둘러본 기념 카드입니다.'], 'クルーズ乗船完了時の特典として獲得しました。': ['Earned as a reward for completing the cruise.', '完成游船行程后获得的奖励。', '크루즈 탑승 완료 보상으로 획득했습니다.'],
   '正解！': ['Correct!', '答对了！', '정답! '],
   '惜しい！もう一度挑戦しよう': ['Not quite! Give it another try', '差一点！再试一次吧', '아쉬워요! 다시 도전해 봐요'],
+  '友達1': ['Friend 1', '好友 1', '친구 1'], '友達2': ['Friend 2', '好友 2', '친구 2'], '友達': ['Friend', '好友', '친구'], '重なり': ['Overlap', '重叠', '겹침'], '全員': ['Everyone', '全员', '모두'],
 };
 
 const LanguageContext = createContext(null);

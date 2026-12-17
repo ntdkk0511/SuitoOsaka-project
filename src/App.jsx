@@ -424,7 +424,7 @@ export default function App() {
     cruiseSpots: CRUISE_SPOTS_DATA,
     visitedLocations,
     ownVisitedLocations: visitedLocations,
-    peerTrails: buddy?.peers?.map((peer, index) => ({
+    peerTrails: buddy?.peers?.slice(0, 2).map((peer, index) => ({
       uid: peer.uid,
       color: getBuddyMemberColor(index + 1).solid,
       points: normalizeLocations(peer.visitedLocations).length
@@ -986,7 +986,7 @@ export default function App() {
       const data = snapshot.data();
       const participants = data.participants || [];
       const members = data.members || {};
-      const peers = participants.filter(id => id !== uid).map(id => members[id]).filter(Boolean);
+      const peers = participants.filter(id => id !== uid).slice(0, 2).map(id => members[id]).filter(Boolean);
       const host = members[data.hostUid];
       const hostIsActiveMember = Boolean(data.hostUid && participants.includes(data.hostUid) && host?.uid === data.hostUid && Date.now() - Number(host.lastSeen || data.updatedAt || 0) <= 15000);
       const nextHost = participants
@@ -1619,7 +1619,7 @@ export default function App() {
 
   useEffect(() => {
     const map = mapRef.current;
-    const peers = buddy?.roomId ? (buddy.peers || []) : [];
+    const peers = buddy?.roomId ? (buddy.peers || []).slice(0, 2) : [];
     const activeIds = new Set();
     peers.forEach((peer, index) => {
       const location = locationForMap(peer.location);
@@ -1965,6 +1965,22 @@ export default function App() {
               <main className={`map-stage-aquatic${isCruising ? ' cruise-route-map' : ''}`} style={{ width: '100%', height: '100%' }}>
                 <div ref={mapContainerRef} className="mapbox-container" style={{ width: '100%', height: '100%' }} />
                 <div ref={fogOverlayRef} className="map-fog-overlay" />
+                {buddy && !isCruising && (() => {
+                  const memberCount = Math.min(3, (buddy.peers?.length || 0) + 1);
+                  const legend = [
+                    { key: '自分', color: '#7ac6e8' },
+                    ...(memberCount > 1 ? [{ key: memberCount === 2 ? '友達' : '友達1', color: '#f6d56c' }] : []),
+                    ...(memberCount > 2 ? [{ key: '友達2', color: '#f4ae98' }] : []),
+                    ...(memberCount > 1 ? [{ key: '重なり', color: '#80d2ac' }] : []),
+                    ...(memberCount > 2 ? [{ key: '全員', color: '#58c29a' }] : [])
+                  ];
+                  return <div className="buddy-map-legend" aria-label={t('友達通信モード')}>
+                    {legend.map(item => <span className="buddy-map-legend-item" key={item.key}>
+                      <i className="buddy-map-legend-dot" style={{ backgroundColor: item.color }} aria-hidden="true" />
+                      <span>{t(item.key)}</span>
+                    </span>)}
+                  </div>;
+                })()}
                 {isCruising && (
                   <button
                     type="button"
