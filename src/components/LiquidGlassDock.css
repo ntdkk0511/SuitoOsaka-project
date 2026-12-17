@@ -1,5 +1,6 @@
 .liquid-glass-dock {
-  z-index: 10001;
+  position: fixed;
+  z-index: 20000;
   pointer-events: auto;
   overflow: hidden;
   isolation: isolate;

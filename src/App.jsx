@@ -1394,7 +1394,7 @@ export default function App() {
         if (fallback) fallback.hidden = false;
       };
       element.style.display = isCruising ? '' : 'none';
-      element.style.zIndex = '10001';
+      element.style.zIndex = '900';
       element.classList.toggle('is-cruising', isCruising);
       userMarkerRef.current = new mapboxgl.Marker({ element })
         .setLngLat(validUserLocation)
@@ -1403,7 +1403,7 @@ export default function App() {
       userMarkerRef.current.setLngLat(validUserLocation);
       element = userMarkerRef.current.getElement();
       element.style.display = isCruising ? '' : 'none';
-      element.style.zIndex = '10001';
+      element.style.zIndex = '900';
       element.classList.toggle('is-cruising', isCruising);
     }
 
@@ -2107,7 +2107,7 @@ export default function App() {
 
           {(!showSplash || splashExiting) && !isCruising && <LiquidGlassDock key={!showSplash ? 'dock-ready' : 'dock-init'} activeTab={activeTab} setActiveTab={handleTabChange} />}
 
-          {(!showSplash || splashExiting) && activeTab === 'map' && !isCruising && <CornerMascotOverlay />}
+          {(!showSplash || splashExiting) && activeTab === 'map' && <CornerMascotOverlay />}
 
           <EncyclopediaModal 
             isOpen={isEncyclopediaOpen} 

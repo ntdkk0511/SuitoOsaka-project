@@ -1227,8 +1227,8 @@ html, body, #root,
 
 /* Keep the fixed mascot visible above the map and dock, with its feet clear of the nav. */
 .corner-mascot-overlay {
-  z-index: 10005 !important;
-  pointer-events: none !important;
+  z-index: 1000 !important;
+  pointer-events: none;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(max(8px, env(safe-area-inset-bottom)) + 96px);
   width: 122px;
@@ -1251,6 +1251,29 @@ html, body, #root,
   -webkit-tap-highlight-color: transparent;
 }
 
+.mascot-fact-bubble {
+  position: absolute;
+  right: 88px;
+  bottom: 112px;
+  width: min(290px, calc(100vw - 150px));
+  min-width: 190px;
+  box-sizing: border-box;
+  padding: 13px 34px 13px 15px;
+  border: 1px solid rgba(255,255,255,.88);
+  border-radius: 18px 18px 5px 18px;
+  color: #315a62;
+  background: radial-gradient(ellipse at 18% 8%,rgba(255,255,255,.95),transparent 45%), linear-gradient(135deg,rgba(252,250,245,.92),rgba(221,246,248,.78));
+  box-shadow: 0 12px 30px rgba(42,95,111,.2), inset 0 1px 0 rgba(255,255,255,.96);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  animation: mascot-fact-in .32s cubic-bezier(.2,.8,.25,1.15) both;
+  pointer-events: auto;
+}
+.mascot-fact-label { display: block; margin-bottom: 5px; color: #287f9b; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.mascot-fact-bubble p { margin: 0; font-size: 12px; line-height: 1.65; }
+.mascot-fact-close { position: absolute; top: 6px; right: 7px; width: 25px; height: 25px; border: 1px solid rgba(255,255,255,.86); border-radius: 50%; color: #52727a; background: rgba(255,255,255,.58); font-size: 18px; line-height: 1; cursor: pointer; }
+@keyframes mascot-fact-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
 .corner-mascot-hitbox.is-tapped {
   animation: corner-mascot-tap .32s ease-out;
 }
@@ -1260,8 +1283,14 @@ html, body, #root,
 }
 
 .bottom-tab-bar.liquid-glass-dock {
-  z-index: 10010 !important;
+  position: fixed !important;
+  z-index: 20000 !important;
+  pointer-events: auto !important;
 }
+
+/* Map and markers: 0–999; mascot: 1000; dialogs: 9000–19999; dock: 20000. */
+.mission-modal, .ency-overlay, .ency-detail, .modal-overlay { z-index: 9000; }
+[role="dialog"][aria-modal="true"] { z-index: 19000 !important; }
 
 @media (max-width: 480px) {
   .corner-mascot-overlay {
