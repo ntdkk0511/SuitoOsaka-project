@@ -17,13 +17,15 @@ const responsiveStyles = `
 .ency-detail-head { flex: 0 0 44px; align-items:center; }
 .ency-card-row { width:100%; flex:1 1 auto; min-height:0; justify-content:center; gap:clamp(4px,2vw,12px); }
 .ency-card-perspective { width:min(280px,70vw); height:auto; max-width:280px; max-height:min(46dvh,360px); aspect-ratio:3 / 4; flex:none; min-height:0; }
-.ency-card-inner { height:100%; transform:none !important; transform-style:flat; will-change:auto; }
-.ency-card-inner.flipped { transform:none !important; }
-.ency-front .ency-art { flex:1 1 0%; min-height:0; }
+.ency-card-inner { height:100%; transform-style:preserve-3d; will-change:transform; }
+.ency-card-inner.flipped { transform:rotateY(180deg); }
+.ency-front .ency-art { position:relative; width:100%; height:0; min-height:0; flex:1 1 0%; overflow:hidden; }
+.ency-front .ency-art > .ukiyoe-placeholder { position:absolute; inset:0; width:100%; height:100%; max-width:100%; max-height:100%; }
+.ency-front .ency-art .ukiyoe-photo { display:block; width:100%; height:100%; max-width:100%; max-height:100%; object-fit:contain; object-position:center; }
 .ency-front h3 { flex:0 0 auto; min-height:52px; }
-.ency-face { background:#FFFDF9 !important; color:#4A453E !important; border:1px solid rgba(255,255,255,.96) !important; box-shadow:0 10px 28px rgba(80,121,126,.18), inset 0 1px 0 #fff !important; backface-visibility:visible !important; -webkit-backface-visibility:visible !important; transition:opacity .22s ease; }
-.ency-front { transform:none !important; opacity:1; }
-.ency-back { transform:none !important; opacity:0; pointer-events:none; padding:clamp(12px,3.5vw,18px) !important; font-size:clamp(12px,3.25vw,14px); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.ency-face { background:#FFFDF9 !important; color:#4A453E !important; border:1px solid rgba(255,255,255,.96) !important; box-shadow:0 10px 28px rgba(80,121,126,.18), inset 0 1px 0 #fff !important; backface-visibility:hidden !important; -webkit-backface-visibility:hidden !important; transition:opacity .22s ease; }
+.ency-front { opacity:1; }
+.ency-back { transform:rotateY(180deg); opacity:0; pointer-events:none; padding:clamp(12px,3.5vw,18px) !important; font-size:clamp(12px,3.25vw,14px); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .ency-card-inner.flipped .ency-front { opacity:0; pointer-events:none; }
 .ency-card-inner.flipped .ency-back { opacity:1; pointer-events:auto; }
 .ency-back h3 { margin:0 0 8px; font-size:clamp(15px,4vw,18px); line-height:1.3; }

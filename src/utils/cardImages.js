@@ -7,5 +7,7 @@ export function getCardImageSources(spot, style = 'illust') {
   const basenameIllustration = basename ? `/images/spots-illust/${basename}.webp` : '';
 
   if (style === 'photo') return toUniqueSources([photo, spot.ukiyoeImage]);
-  return toUniqueSources([basenameIllustration, spot.ukiyoeImage, photo]);
+  // Prefer the curated illustration path. Deriving one from the photo basename
+  // can request a non-existent file (for example centralhall.webp).
+  return toUniqueSources([spot.ukiyoeImage, spot.ukiyoeImage ? '' : basenameIllustration, photo]);
 }

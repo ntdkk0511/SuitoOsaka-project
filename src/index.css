@@ -1291,6 +1291,8 @@ html, body, #root,
 /* Map and markers: 0–999; mascot: 1000; dialogs: 9000–19999; dock: 20000. */
 .mission-modal, .ency-overlay, .ency-detail, .modal-overlay { z-index: 9000; }
 [role="dialog"][aria-modal="true"] { z-index: 19000 !important; }
+.ency-overlay[role="dialog"][aria-modal="true"] { z-index: 19000 !important; }
+.ency-detail { z-index: 19001 !important; }
 
 @media (max-width: 480px) {
   .corner-mascot-overlay {
@@ -1700,8 +1702,9 @@ button[aria-pressed]:active,
 .ency-grid.card-style-illust .ency-title { display:none; }
 .ency-grid.card-style-photo .ency-title { display:flex; flex:none; min-height:44px; }
 .ency-card-perspective:has(.card-style-illust .is-illust-image) { aspect-ratio: 3 / 4 !important; }
-.ency-front .ukiyoe-photo { object-fit: cover !important; }
-.ency-card-inner.card-style-illust:not(:has(.is-photo-layout)) .ency-front .ukiyoe-photo { object-fit: contain !important; }
+.ency-front .ency-art { position:relative; width:100%; min-width:0; overflow:hidden; }
+.ency-front .ency-art > .ukiyoe-placeholder { position:absolute; inset:0; width:100%; height:100%; max-width:100%; max-height:100%; }
+.ency-front .ukiyoe-photo { display:block !important; width:100% !important; height:100% !important; max-width:100% !important; max-height:100% !important; object-fit:contain !important; object-position:center !important; }
 .ency-grid .ukiyoe-placeholder,
 .ency-front .ukiyoe-placeholder { overflow: hidden; border-radius: inherit; }
 
