@@ -52,7 +52,7 @@ export default function MyPageView({ userName, setUserName, userScore, userPoint
     <section aria-label={t('カード表示スタイル')} className="language-settings-card card-style-settings">
       <div className="language-settings-heading"><h3>{t('カード表示スタイル')}</h3></div>
       <div className="language-settings-grid" role="group" aria-label={t('カード表示スタイル')}>
-        <button type="button" aria-pressed={cardStyle === 'illust'} className={`language-settings-pill${cardStyle === 'illust' ? ' is-selected' : ''}`} onClick={() => setCardStyle('illust')}>{t('イラスト版')})</button>
+        <button type="button" aria-pressed={cardStyle === 'illust'} className={`language-settings-pill${cardStyle === 'illust' ? ' is-selected' : ''}`} onClick={() => setCardStyle('illust')}>{t('イラスト版')}</button>
         <button type="button" aria-pressed={cardStyle === 'photo'} className={`language-settings-pill${cardStyle === 'photo' ? ' is-selected' : ''}`} onClick={() => setCardStyle('photo')}>{t('写真版')}</button>
       </div>
       <p style={{ margin: '10px 0 0', color: '#475569', fontSize: 13, lineHeight: 1.6 }}>{t(cardStyle === 'illust' ? 'カードのイラスト版表示の説明' : 'カードの写真版表示の説明')}</p>
