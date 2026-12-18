@@ -106,66 +106,32 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
   const text = `${localizedName}\n${localizedEdoName}\n${localizedDescription}\n${t('豆知識')}: ${localizedTrivia}\n${t('入手日')}: ${acquiredDate}\n${location.href}`;
 
   const makeImage = async () => {
-    await document.fonts?.ready;
+    if (!selected) throw new Error('No card selected');
     const canvas = document.createElement('canvas');
     canvas.width = 900;
     canvas.height = 1200;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#f8f5ee';
-    ctx.fillRect(0, 0, 900, 1200);
-    ctx.strokeStyle = '#287f9b';
-    ctx.lineWidth = 18;
-    ctx.strokeRect(24, 24, 852, 1152);
-    ctx.fillStyle = '#174b5a';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 44px "Noto Sans JP", sans-serif';
-    ctx.fillText(localizedName, 450, 100);
+    if (!ctx) throw new Error('Canvas is unavailable');
 
-    let y = 170;
-    const paragraphs = [
-      `${t('別名')}：${localizedEdoName || '—'}`,
-      `${t('解説')}：${localizedDescription || '—'}`,
-      `${t('豆知識')}：${localizedTrivia || '—'}`,
-      `${t('入手日')}：${obtainedCards[selected.id]?.obtainedAt || t('記録なし')}`
-    ];
-
-    ctx.textAlign = 'left';
-    ctx.font = '28px "Noto Sans JP", sans-serif';
-    for (const para of paragraphs) {
-      const words = Array.from(para);
-      let line = '';
-      for (const ch of words) {
-        if (ctx.measureText(line + ch).width > 790) {
-          ctx.fillText(line, 55, y);
-          line = ch;
-          y += 44;
-        } else {
-          line += ch;
-        }
-      }
-      ctx.fillText(line, 55, y);
-      y += 70;
-    }
-
-    for (const img of getCardImageSources(selected, cardStyle)) {
+    for (const src of getCardImageSources(selected, cardStyle)) {
       try {
         const image = new Image();
         image.crossOrigin = 'anonymous';
-        image.src = img;
-        await new Promise((resolve, reject) => {
-          image.onload = resolve;
-          image.onerror = reject;
-        });
-        ctx.drawImage(image, 180, 820, 540, 300);
-        break;
-      } catch { /* Try the other card style before leaving the canvas illustration in place. */ }
+        image.src = src;
+        await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
+        const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+        ctx.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+        return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png'));
+      } catch { /* Try the next source, including the configured photo fallback. */ }
     }
-
-    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    throw new Error('Card image could not be loaded');
   };
-
   const save = async () => {
-    const blob = await makeImage();
+    let blob;
+    try { blob = await makeImage(); }
+    catch { alert(t('カード画像を読み込めませんでした')); return; }
     if (!blob) return;
     const u = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -176,7 +142,9 @@ export function EncyclopediaModal({ isOpen, onClose, obtainedCards = {} }) {
   };
 
   const share = async () => {
-    const blob = await makeImage();
+    let blob;
+    try { blob = await makeImage(); }
+    catch { alert(t('カード画像を読み込めませんでした')); return; }
     const file = blob && new File([blob], `suito-card-${selected.id}.png`, { type: 'image/png' });
     try {
       if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
