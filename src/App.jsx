@@ -572,7 +572,8 @@ export default function App() {
         && initialPositionSettledRef.current
         && postMoveIdleRef.current
         && watercolorReadyRef.current
-        && spotPinsReadyRef.current;
+        && spotPinsReadyRef.current
+        && mascotReadyRef.current;
       if (splashMinElapsedRef.current && ((positionReady && watercolorReadyRef.current) || splashTimedOutRef.current)) {
         beginSplashExit();
       }

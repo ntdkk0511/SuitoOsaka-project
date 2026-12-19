@@ -1263,10 +1263,10 @@ html, body, #root,
 .corner-mascot-overlay {
   z-index: 1000 !important;
   pointer-events: none;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 70px);
-  width: 122px;
-  height: 142px;
+  right: max(-4px, calc(env(safe-area-inset-right) - 12px));
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px + 10px);
+  width: 156px;
+  height: 182px;
 }
 
 .corner-mascot-hitbox {
@@ -1287,9 +1287,9 @@ html, body, #root,
 
 .mascot-fact-bubble {
   position: absolute;
-  right: 88px;
-  bottom: 112px;
-  width: min(290px, calc(100vw - 150px));
+  right: 84px;
+  bottom: 128px;
+  width: min(290px, calc(100vw - 124px));
   min-width: 190px;
   box-sizing: border-box;
   padding: 13px 34px 13px 15px;
@@ -1330,10 +1330,17 @@ html, body, #root,
 
 @media (max-width: 480px) {
   .corner-mascot-overlay {
-    right: max(12px, env(safe-area-inset-right));
-    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 70px);
-    width: 116px;
-    height: 136px;
+    right: max(-4px, calc(env(safe-area-inset-right) - 12px));
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px);
+    width: 146px;
+    height: 172px;
+  }
+  .mascot-fact-bubble {
+    right: 80px;
+    bottom: 132px;
+    width: min(290px, calc(100vw - 112px));
+    min-width: 0;
+    max-width: calc(100vw - 24px);
   }
 }
 
