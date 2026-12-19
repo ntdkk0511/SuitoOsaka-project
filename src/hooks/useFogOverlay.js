@@ -85,6 +85,32 @@ const trailToLngLat = point => Array.isArray(point)
 
 const WARP_GAP_METERS = 80;
 
+let causticsPatternUrl = null;
+const getCausticsPatternUrl = () => {
+  if (causticsPatternUrl || typeof document === 'undefined') return causticsPatternUrl;
+  const tile = document.createElement('canvas');
+  tile.width = 192;
+  tile.height = 192;
+  const ctx = tile.getContext('2d');
+  if (!ctx) return null;
+  // A cached, seamless pair of soft caustic loops; animation moves this tile
+  // with CSS, so no per-frame noise generation or map redraw is needed.
+  ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+  ctx.lineWidth = 2;
+  for (let y = -48; y < 240; y += 48) {
+    for (let x = -48; x < 240; x += 48) {
+      ctx.beginPath();
+      ctx.ellipse(x + 24, y + 24, 18, 8, Math.PI / 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x + 24, y + 24, 9, 4, -Math.PI / 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  causticsPatternUrl = tile.toDataURL('image/png');
+  return causticsPatternUrl;
+};
+
 const coordinateRandom = (point, salt = 0) => {
   let seed = (Math.round(point[0] * 1e6) ^ Math.round(point[1] * 1e6) ^ salt) >>> 0;
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -278,6 +304,7 @@ export function useFogOverlay({
 }) {
   const canvasRef = useRef(null);
   const paperTextureLayerRef = useRef(null);
+  const causticsLayerRef = useRef(null);
   const composeCanvasRef = useRef(null);
   const buddyCanvasesRef = useRef([]);
   const frameRef = useRef(null);
@@ -346,6 +373,19 @@ export function useFogOverlay({
       paperTextureLayer.style.opacity = '0.36';
       overlay.appendChild(paperTextureLayer);
       paperTextureLayerRef.current = paperTextureLayer;
+      const causticsLayer = document.createElement('div');
+      causticsLayer.style.position = 'absolute';
+      causticsLayer.style.inset = '0';
+      causticsLayer.style.pointerEvents = 'none';
+      causticsLayer.style.opacity = '0';
+      causticsLayer.style.mixBlendMode = 'screen';
+      const causticsUrl = getCausticsPatternUrl();
+      causticsLayer.style.backgroundImage = `url("${causticsUrl}"), url("${causticsUrl}")`;
+      causticsLayer.style.backgroundSize = '192px 192px, 286px 286px';
+      causticsLayer.style.animation = 'cruise-caustics-drift 24s linear infinite';
+      causticsLayer.style.zIndex = '2';
+      overlay.appendChild(causticsLayer);
+      causticsLayerRef.current = causticsLayer;
       canvasRef.current = canvas;
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserverRef.current?.disconnect();
@@ -440,7 +480,9 @@ export function useFogOverlay({
       cruiseRevealCtx.fillStyle = '#fff';
       cruiseRevealCtx.strokeStyle = '#fff';
       renderContinuousTrail(cruiseRevealCtx, cruisedLocations || [], {
-        map, revealRadiusMeters: 110, isVisible, warpGapMeters: 500, strokeStyle: '#fff', fillStyle: '#fff'
+        // A broad route buffer covers wide river banks; the water polygon mask
+        // trims it back to the exact rendered shoreline.
+        map, revealRadiusMeters: 320, isVisible, warpGapMeters: 500, strokeStyle: '#fff', fillStyle: '#fff'
       });
       activeSpotData.filter(spot => clearedIds.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
         const point = map.project(spot.lngLat), radius = getPixelRadiusFromMeters(map, 80);
@@ -461,10 +503,22 @@ export function useFogOverlay({
         cruiseRevealCtx.globalCompositeOperation = 'destination-in';
         cruiseRevealCtx.drawImage(waterMask, 0, 0);
         cruiseRevealCtx.globalCompositeOperation = 'source-over';
+        const causticsLayer = causticsLayerRef.current;
+        if (causticsLayer) {
+          const maskUrl = cruiseRevealCanvas.toDataURL('image/png');
+          causticsLayer.style.opacity = '0.19';
+          causticsLayer.style.webkitMaskImage = `url("${maskUrl}")`;
+          causticsLayer.style.maskImage = `url("${maskUrl}")`;
+          causticsLayer.style.webkitMaskSize = `${width}px ${height}px`;
+          causticsLayer.style.maskSize = `${width}px ${height}px`;
+          causticsLayer.style.webkitMaskRepeat = 'no-repeat';
+          causticsLayer.style.maskRepeat = 'no-repeat';
+        }
         revealCtx.setTransform(1, 0, 0, 1, 0, 0);
         revealCtx.drawImage(cruiseRevealCanvas, 0, 0);
         revealCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       } else {
+        if (causticsLayerRef.current) causticsLayerRef.current.style.opacity = '0';
         revealCtx.setTransform(1, 0, 0, 1, 0, 0);
         revealCtx.globalCompositeOperation = 'destination-out';
         revealCtx.drawImage(waterMask, 0, 0);

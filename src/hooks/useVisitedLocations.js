@@ -52,10 +52,14 @@ export function useVisitedLocations(userLocation, isCruising, mapRef) {
         const lastLoc = prev[prev.length - 1];
         const lastCoordinate = Array.isArray(lastLoc) ? lastLoc : [lastLoc.lng, lastLoc.lat];
         const { isNear } = isWithinRadius(userLocation, lastCoordinate, 20);
-        if (!isNear) {
-          return [...prev, cruisePoint];
-        }
-        return prev;
+        if (isNear) return prev;
+        const distance = isWithinRadius(userLocation, lastCoordinate, Number.MAX_SAFE_INTEGER).distance;
+        const steps = Math.max(1, Math.ceil(distance / 15));
+        const interpolated = Array.from({ length: steps }, (_, index) => {
+          const amount = (index + 1) / steps;
+          return { lng: lastCoordinate[0] + (userLocation[0] - lastCoordinate[0]) * amount, lat: lastCoordinate[1] + (userLocation[1] - lastCoordinate[1]) * amount, radius: 90 };
+        });
+        return [...prev, ...interpolated];
       });
     } else {
       // 🚶 徒歩中: visitedLocations に記録 (10m移動ごと)

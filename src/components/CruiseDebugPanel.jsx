@@ -2,44 +2,42 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../contexts/LanguageContext.jsx';
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+const segmentMeters = (a, b) => Math.hypot((b[0] - a[0]) * 92500, (b[1] - a[1]) * 111000);
 
-export default function CruiseDebugPanel({ spots, routeCoordinates = [], onJump, onAnimate, onFill, onReset }) {
+export default function CruiseDebugPanel({ spots, routeCoordinates = [], onJump, onAnimate, onReset }) {
   const { t } = useTranslation();
   const [minimized, setMinimized] = useState(false);
-  const [fromId, setFromId] = useState(spots[0]?.id || '');
-  const [toId, setToId] = useState(spots[spots.length - 1]?.id || '');
   const [jumpId, setJumpId] = useState(spots[0]?.id || '');
-  const [duration, setDuration] = useState(4);
+  const [speed, setSpeed] = useState(1);
   const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [position, setPosition] = useState({ x: 12, y: 72 });
   const panelRef = useRef(null);
   const dragRef = useRef(null);
   const animationRef = useRef(null);
+  const progressRef = useRef(0);
+  const lastTimeRef = useRef(0);
+
+  const cumulative = routeCoordinates.reduce((values, point, index) => {
+    values.push((values[index - 1] || 0) + (index ? segmentMeters(routeCoordinates[index - 1], point) : 0));
+    return values;
+  }, []);
+  const totalDistance = cumulative[cumulative.length - 1] || 0;
+  const coordinateAt = fraction => {
+    if (routeCoordinates.length < 2) return null;
+    const target = clamp(fraction, 0, 1) * totalDistance;
+    let index = cumulative.findIndex(value => value >= target);
+    if (index < 1) index = 1;
+    const amount = clamp((target - cumulative[index - 1]) / (cumulative[index] - cumulative[index - 1] || 1), 0, 1);
+    return routeCoordinates[index - 1].map((value, axis) => value + (routeCoordinates[index][axis] - value) * amount);
+  };
 
   useEffect(() => () => window.clearInterval(animationRef.current), []);
 
   const spot = id => spots.find(item => item.id === id);
-  const routePoints = (from, to) => {
-    const start = spot(from)?.lngLat;
-    const end = spot(to)?.lngLat;
-    if (!start || !end || routeCoordinates.length < 2) return [];
-    const nearestIndex = coordinate => routeCoordinates.reduce((best, point, index) => {
-      const distance = Math.hypot((point[0] - coordinate[0]) * Math.cos(coordinate[1] * Math.PI / 180), point[1] - coordinate[1]);
-      return distance < best.distance ? { index, distance } : best;
-    }, { index: 0, distance: Infinity }).index;
-    const startIndex = nearestIndex(start);
-    const endIndex = nearestIndex(end);
-    const segment = routeCoordinates.slice(Math.min(startIndex, endIndex), Math.max(startIndex, endIndex) + 1);
-    if (startIndex > endIndex) segment.reverse();
-    const line = [start, ...segment, end];
-    return line.slice(1).flatMap((point, index) => {
-      const previous = line[index];
-      const steps = Math.max(1, Math.ceil(Math.hypot((point[0] - previous[0]) * 80000, (point[1] - previous[1]) * 111000) / 12));
-      return Array.from({ length: steps }, (_, step) => {
-        const t = step / steps;
-        return [previous[0] + (point[0] - previous[0]) * t, previous[1] + (point[1] - previous[1]) * t];
-      });
-    }).concat([end]);
+  const stop = () => {
+    if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+    animationRef.current = null; lastTimeRef.current = 0; setRunning(false);
   };
 
   const beginDrag = event => {
@@ -59,28 +57,26 @@ export default function CruiseDebugPanel({ spots, routeCoordinates = [], onJump,
   };
   const stopDrag = () => { dragRef.current = null; };
 
-  const run = async (fill = false) => {
-    window.clearInterval(animationRef.current);
-    const points = routePoints(fromId, toId);
-    if (!points.length) return;
-    if (fill) {
-      points.forEach((point, index) => onFill(point, index === 0));
-      setRunning(false);
-      return;
-    }
-    setRunning(true);
-    let index = 0;
-    const interval = Math.max(20, (Number(duration) * 1000) / points.length);
-    animationRef.current = window.setInterval(() => {
-      if (index >= points.length) {
-        window.clearInterval(animationRef.current);
-        animationRef.current = null;
-        setRunning(false);
-        return;
-      }
-      onAnimate(points[index], index === 0);
-      index += 1;
-    }, interval);
+  const tick = now => {
+    if (!lastTimeRef.current) lastTimeRef.current = now;
+    const next = progressRef.current + ((now - lastTimeRef.current) * speed) / 60000;
+    lastTimeRef.current = now;
+    if (next >= 1) { progressRef.current = 1; setProgress(1); onAnimate(coordinateAt(1)); stop(); return; }
+    progressRef.current = next; setProgress(next); onAnimate(coordinateAt(next));
+    animationRef.current = requestAnimationFrame(tick);
+  };
+  const togglePlayback = () => {
+    if (running) { stop(); return; }
+    if (progressRef.current >= 1) { progressRef.current = 0; setProgress(0); }
+    setRunning(true); lastTimeRef.current = 0; animationRef.current = requestAnimationFrame(tick);
+  };
+  const seek = value => { const next = Number(value) / 100; progressRef.current = next; setProgress(next); onJump(coordinateAt(next)); };
+  const jumpToSpot = () => {
+    const target = spot(jumpId)?.lngLat;
+    if (!target) return;
+    const index = routeCoordinates.reduce((best, point, i) => segmentMeters(point, target) < segmentMeters(routeCoordinates[best], target) ? i : best, 0);
+    const next = totalDistance ? cumulative[index] / totalDistance : 0;
+    progressRef.current = next; setProgress(next); onJump(target);
   };
 
   const select = (value, onChange, label) => <label className="cruise-debug-field">{t(label)}<select value={value} onChange={event => onChange(event.target.value)}>{spots.map(item => <option key={item.id} value={item.id}>{t(item.name)}</option>)}</select></label>;

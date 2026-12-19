@@ -98,6 +98,18 @@ const dictionary = {
   '八軒家船着き場（水上バス）': ['Hachikenya Pier (Water Bus)', '八轩家船埠（水上巴士）', '하치켄야 선착장 (수상버스)'], '大阪城（水上バス）': ['Osaka Castle (Water Bus)', '大阪城（水上巴士）', '오사카성 (수상버스)'], '造幣局（水上バス）': ['Japan Mint (Water Bus)', '造币局（水上巴士）', '조폐국 (수상버스)'], '八軒家船着き場の水上バスクイズで獲得できる限定カードです。': ['An exclusive card earned by completing the Hachikenya water bus quiz.', '完成八轩家水上巴士问答可获得的限定卡。', '하치켄야 수상버스 퀴즈를 완료하면 얻는 한정 카드입니다.'], '大阪城の水上バスクイズで獲得できる限定カードです。': ['An exclusive card earned by completing the Osaka Castle water bus quiz.', '完成大阪城水上巴士问答可获得的限定卡。', '오사카성 수상버스 퀴즈를 완료하면 얻는 한정 카드입니다.'], '造幣局の水上バスクイズで獲得できる限定カードです。': ['An exclusive card earned by completing the Japan Mint water bus quiz.', '完成造币局水上巴士问答可获得的限定卡。', '조폐국 수상버스 퀴즈를 완료하면 얻는 한정 카드입니다.'],
 };
 
+const DEBUG_TRANSLATIONS = {
+  'Water bus debug': ['水上バス デバッグ', 'Water bus debug', '水上巴士调试', '수상버스 디버그'],
+  'Debug spot': ['確認スポット', 'Debug spot', '检查景点', '확인 장소'],
+  'Go to this spot': ['スポットへ移動', 'Go to this spot', '前往此景点', '이 장소로 이동'],
+  'Playback speed': ['再生速度', 'Playback speed', '播放速度', '재생 속도'],
+  'Route progress': ['ルート進捗', 'Route progress', '路线进度', '경로 진행률'],
+  'Start simulation': ['再生開始', 'Start simulation', '开始模拟', '시뮬레이션 시작'],
+  'Pause simulation': ['一時停止', 'Pause simulation', '暂停模拟', '일시 정지'],
+  'Reset route and fog': ['ルート・霧をリセット', 'Reset route and fog', '重置路线和雾层', '경로와 안개 초기화'],
+  'route points': ['ルート点', 'route points', '路线点', '경로 지점']
+};
+
 const LanguageContext = createContext(null);
 export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(() => {
@@ -119,7 +131,7 @@ export function LanguageProvider({ children }) {
     try { localStorage.setItem('tekuteku_card_style', style); } catch { /* storage may be unavailable */ }
   }, []);
   const t = useCallback((text, values) => {
-    const translated = language === 'ja' ? text : (dictionary[text]?.[['ja', 'en', 'zh', 'ko'].indexOf(language) - 1] || text);
+    const translated = DEBUG_TRANSLATIONS[text]?.[['ja', 'en', 'zh', 'ko'].indexOf(language)] || (language === 'ja' ? text : (dictionary[text]?.[['ja', 'en', 'zh', 'ko'].indexOf(language) - 1] || text));
     return values ? translated.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? `{${key}}`) : translated;
   }, [language]);
   const value = useMemo(() => ({ language, setLanguage, cardStyle, setCardStyle, t }), [language, setLanguage, cardStyle, setCardStyle, t]);

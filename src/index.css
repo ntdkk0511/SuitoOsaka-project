@@ -103,6 +103,18 @@ button:focus-visible { outline: 3px solid #287f9b; outline-offset: 3px; }
   .bottom-tab-bar { height: 66px; bottom: max(8px, env(safe-area-inset-bottom)); }
 }
 
+/* Cruise mascot sits above the variable-height status/control area. Keep its hitbox clear. */
+.corner-mascot-overlay.is-cruise-mode {
+  bottom: calc(190px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.corner-mascot-overlay.is-cruise-mode .corner-mascot-hitbox {
+  pointer-events: auto;
+}
+@media (max-width: 480px) {
+  .corner-mascot-overlay.is-cruise-mode { bottom: calc(190px + env(safe-area-inset-bottom)); }
+}
+
 .aquatic-header-minimal,
 .integrated-bottom-dock,
 .embedded-story-card,
@@ -1234,6 +1246,11 @@ button[aria-pressed] {
 }
 
 /* Shared watercolor paper wash; backgrounds only, keeping every layout rule intact. */
+@keyframes cruise-caustics-drift {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 192px 96px, -286px 143px; }
+}
+
 :root {
   --watercolor-canvas-color: #ffffff;
   --watercolor-canvas-image:
@@ -1490,6 +1507,10 @@ html, body, #root,
 .cruise-next-copy > span:first-child { padding: 2px 8px; }
 .cruise-status-badge { padding: 2px 7px; }
 .cruise-status-badge b { color: #0b5a7a; }
+.corner-mascot-overlay.is-cruise-mode {
+  bottom: calc(var(--cruise-bar-height, 140px) + 8px);
+  z-index: 1000 !important;
+}
 .cruise-timeline-track {
   overflow: hidden;
   background: repeating-linear-gradient(90deg, rgba(111,194,226,.38) 0 5px, rgba(111,194,226,.08) 5px 9px);

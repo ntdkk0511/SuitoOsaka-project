@@ -1,9 +1,17 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { getLocalizedQuiz, useTranslation } from '../contexts/LanguageContext.jsx';
 
 export default function QuizModal({ currentSpot, isCurrentCleared = false, quizSelected, setQuizSelected, quizFeedback, feedbackCorrect, isSubmitting, onClose, onSubmit }) {
   const { t } = useTranslation();
   const localizedQuiz = getLocalizedQuiz(currentSpot.quiz, t);
+  const shuffledChoices = useMemo(() => {
+    const choices = localizedQuiz.choices.map((text, index) => ({ text, correct: index === localizedQuiz.ans }));
+    for (let index = choices.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [choices[index], choices[swapIndex]] = [choices[swapIndex], choices[index]];
+    }
+    return choices;
+  }, [currentSpot.id, localizedQuiz.q]);
   const quizText = value => {
     const visibleText = isCurrentCleared ? value : [currentSpot.name, currentSpot.englishName].filter(Boolean).reduce((text, name) => text.replaceAll(name, '???'), value);
     return t(visibleText);
@@ -17,9 +25,9 @@ export default function QuizModal({ currentSpot, isCurrentCleared = false, quizS
         <h3>{t('街の記憶クイズ')}</h3>
         <p className="quiz-q">{quizText(localizedQuiz.q)}</p>
         <div className="quiz-choices-vertical">
-          {localizedQuiz.choices.map((choice, idx) => (
-            <button key={idx} disabled={!!quizFeedback || isSubmitting} className={`quiz-choice-btn ${quizSelected === idx ? 'selected' : ''}`} onClick={() => { setQuizSelected(idx); onSubmit(idx); }}>
-              <span className="mission-choice-index">{String(idx + 1).padStart(2, '0')}</span>{quizText(choice)}
+          {shuffledChoices.map((choice, idx) => (
+            <button key={idx} disabled={!!quizFeedback || isSubmitting} className={`quiz-choice-btn ${quizSelected === idx ? 'selected' : ''}`} onClick={() => { setQuizSelected(idx); onSubmit(choice.correct ? localizedQuiz.ans : (localizedQuiz.ans === idx ? (idx + 1) % shuffledChoices.length : localizedQuiz.ans)); }}>
+              <span className="mission-choice-index">{String(idx + 1).padStart(2, '0')}</span>{quizText(choice.text)}
             </button>
           ))}
         </div>

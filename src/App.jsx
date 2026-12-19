@@ -53,7 +53,7 @@ import BuddyShakeModal from './components/BuddyShakeModal';
 import RankRosette from './components/RankRosette';
 import CruiseTimeline from './components/CruiseTimeline';
 import CornerMascotOverlay from './components/CornerMascotOverlay';
-import CruiseDebugPanel from './components/CruiseDebugPanel';
+import CruiseDebugPanel from './components/CruiseRouteDebugPanel';
 import { useTranslation } from './contexts/LanguageContext.jsx';
 
 export const ENABLE_CRUISE_DEBUG_PANEL = true;
@@ -748,27 +748,12 @@ export default function App() {
     : nextCruiseCheckpoint?.id;
 
   const challengeRadius = isCruising ? 150 : 40;
-  const moveCruiseDebug = useCallback((coordinate, append = false) => {
+  const moveCruiseDebug = useCallback(coordinate => {
     if (!coordinate) return;
     enableUserFollowing();
+    // Feed simulated coordinates through the same location state as GPS.
     setTestLocation(coordinate);
-    if (!append) return;
-
-    setCruisedLocations(previous => [...previous, { lng: coordinate[0], lat: coordinate[1], radius: 90 }]);
-    const arrived = CRUISE_ROUTE_CHECKPOINTS.find(point =>
-      (CRUISE_AUTO_CLEAR_CHECKPOINT_IDS.has(point.id) || CRUISE_QUIZ_CHECKPOINT_IDS.has(point.id)) &&
-      getDistanceMeters(coordinate[1], coordinate[0], point.location[1], point.location[0]) <= challengeRadius
-    );
-    if (!arrived) return;
-
-    const spotId = CRUISE_ROUTE_QUIZ_SPOT_IDS[arrived.id];
-    if (CRUISE_AUTO_CLEAR_CHECKPOINT_IDS.has(arrived.id) && spotId) {
-      setVisitedCruiseSpots(previous => previous.includes(arrived.id) ? previous : [...previous, arrived.id]);
-      setCruiseClearedSpots(previous => previous.includes(spotId) ? previous : [...previous, spotId]);
-      fogRadiiRef.current[spotId] = Math.max(Number(fogRadiiRef.current[spotId]) || 0, 80);
-      updateFogPosition();
-    }
-  }, [enableUserFollowing, setCruisedLocations, challengeRadius, updateFogPosition]);
+  }, [enableUserFollowing]);
 
   const resetCruiseDebug = useCallback(() => {
     setTestLocation(null);
@@ -2019,7 +2004,7 @@ export default function App() {
                 )}
               </main>
 
-              {isCruising && <section className="cruise-bottom-panel" aria-live="polite">
+              {isCruising && <section id="cruise-bottom-panel" className="cruise-bottom-panel" aria-live="polite">
                 <div className="cruise-bottom-panel-row">
                 {featuredCruiseSpot ? (
                   <>
@@ -2116,13 +2101,13 @@ export default function App() {
             )}
           </div>
 
-          {ENABLE_CRUISE_DEBUG_PANEL && isCruising && <CruiseDebugPanel spots={CRUISE_DEBUG_SPOTS} routeCoordinates={CRUISE_DEBUG_ROUTE} onJump={coordinate => moveCruiseDebug(coordinate, true)} onAnimate={(coordinate, first) => moveCruiseDebug(coordinate, !first)} onFill={(coordinate, first) => moveCruiseDebug(coordinate, !first)} onReset={resetCruiseDebug} />}
+          {ENABLE_CRUISE_DEBUG_PANEL && isCruising && <CruiseDebugPanel spots={CRUISE_DEBUG_SPOTS} routeCoordinates={CRUISE_DEBUG_ROUTE} onJump={moveCruiseDebug} onAnimate={moveCruiseDebug} onReset={resetCruiseDebug} />}
           {isCruising && showCruiseCamera && <CruiseCameraModal spot={cameraSpotForRender} initialAction={selectedCruiseCameraAction} onClose={closeCruiseCamera} onSave={handleCruiseMemorySave} approachSpot={approachSpotForCamera} onOpenQuiz={openApproachQuiz} onDismissApproach={(id) => setDismissedApproachSpotId(id || approachingSpot?.id || null)} />}
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={closeCruiseGift} />}
 
           {(!showSplash || splashExiting) && !isCruising && <LiquidGlassDock key={!showSplash ? 'dock-ready' : 'dock-init'} activeTab={activeTab} setActiveTab={handleTabChange} />}
 
-          {(!showSplash || splashExiting) && activeTab === 'map' && <CornerMascotOverlay />}
+          {(!showSplash || splashExiting) && activeTab === 'map' && <CornerMascotOverlay isCruiseMode={isCruising} />}
 
           <EncyclopediaModal 
             isOpen={isEncyclopediaOpen} 
