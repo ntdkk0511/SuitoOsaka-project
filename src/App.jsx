@@ -136,6 +136,11 @@ const CRUISE_ROUTE_SOURCE_SPOT_IDS = {
 };
 const CRUISE_SPOTS_DATA = Object.entries(CRUISE_ROUTE_SOURCE_SPOT_IDS).map(([checkpointId, sourceId]) => {
   const source = SPOTS_DATA.find(spot => spot.id === sourceId);
+  const waterBusCardImages = {
+    'route-osaka-castle': '/images/water-bus/osaka-castle_bus.jpeg',
+    'route-hachikenya': '/images/water-bus/hachikenya_bus.jpeg',
+    'route-mint': '/images/water-bus/zouhei-bus.jpeg',
+  };
   const cruiseImages = {
     'route-osaka-castle': 'osaka-castle-pier.webp',
     'route-nakanoshima': 'nakanoshimapark.webp',
@@ -146,6 +151,7 @@ const CRUISE_SPOTS_DATA = Object.entries(CRUISE_ROUTE_SOURCE_SPOT_IDS).map(([che
     ...source,
     id: CRUISE_ROUTE_QUIZ_SPOT_IDS[checkpointId],
     checkpointId,
+    ...(waterBusCardImages[checkpointId] ? { waterBusCardImage: waterBusCardImages[checkpointId] } : {}),
     ...(cruiseImages[checkpointId] ? { ukiyoeImage: `/images/spots-illust/${cruiseImages[checkpointId]}` } : {}),
   };
 }).filter(spot => spot.name && Array.isArray(spot.lngLat));
@@ -186,7 +192,7 @@ const OSAKA_HIRAKATA_BOUNDS = [
 
 // スプラッシュは最短1.5秒演出し、位置確定＋移動後描画完了（または最大6秒）でフェードアウトする。
 const SPLASH_MIN_DURATION_MS = 1500;
-const SPLASH_MAX_DURATION_MS = 6000;
+const SPLASH_MAX_DURATION_MS = 8500;
 const SPLASH_FADE_DURATION_MS = 500;
 
 const SPLASH_PRELOAD_IMAGES = [
@@ -323,6 +329,7 @@ export default function App() {
   const spotPinsReadyRef = useRef(false);
   const mascotReadyRef = useRef(false);
   const latestUserLocationRef = useRef(null);
+  const returnToCruiseLocationRef = useRef(false);
   const splashMinElapsedRef = useRef(false);
   const splashTimedOutRef = useRef(false);
   const splashExitStartedRef = useRef(false);
@@ -558,12 +565,15 @@ export default function App() {
     const check = () => {
       if (splashExitStartedRef.current) return;
       // 1) 最小演出時間 2) 初回位置の確定と移動 3) 移動後の描画完了
-      const positionReady = initialGeolocationResolvedRef.current
+      const positionReady = mapLoadReadyRef.current
+        && mapIdleReadyRef.current
+        && mapReadyRef.current
+        && initialGeolocationResolvedRef.current
         && initialPositionSettledRef.current
         && postMoveIdleRef.current
         && watercolorReadyRef.current
         && spotPinsReadyRef.current;
-      if (splashMinElapsedRef.current && (positionReady || splashTimedOutRef.current)) {
+      if (splashMinElapsedRef.current && ((positionReady && watercolorReadyRef.current) || splashTimedOutRef.current)) {
         beginSplashExit();
       }
     };
@@ -1745,7 +1755,10 @@ export default function App() {
       }
 
       setTimeout(() => {
-        const spotId = currentSpot.id;
+        const rewardSpot = isCruising
+          ? CRUISE_SPOTS_DATA.find(spot => spot.checkpointId === activeCheckpointId) || currentSpot
+          : currentSpot;
+        const spotId = rewardSpot.id;
         const today = new Date();
         const obtainedAt = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
         const isBuddyClear = Boolean(buddy);
@@ -1753,7 +1766,7 @@ export default function App() {
         setPackSpotId(spotId);
         setPackBuddyClear(isBuddyClear);
         fogRadiiRef.current[spotId] = 0;
-        if (mapRef.current) mapRef.current.flyTo({ center: currentSpot.lngLat, zoom: 18, pitch: 0 });
+        if (mapRef.current) mapRef.current.flyTo({ center: rewardSpot.lngLat, zoom: 18, pitch: 0 });
         animateFogReveal(spotId);
         setClearedSpots(prev => Array.from(new Set([...prev, spotId])));
         if (activeCheckpointId) setVisitedCruiseSpots(items => Array.from(new Set([...items, activeCheckpointId])));
@@ -1761,6 +1774,7 @@ export default function App() {
         setQuizSelected(null);
         setQuizFeedback('');
         setIsSubmittingAnswer(false);
+        returnToCruiseLocationRef.current = isCruising;
         setShowCardPack(true);
       }, 1500);
     } else {
@@ -2141,7 +2155,16 @@ export default function App() {
                   catch (error) { console.warn('Card progress save failed', error); }
                 }
               }}
-              onComplete={() => setShowCardPack(false)}
+              onComplete={() => {
+                setShowCardPack(false);
+                if (!returnToCruiseLocationRef.current) return;
+                returnToCruiseLocationRef.current = false;
+                const map = mapRef.current;
+                const latest = latestUserLocationRef.current || userLocation || readStoredUserLocation();
+                const location = mapCoordinate(isWithinOsakaMapBounds(latest) ? latest : null);
+                if (map && location) map.easeTo({ center: location, duration: 1000, essential: true });
+                else if (map && !map.isMoving()) map.easeTo({ center: map.getCenter(), duration: 300, essential: true });
+              }}
             />
           )}
 

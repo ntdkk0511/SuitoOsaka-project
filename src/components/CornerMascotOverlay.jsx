@@ -17,11 +17,11 @@ const FACTS = [
 ];
 
 export default function CornerMascotOverlay() {
-  const { language } = useTranslation();
+  const { language, t } = useTranslation();
   const containerRef = useRef(null);
   const overlayRef = useRef(null);
   const [isTapped, setIsTapped] = useState(false);
-  const [factIndex, setFactIndex] = useState(null);
+  const [factIndex, setFactIndex] = useState('intro');
 
   useEffect(() => {
     if (factIndex === null) return undefined;
@@ -36,7 +36,7 @@ export default function CornerMascotOverlay() {
   const showNextFact = () => {
     setIsTapped(true);
     setFactIndex(current => {
-      if (current === null) return Math.floor(Math.random() * FACTS.length);
+      if (current === null || current === 'intro') return Math.floor(Math.random() * FACTS.length);
       return (current + 1 + Math.floor(Math.random() * (FACTS.length - 1))) % FACTS.length;
     });
   };
@@ -146,7 +146,7 @@ export default function CornerMascotOverlay() {
     >
       {factIndex !== null && <aside className="mascot-fact-bubble" aria-live="polite">
         <span className="mascot-fact-label">{language === 'ja' ? '水都大阪の豆知識' : language === 'zh' ? '水都大阪小知识' : language === 'ko' ? '물의 도시 오사카 이야기' : 'Osaka water city fact'}</span>
-        <p>{FACTS[factIndex][['ja', 'en', 'zh', 'ko'].indexOf(language)]}</p>
+        <p>{factIndex === 'intro' ? t('ぼくをタップすると水都大阪の豆知識を知ることができるよ！') : FACTS[factIndex][['ja', 'en', 'zh', 'ko'].indexOf(language)]}</p>
         <button type="button" className="mascot-fact-close" aria-label={language === 'ja' ? '閉じる' : language === 'zh' ? '关闭' : language === 'ko' ? '닫기' : 'Close'} onClick={() => setFactIndex(null)}>×</button>
       </aside>}
       <button

@@ -851,6 +851,7 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
   const canvasRef = useRef(null), videoRef = useRef(null), registeredRef = useRef(false);
   const urlRef = useRef(''), digestPromiseRef = useRef(null);
   const [busy, setBusy] = useState(false), [url, setUrl] = useState(''), [error, setError] = useState(''), [step, setStep] = useState('present');
+  const [orientation, setOrientation] = useState('portrait');
   const photos = memories.filter(memory => memory.type === 'photo');
   const videos = memories.filter(memory => memory.type === 'video');
   const today = new Date();
@@ -889,12 +890,15 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
     videos.forEach((video, index) => window.setTimeout(() => triggerDownload(video.url, `suito-cruise-video-${index + 1}.${videoExtension(video)}`), index * 250));
   };
   const generate = () => {
-    if (urlRef.current) return Promise.resolve(urlRef.current);
+    if (urlRef.current) { URL.revokeObjectURL(urlRef.current); urlRef.current = ''; setUrl(''); }
     if (digestPromiseRef.current) return digestPromiseRef.current;
     const promise = (async () => {
     setBusy(true); setError('');
     try {
-      const canvas = canvasRef.current, ctx = canvas.getContext('2d'), stream = canvas.captureStream(30);
+      const canvas = canvasRef.current;
+      canvas.width = orientation === 'portrait' ? 720 : 1280;
+      canvas.height = orientation === 'portrait' ? 1280 : 720;
+      const ctx = canvas.getContext('2d'), stream = canvas.captureStream(30);
       const audio = new AudioContext(), dest = audio.createMediaStreamDestination(), osc = audio.createOscillator(); osc.frequency.value = 1; osc.connect(dest); osc.start(); dest.stream.getAudioTracks().forEach(track => stream.addTrack(track));
       const mime = ['video/webm;codecs=vp9,opus', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type));
       const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined), parts = []; rec.ondataavailable = e => e.data.size && parts.push(e.data);
@@ -902,9 +906,9 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
       const wrapText = (text, maxWidth, font, maxLines = 2) => { ctx.font = font; const words = String(text || '').split(/\s+/); const lines = []; let line = ''; for (const word of words) { const next = line ? `${line} ${word}` : word; if (ctx.measureText(next).width > maxWidth && line) { lines.push(line); line = word; } else line = next; } if (line) lines.push(line); return lines.slice(0, maxLines); };
       const watercolor = () => { ctx.fillStyle = '#FCFAF5'; ctx.fillRect(0, 0, canvas.width, canvas.height); for (const [x,y,r,color] of [[150,130,260,'rgba(130,208,248,.24)'],[1100,600,320,'rgba(168,237,224,.24)'],[640,360,220,'rgba(248,220,148,.20)']]) { const g=ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,color); g.addColorStop(1,'rgba(255,255,255,0)'); ctx.fillStyle=g; ctx.fillRect(0,0,canvas.width,canvas.height); } };
       const draw = (title, sub, color = '#1B5E7A') => { watercolor(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const lines = wrapText(title, canvas.width - 120, 'bold 48px sans-serif'); ctx.fillStyle = color; lines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,canvas.height/2-35+(i-(lines.length-1)/2)*58)); ctx.font='26px sans-serif'; wrapText(sub,canvas.width-140,'26px sans-serif',2).forEach((line,i)=>ctx.fillText(line,canvas.width/2,canvas.height/2+65+i*34)); };
-      const frame = async (title, sub, media) => { draw(title, sub); if (media) { const el = document.createElement(media.type === 'photo' ? 'img' : 'video'); el.src = media.url; if (media.type === 'video') { el.muted = true; el.playsInline = true; await new Promise(resolve => { el.onloadeddata = resolve; el.onerror = resolve; setTimeout(resolve, 2000); }); el.play().catch(() => {}); } else await new Promise(resolve => { el.onload = resolve; el.onerror = resolve; setTimeout(resolve, 1500); }); const start = Date.now(); await new Promise(resolve => { const tick = () => { watercolor(); const w = media.type === 'photo' ? el.naturalWidth : el.videoWidth, h = media.type === 'photo' ? el.naturalHeight : el.videoHeight; const box={x:100,y:48,w:canvas.width-200,h:canvas.height-180}; if(w&&h){const scale=Math.min(box.w/w,box.h/h),dw=w*scale,dh=h*scale,x=(canvas.width-dw)/2,y=box.y+(box.h-dh)/2;ctx.shadowColor='rgba(27,94,122,.18)';ctx.shadowBlur=24;ctx.fillStyle='#fff';ctx.fillRect(x-14,y-14,dw+28,dh+42);ctx.shadowBlur=0;ctx.drawImage(el,x,y,dw,dh);} ctx.fillStyle='rgba(252,250,245,.92)';ctx.fillRect(0,canvas.height-122,canvas.width,122);ctx.fillStyle='#1B5E7A';ctx.textAlign='center';ctx.font='bold 30px sans-serif';wrapText(title,canvas.width-100,'bold 30px sans-serif',1).forEach((line,i)=>ctx.fillText(line,canvas.width/2,canvas.height-77+i*34));ctx.font='22px sans-serif';wrapText(sub,canvas.width-100,'22px sans-serif',1).forEach(line=>ctx.fillText(line,canvas.width/2,canvas.height-30)); if(Date.now()-start<Math.max(1800,media.type==='video'?Math.min(el.duration||3,5)*1000:1800))requestAnimationFrame(tick);else resolve();};tick(); }); } else await new Promise(resolve => setTimeout(resolve, 1800)); };
+      const frame = async (title, sub, media) => { draw(title, sub); if (media) { const el = document.createElement(media.type === 'photo' ? 'img' : 'video'); el.src = media.url; if (media.type === 'video') { el.muted = true; el.playsInline = true; await new Promise(resolve => { el.onloadeddata = resolve; el.onerror = resolve; setTimeout(resolve, 2000); }); el.play().catch(() => {}); } else await new Promise(resolve => { el.onload = resolve; el.onerror = resolve; setTimeout(resolve, 1500); }); const start = Date.now(); await new Promise(resolve => { const tick = () => { watercolor(); const w = media.type === 'photo' ? el.naturalWidth : el.videoWidth, h = media.type === 'photo' ? el.naturalHeight : el.videoHeight; const box={x:36,y:36,w:canvas.width-72,h:canvas.height-72}; if(w&&h){const scale=Math.min(box.w/w,box.h/h),dw=w*scale,dh=h*scale,x=(canvas.width-dw)/2,y=(canvas.height-dh)/2;ctx.shadowColor='rgba(27,94,122,.18)';ctx.shadowBlur=24;ctx.fillStyle='rgba(255,255,255,.52)';ctx.fillRect(x-14,y-14,dw+28,dh+28);ctx.shadowBlur=0;ctx.drawImage(el,x,y,dw,dh);} if(Date.now()-start<Math.max(3000,media.type==='video'?Math.min(el.duration||3,30)*1000:3000))requestAnimationFrame(tick);else resolve();};tick(); }); } else await new Promise(resolve => setTimeout(resolve, 1800)); };
       await frame(t('旅の思い出'), t('今回のクルーズの思い出'));
-      if (memories.length) { for (const memory of memories) await frame(t(memory.spot), new Date(memory.capturedAt).toLocaleDateString(localeByLanguage[language] || 'ja-JP'), memory); }
+      if (memories.length) { for (const memory of memories) await frame('', '', memory); }
       else { await new Promise(resolve => { const points = route.map(p => Array.isArray(p) ? p : [p.lng, p.lat]), lngs = points.map(p => p[0]).filter(Number.isFinite), lats = points.map(p => p[1]).filter(Number.isFinite), minX = Math.min(...lngs, 0), maxX = Math.max(...lngs, 1), minY = Math.min(...lats, 0), maxY = Math.max(...lats, 1), start = Date.now(); const tick = () => { draw(t('旅の思い出'), 'Suito Time-Walk'); if (points.length > 1) { ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); const steps = Math.max(1, Math.ceil((points.length - 1) * Math.min((Date.now() - start) / 2200, 1))); for (let i = 0; i <= Math.min(steps, points.length - 1); i++) { const x = 100 + (points[i][0] - minX) / (maxX - minX || 1) * (canvas.width - 200), y = canvas.height - 120 - (points[i][1] - minY) / (maxY - minY || 1) * (canvas.height - 260); if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); } if (Date.now() - start < 2200) requestAnimationFrame(tick); else resolve(); }; tick(); }); }
       await frame(t('水上バス限定'), t('大阪水上バス限定記念カード')); rec.stop(); const blob = await done, resultUrl = URL.createObjectURL(blob); setUrl(resultUrl); urlRef.current = resultUrl; if (videoRef.current) videoRef.current.src = resultUrl; osc.stop(); await audio.close();
       return resultUrl;
@@ -917,16 +921,47 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
   useEffect(() => {
     if (step === 'card' || step === 'media') generate().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, orientation]);
   const downloadDigest = async () => {
     try {
       const href = await generate();
       triggerDownload(href, 'suito-cruise-digest.webm');
     } catch { /* エラーは generate 内で表示済み */ }
   };
-  const saveCard = () => {
+  const saveCard = async () => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 1200;
-    const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 900, 1200);
+    const x = c.getContext('2d');
+    const image = new Image(); image.src = '/images/water-bus/congratulations.jpeg';
+    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
+    const scale = Math.min(900 / image.naturalWidth, 1200 / image.naturalHeight);
+    const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+    x.drawImage(image, (900 - width) / 2, (1200 - height) / 2, width, height);
+    triggerDownload(c.toDataURL('image/png'), 'suito-cruise-card.png');
+  };
+  const shareCard = async () => {
+    const c = document.createElement('canvas'); c.width = 900; c.height = 1200;
+    const x = c.getContext('2d');
+    try {
+      const image = new Image(); image.src = '/images/water-bus/congratulations.jpeg';
+      await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
+      const scale = Math.min(900 / image.naturalWidth, 1200 / image.naturalHeight);
+      const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+      x.drawImage(image, (900 - width) / 2, (1200 - height) / 2, width, height);
+      const blob = await new Promise(resolve => c.toBlob(resolve, 'image/png'));
+      const file = blob && new File([blob], 'suito-cruise-card.png', { type: 'image/png' });
+      const data = { title: t('大阪水上バス乗船記念'), text: t('大阪水上バス乗船記念') };
+      if (file && navigator.share && navigator.canShare?.({ files: [file] })) { await navigator.share({ ...data, files: [file] }); return; }
+      if (navigator.share) { await navigator.share({ ...data, url: window.location.href }); return; }
+      if (blob) { const objectUrl = URL.createObjectURL(blob); triggerDownload(objectUrl, 'suito-cruise-card.png'); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000); }
+      window.alert(t('共有に対応していないため、記念カードを保存しました。保存した画像を共有してください。'));
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+      try { await saveCard(); } catch { /* fall through to guidance */ }
+      window.alert(t('共有に失敗しました。記念カードを保存して共有してください。'));
+    }
+  };
+  /*
+    const g = x.createLinearGradient(0, 0, 900, 1200);
     g.addColorStop(0, '#ffffff'); g.addColorStop(.55, '#E8F6FC'); g.addColorStop(1, '#d6edf9');
     x.fillStyle = g; x.fillRect(0, 0, 900, 1200);
     x.strokeStyle = '#CBE8F5'; x.lineWidth = 16; x.strokeRect(28, 28, 844, 1144);
@@ -941,6 +976,7 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
     x.fillStyle = '#1B5E7A'; x.font = '26px "Noto Sans JP", sans-serif'; x.fillText('大阪の水辺を巡った乗船記念', 450, 920);
     triggerDownload(c.toDataURL('image/png'), 'suito-cruise-card.png');
   };
+  */
   return (
     
     <div role="dialog" aria-modal="true" className="aquatic-modal-overlay" style={{ zIndex: 12000, padding: 12, alignItems: 'center' }}>
@@ -961,23 +997,16 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
         {step === 'card' && (
           <div className="cruise-present-reveal cruise-card-step">
             <article className="cruise-gift-card">
-              <span className="cruise-gift-card-tag">{t('水上バス限定')}</span>
-              <span className="cruise-gift-card-emblem" aria-hidden="true">
-                <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#1B5E7A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 15.5h18l-2.1 4.2H5.1L3 15.5Z" />
-                  <path d="M6.5 15.5V9h11v6.5" />
-                  <path d="M9.5 9V6.2h5V9" />
-                  <path d="M12 3.2v3" />
-                  <path d="M3 19.7c1.6 1 3.2 1 4.8 0 1.6 1 3.2 1 4.8 0 1.6 1 3.2 1 4.8 0 1 0 2 0 2.6-.3" />
-                </svg>
-              </span>
-              <h3>{t('大阪水上バス限定記念カード')}</h3>
-              <p>{t('水都大阪の水辺を巡った記念')}</p>
+              <img src="/images/water-bus/congratulations.jpeg" alt={t('水都クルーズ記念カード')} style={{ display: 'block', width: 'min(100%, 250px)', aspectRatio: '3 / 4', objectFit: 'contain', objectPosition: 'center', margin: '0 auto 8px', borderRadius: 12 }} />
+              <h3>{t('大阪水上バス乗船記念')}</h3>
               <span className="cruise-gift-card-date">{dateLabel}</span>
             </article>
             <div className="cruise-registered-badge" role="status">{t('図鑑に登録されました！')}</div>
             <div className="cruise-card-actions">
-              <button type="button" onClick={saveCard} className="cruise-btn-secondary">{t('限定カードを保存')}</button>
+              <div className="cruise-card-icon-actions">
+                <button type="button" onClick={saveCard} aria-label={t('乗船記念カードを保存')} title={t('乗船記念カードを保存')}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg></button>
+                <button type="button" onClick={shareCard} aria-label={t('乗船記念カードを共有')} title={t('乗船記念カードを共有')}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4" /></svg></button>
+              </div>
               <button type="button" onClick={() => setStep('media')} className="cruise-btn-primary">{t('次へ')} →</button>
             </div>
           </div>
@@ -987,7 +1016,11 @@ export function CruiseGiftModal({ memories, route, onClose, onRegisterCard }) {
             <section className="cruise-media-panel">
               <h3>{t('ダイジェスト動画')}</h3>
               <p className="cruise-media-sub">{t('今回のクルーズの思い出を1本の動画にまとめました')}</p>
-              {url && <video ref={videoRef} src={url} controls playsInline className="cruise-digest-preview" />}
+              <div className="cruise-orientation-toggle" role="group" aria-label={t('動画の向き')}>
+                <button type="button" aria-pressed={orientation === 'portrait'} className={orientation === 'portrait' ? 'active' : ''} onClick={() => setOrientation('portrait')}>{t('縦（9:16）')}</button>
+                <button type="button" aria-pressed={orientation === 'landscape'} className={orientation === 'landscape' ? 'active' : ''} onClick={() => setOrientation('landscape')}>{t('横（16:9）')}</button>
+              </div>
+              {url && <video ref={videoRef} src={url} controls playsInline className={`cruise-digest-preview ${orientation}`} />}
               {busy && !url && <p className="cruise-media-preparing" role="status">{t('ダイジェスト動画を準備しています…')}</p>}
               {error && <p role="alert" className="cruise-media-error">{t(error)}</p>}
               <div className="cruise-media-actions">
