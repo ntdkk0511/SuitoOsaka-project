@@ -55,8 +55,7 @@ import CruiseTimeline from './components/CruiseTimeline';
 import CornerMascotOverlay from './components/CornerMascotOverlay';
 import CruiseDebugPanel from './components/CruiseRouteDebugPanel';
 import { useTranslation } from './contexts/LanguageContext.jsx';
-
-export const ENABLE_CRUISE_DEBUG_PANEL = true;
+import { SHOW_CRUISE_DEBUG_PANEL, SHOW_DISTANCE_LIMIT_TOGGLE } from './config/debugFlags';
 
 mapboxgl.setAccessToken(import.meta.env.VITE_MAPBOX_TOKEN);
 
@@ -343,7 +342,7 @@ export default function App() {
   const answerLockRef = useRef(false);
   const [feedbackCorrect, setFeedbackCorrect] = useState(false);
   const [dockDismissed, setDockDismissed] = useState(false);
-  const [distanceLimitEnabled, setDistanceLimitEnabled] = useState(true);
+  const [distanceLimitEnabled, setDistanceLimitEnabled] = useState(SHOW_DISTANCE_LIMIT_TOGGLE ? true : true);
   const [packSpotId, setPackSpotId] = useState(null);
   const [packBuddyClear, setPackBuddyClear] = useState(false);
   const [showCardPack, setShowCardPack] = useState(false);
@@ -1953,7 +1952,7 @@ export default function App() {
                 </button>}
               </div>
 
-              {!isCruising && <button
+              {SHOW_DISTANCE_LIMIT_TOGGLE && !isCruising && <button
                 type="button"
                 aria-pressed={!distanceLimitEnabled}
                 onClick={toggleTestMode}
@@ -2019,7 +2018,12 @@ export default function App() {
                   <>
                     <div className="cruise-next-copy">
                       <span>{t('航行中')}</span>
-                      <strong>{nextCruiseCheckpoint ? <>{t('次の注目スポット')}: {t(nextCruiseCheckpoint.name)}</> : t('全チェックポイントを通過しました')}</strong>
+                      {nextCruiseCheckpoint ? (
+                        <>
+                          <span className="cruise-next-label">{t('次の注目スポット')}</span>
+                          <strong>{t(nextCruiseCheckpoint.name)}</strong>
+                        </>
+                      ) : <strong>{t('全チェックポイントを通過しました')}</strong>}
                       <small>{nextCruiseCheckpoint ? <>{t('あと')} {Math.round(nextCruiseCheckpoint.distance).toLocaleString()} {t('m')}</> : t('下船してクルーズを完了できます')}</small>
                       <WaterBusCruiseEffect isActive speed={currentSpeed} startedAt={cruiseStartedAt} memoryCount={cruiseMemories.length} onEndCruise={finishCruise} compact />
                     </div>
@@ -2101,7 +2105,7 @@ export default function App() {
             )}
           </div>
 
-          {ENABLE_CRUISE_DEBUG_PANEL && isCruising && <CruiseDebugPanel spots={CRUISE_DEBUG_SPOTS} routeCoordinates={CRUISE_DEBUG_ROUTE} onJump={moveCruiseDebug} onAnimate={moveCruiseDebug} onReset={resetCruiseDebug} />}
+          {SHOW_CRUISE_DEBUG_PANEL && isCruising && <CruiseDebugPanel spots={CRUISE_DEBUG_SPOTS} routeCoordinates={CRUISE_DEBUG_ROUTE} onJump={moveCruiseDebug} onAnimate={moveCruiseDebug} onReset={resetCruiseDebug} />}
           {isCruising && showCruiseCamera && <CruiseCameraModal spot={cameraSpotForRender} initialAction={selectedCruiseCameraAction} onClose={closeCruiseCamera} onSave={handleCruiseMemorySave} approachSpot={approachSpotForCamera} onOpenQuiz={openApproachQuiz} onDismissApproach={(id) => setDismissedApproachSpotId(id || approachingSpot?.id || null)} />}
           {showCruiseGift && <CruiseGiftModal memories={cruiseMemories} route={cruisedLocations} onRegisterCard={()=>{const today=new Date(),date=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;setObtainedCards(previous=>({...previous,'suito-cruise-card':previous['suito-cruise-card']||{obtainedAt:date,isBuddyClear:false}}));}} onClose={closeCruiseGift} />}
 

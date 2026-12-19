@@ -27,17 +27,34 @@ const BUDDY_STATE_COLORS = {
   3: 'rgba(88, 194, 154, 0.50)'
 };
 
-const renderedWaterStatus = (map, lngLat) => {
-  if (!map?.isStyleLoaded?.()) return 'unknown';
-  try {
-    const features = map.queryRenderedFeatures(map.project(lngLat));
-    for (const feature of features) {
-      const id = String(feature.layer?.id || '').toLowerCase();
-      if (id.includes('bridge') || id.includes('road')) return 'walkable';
-      if (id.includes('water')) return 'water';
-    }
-    return 'land';
-  } catch { return 'unknown'; }
+const pointInRing = (point, ring) => {
+  if (!Array.isArray(ring) || ring.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if (!Array.isArray(a) || !Array.isArray(b)) continue;
+    const crosses = ((a[1] > point[1]) !== (b[1] > point[1]))
+      && point[0] < ((b[0] - a[0]) * (point[1] - a[1])) / ((b[1] - a[1]) || Number.EPSILON) + a[0];
+    if (crosses) inside = !inside;
+  }
+  return inside;
+};
+
+const pointInWaterGeometry = (point, geometry) => {
+  if (geometry?.type === 'Polygon') {
+    const [outer, ...holes] = geometry.coordinates || [];
+    return pointInRing(point, outer) && !holes.some(ring => pointInRing(point, ring));
+  }
+  if (geometry?.type === 'MultiPolygon') return (geometry.coordinates || []).some(polygon => {
+    const [outer, ...holes] = polygon || [];
+    return pointInRing(point, outer) && !holes.some(ring => pointInRing(point, ring));
+  });
+  return false;
+};
+
+const renderedWaterStatus = (lngLat, waterGeometries) => {
+  if (!Array.isArray(lngLat) || !Array.isArray(waterGeometries)) return 'unknown';
+  return waterGeometries.some(geometry => pointInWaterGeometry(lngLat, geometry)) ? 'water' : 'land';
 };
 
 const EARTH_CIRCUMFERENCE_METERS = 40075016.686;
@@ -210,14 +227,8 @@ const ensureSizedCanvas = (ref, width, height) => {
   return canvas;
 };
 
-const drawWaterPolygons = (ctx, map) => {
-  if (!ctx || !map?.isStyleLoaded?.()) return;
-  const waterLayers = (map.getStyle()?.layers || [])
-    .filter(layer => layer.type === 'fill' && (layer.id === 'water' || layer.id.endsWith('-water')))
-    .map(layer => layer.id);
-  if (!waterLayers.length) return;
-  let features = [];
-  try { features = map.queryRenderedFeatures({ layers: waterLayers }); } catch { return; }
+const drawWaterPolygons = (ctx, map, features = []) => {
+  if (!ctx) return;
   const path = (ring) => {
     if (!Array.isArray(ring) || ring.length < 3) return;
     ring.forEach((coordinate, index) => {
@@ -228,7 +239,7 @@ const drawWaterPolygons = (ctx, map) => {
     ctx.closePath();
   };
   features.forEach(feature => {
-    const geometry = feature.geometry;
+    const geometry = feature.geometry || feature;
     if (geometry?.type === 'Polygon') {
       ctx.beginPath(); geometry.coordinates.forEach(path); ctx.fill('evenodd');
     } else if (geometry?.type === 'MultiPolygon') {
@@ -237,17 +248,9 @@ const drawWaterPolygons = (ctx, map) => {
   });
 };
 
-const drawPencilLinework = (ctx, map) => {
-  if (!ctx || !map?.isStyleLoaded?.()) return;
+const drawPencilLinework = (ctx, map, features = []) => {
+  if (!ctx) return;
   const showBuildingDetails = map.getZoom() >= 16.2;
-  const lineworkLayers = (map.getStyle()?.layers || [])
-    .filter(layer => ['line', 'fill'].includes(layer.type)
-      && /(building|road|bridge|waterway)/i.test(layer.id)
-      && (showBuildingDetails || !/building/i.test(layer.id)))
-    .map(layer => layer.id);
-  if (!lineworkLayers.length) return;
-  let features = [];
-  try { features = map.queryRenderedFeatures({ layers: lineworkLayers }); } catch { return; }
   ctx.save();
   ctx.globalAlpha = 0.22;
   ctx.strokeStyle = '#55585A';
@@ -316,6 +319,9 @@ export function useFogOverlay({
   const glowBlurRef = useRef(null);
   const glowEdgeRef = useRef(null);
   const initialDrawReportedRef = useRef(false);
+  const isInteractingRef = useRef(false);
+  const featureCacheRef = useRef({ water: [], lines: [] });
+  const needsQueryRef = useRef(true);
 
   const scheduleDraw = useCallback((force = false) => {
     if (force) lastViewRef.current = null;
@@ -327,17 +333,38 @@ export function useFogOverlay({
       drawRef.current?.();
     });
   }, []);
+  const finishCameraGesture = useCallback(() => {
+    scheduleDraw(true);
+  }, [scheduleDraw]);
+
 
   const updateFogPosition = useCallback(() => {
     scheduleDraw(true);
   }, [scheduleDraw]);
 
-  const scheduleMapDraw = useCallback(() => scheduleDraw(), [scheduleDraw]);
   const scheduleMapDrawForced = useCallback(() => scheduleDraw(true), [scheduleDraw]);
+
+  const refreshFeatureCache = useCallback(map => {
+    if (isInteractingRef.current || !map?.isStyleLoaded?.()) return;
+    const layers = map.getStyle()?.layers || [];
+    const waterLayers = layers.filter(layer => layer.type === 'fill' && (layer.id === 'water' || layer.id.endsWith('-water'))).map(layer => layer.id);
+    const zoom = map.getZoom();
+    const lineLayers = layers.filter(layer => ['line', 'fill'].includes(layer.type)
+      && /(building|road|bridge|waterway)/i.test(layer.id)
+      && (zoom >= 16.2 || !/building/i.test(layer.id))).map(layer => layer.id);
+    try {
+      featureCacheRef.current = {
+        water: waterLayers.length ? map.queryRenderedFeatures({ layers: waterLayers }).map(({ geometry }) => geometry).filter(Boolean) : [],
+        lines: lineLayers.length ? map.queryRenderedFeatures({ layers: lineLayers }).map(({ layer, geometry }) => ({ layerId: layer?.id || '', geometry })).filter(item => item.geometry) : []
+      };
+      needsQueryRef.current = false;
+    } catch { needsQueryRef.current = true; }
+  }, []);
 
   const renderFog = useCallback(() => {
     if (!mapRef.current || !fogOverlayRef.current) return;
     const map = mapRef.current;
+    if (!isInteractingRef.current && (needsQueryRef.current || (!featureCacheRef.current.water.length && !featureCacheRef.current.lines.length))) refreshFeatureCache(map);
     const overlay = fogOverlayRef.current;
 
     // Keep the overlay transparent and positioned over the map during rendering.
@@ -425,7 +452,11 @@ export function useFogOverlay({
     if (!ctx) return;
 
     const center = map.getCenter();
-    const view = { x: center.lng, y: center.lat, zoom: map.getZoom(), width, height };
+    const view = {
+      x: center.lng, y: center.lat, zoom: map.getZoom(),
+      bearing: map.getBearing?.() || 0, pitch: map.getPitch?.() || 0,
+      width, height
+    };
     const previousView = lastViewRef.current;
     if (previousView && view.zoom === previousView.zoom
       && view.x === previousView.x
@@ -446,7 +477,7 @@ export function useFogOverlay({
     const officialSpotIds = new Set(activeSpotData.map(spot => spot.id));
     const clearedIds = new Set((Array.isArray(clearedSpots) ? clearedSpots : []).filter(id => typeof id === 'string' && officialSpotIds.has(id)));
     const isWalkingWater = lngLat => {
-      const status = renderedWaterStatus(map, lngLat);
+      const status = renderedWaterStatus(lngLat, featureCacheRef.current.water);
       return status === 'water' || (status === 'unknown' && isNearOsakaRiver(lngLat, 32));
     };
 
@@ -497,7 +528,7 @@ export function useFogOverlay({
       waterCtx.clearRect(0, 0, pixelWidth, pixelHeight);
       waterCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       waterCtx.fillStyle = '#fff';
-      drawWaterPolygons(waterCtx, map);
+      drawWaterPolygons(waterCtx, map, featureCacheRef.current.water);
       if (isCruising && cruiseRevealCtx) {
         cruiseRevealCtx.setTransform(1, 0, 0, 1, 0, 0);
         cruiseRevealCtx.globalCompositeOperation = 'destination-in';
@@ -535,7 +566,7 @@ export function useFogOverlay({
     ctx.fillStyle = 'rgba(252, 250, 245, 0.98)';
     ctx.fillRect(0, 0, pixelWidth, pixelHeight);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawPencilLinework(ctx, map);
+    drawPencilLinework(ctx, map, featureCacheRef.current.lines.map(item => ({ geometry: item.geometry, layer: { id: item.layerId } })));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'destination-out';
     ctx.drawImage(revealCanvas, 0, 0);
@@ -642,13 +673,13 @@ export function useFogOverlay({
     let attachFrame = null;
     let cancelled = false;
     let attachedMap = null;
-    const throttledEvents = isCruising ? [] : ['render', 'move'];
-    // During a cruise camera animation, keep the existing masks on screen and
-    // rebuild them only after the camera settles (MapLibre's idle event).
-    const forcedEvents = isCruising
-      ? ['resize', 'moveend', 'pitchend', 'rotateend']
-      : ['resize', 'moveend', 'zoomend', 'pitchend', 'rotateend'];
+    const gestureStartEvents = ['movestart', 'zoomstart', 'rotatestart', 'pitchstart'];
+    const gestureEvents = ['move', 'zoom', 'rotate', 'pitch'];
+    const forcedEvents = ['resize'];
+    const gestureEndEvents = ['moveend', 'zoomend', 'pitchend', 'rotateend'];
+    const onGestureStart = () => { isInteractingRef.current = true; };
     const onReady = () => scheduleMapDrawForced();
+    const onIdle = () => scheduleDraw();
     const attachToMap = () => {
       if (cancelled) return;
       if (!mapRef.current) {
@@ -659,10 +690,12 @@ export function useFogOverlay({
     attachedMap = map;
 
     drawRef.current = renderFog;
-    throttledEvents.forEach(event => map.on(event, scheduleMapDraw));
+    gestureStartEvents.forEach(event => map.on(event, onGestureStart));
+    gestureEvents.forEach(event => map.on(event, scheduleDraw));
     forcedEvents.forEach(event => map.on(event, scheduleMapDrawForced));
+    gestureEndEvents.forEach(event => map.on(event, finishCameraGesture));
     map.on('load', onReady);
-    map.on('idle', onReady);
+    map.on('idle', onIdle);
     scheduleDraw(true);
     if (map.loaded?.()) scheduleMapDrawForced();
 
@@ -674,17 +707,19 @@ export function useFogOverlay({
       if (attachFrame !== null) cancelAnimationFrame(attachFrame);
       const map = attachedMap;
       if (!map) return;
-      throttledEvents.forEach(event => map.off(event, scheduleMapDraw));
+      gestureEvents.forEach(event => map.off(event, scheduleDraw));
       forcedEvents.forEach(event => map.off(event, scheduleMapDrawForced));
+    gestureEndEvents.forEach(event => map.off(event, finishCameraGesture));
+      gestureStartEvents.forEach(event => map.off(event, onGestureStart));
       map.off('load', onReady);
-      map.off('idle', onReady);
+      map.off('idle', onIdle);
       resizeObserverRef.current?.disconnect();
       resizeObserverRef.current = null;
       drawRef.current = null;
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     };
-  }, [renderFog, scheduleDraw, scheduleMapDraw, scheduleMapDrawForced, mapRef]);
+  }, [renderFog, scheduleDraw, scheduleMapDrawForced, mapRef, finishCameraGesture]);
 
   useEffect(() => {
     if (isActive) scheduleDraw(true);
