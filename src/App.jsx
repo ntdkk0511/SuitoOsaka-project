@@ -186,8 +186,8 @@ const CRUISE_ROUTE_ID_BY_QUIZ_SPOT = Object.fromEntries(
 
 // 大阪市から枚方市までをカバーする表示領域を設定
 const OSAKA_HIRAKATA_BOUNDS = [
-  [135.38, 34.48], // 堺市南西部
-  [135.82, 34.89]  // 枚方市・京都市東部
+  [135.30, 34.48], // 堺市南西部
+  [135.78, 34.80]  // 枚方市・京都市東部
 ];
 
 // スプラッシュは最短1.5秒演出し、位置確定＋移動後描画完了（または最大6秒）でフェードアウトする。
@@ -1208,7 +1208,7 @@ export default function App() {
       // ズーム範囲と移動範囲を設定し、地図を表示領域内に保つ
       minZoom: 10.5,
       maxBounds: OSAKA_HIRAKATA_BOUNDS,
-      pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
+      pixelRatio: window.devicePixelRatio || 1
     });
 
     if (fogOverlayRef.current && mapRef.current.getCanvasContainer()) {

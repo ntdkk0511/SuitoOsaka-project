@@ -281,7 +281,6 @@ export function useFogOverlay({
   const composeCanvasRef = useRef(null);
   const buddyCanvasesRef = useRef([]);
   const frameRef = useRef(null);
-  const drawTimerRef = useRef(null);
   const drawRef = useRef(null);
   const lastViewRef = useRef(null);
   const resizeObserverRef = useRef(null);
@@ -293,16 +292,13 @@ export function useFogOverlay({
 
   const scheduleDraw = useCallback((force = false) => {
     if (force) lastViewRef.current = null;
-    if (frameRef.current !== null || drawTimerRef.current !== null) return;
-    // MapLibre can emit render/move continuously. Limit expensive canvas
-    // compositing to 30 fps; the latest camera state is read when it runs.
-    drawTimerRef.current = window.setTimeout(() => {
-      drawTimerRef.current = null;
-      frameRef.current = requestAnimationFrame(() => {
-        frameRef.current = null;
-        drawRef.current?.();
-      });
-    }, 33);
+    if (frameRef.current !== null) return;
+    // Read the latest camera and draw once in the next paint frame. This keeps
+    // the overlay in lockstep with map movement without a timer-induced lag.
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      drawRef.current?.();
+    });
   }, []);
 
   const updateFogPosition = useCallback(() => {
@@ -368,7 +364,7 @@ export function useFogOverlay({
 
     if (!(width > 0 && height > 0)) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const dpr = window.devicePixelRatio || 1;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     const pixelWidth = Math.round(width * dpr);
@@ -632,8 +628,6 @@ export function useFogOverlay({
       resizeObserverRef.current = null;
       drawRef.current = null;
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-      if (drawTimerRef.current !== null) window.clearTimeout(drawTimerRef.current);
-      drawTimerRef.current = null;
       frameRef.current = null;
     };
   }, [renderFog, scheduleDraw, scheduleMapDraw, scheduleMapDrawForced, mapRef]);
