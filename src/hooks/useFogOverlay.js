@@ -353,11 +353,15 @@ export function useFogOverlay({
       && /(building|road|bridge|waterway)/i.test(layer.id)
       && (zoom >= 16.2 || !/building/i.test(layer.id))).map(layer => layer.id);
     try {
-      featureCacheRef.current = {
+      const nextCache = {
         water: waterLayers.length ? map.queryRenderedFeatures({ layers: waterLayers }).map(({ geometry }) => geometry).filter(Boolean) : [],
         lines: lineLayers.length ? map.queryRenderedFeatures({ layers: lineLayers }).map(({ layer, geometry }) => ({ layerId: layer?.id || '', geometry })).filter(item => item.geometry) : []
       };
-      needsQueryRef.current = false;
+      featureCacheRef.current = nextCache;
+      // An empty query before vector tiles arrive is not a valid cache. Keep
+      // querying until the map has rendered features (or there are no eligible layers).
+      needsQueryRef.current = (lineLayers.length > 0 && nextCache.lines.length === 0)
+        || (waterLayers.length > 0 && nextCache.water.length === 0);
     } catch { needsQueryRef.current = true; }
   }, []);
 
@@ -679,7 +683,17 @@ export function useFogOverlay({
     const gestureEndEvents = ['moveend', 'zoomend', 'pitchend', 'rotateend'];
     const onGestureStart = () => { isInteractingRef.current = true; };
     const onReady = () => scheduleMapDrawForced();
-    const onIdle = () => scheduleDraw();
+    const onIdle = () => {
+      isInteractingRef.current = false;
+      needsQueryRef.current = true;
+      scheduleDraw(true);
+    };
+    const onSourceData = event => {
+      if (event?.isSourceLoaded) {
+        needsQueryRef.current = true;
+        scheduleDraw(true);
+      }
+    };
     const attachToMap = () => {
       if (cancelled) return;
       if (!mapRef.current) {
@@ -696,6 +710,7 @@ export function useFogOverlay({
     gestureEndEvents.forEach(event => map.on(event, finishCameraGesture));
     map.on('load', onReady);
     map.on('idle', onIdle);
+    map.on('sourcedata', onSourceData);
     scheduleDraw(true);
     if (map.loaded?.()) scheduleMapDrawForced();
 
@@ -713,6 +728,7 @@ export function useFogOverlay({
       gestureStartEvents.forEach(event => map.off(event, onGestureStart));
       map.off('load', onReady);
       map.off('idle', onIdle);
+      map.off('sourcedata', onSourceData);
       resizeObserverRef.current?.disconnect();
       resizeObserverRef.current = null;
       drawRef.current = null;

@@ -49,6 +49,9 @@ import WaterBusQRModal from './components/WaterBusQRModal';
 import { CruiseCameraModal, CruiseGiftModal, CRUISE_SPOTS } from './components/CruiseExperience';
 import { getDistanceMeters } from './utils/waterRoute';
 import CardPackModal from './components/CardPackModal';
+import ZoheikyokuSurvey from './components/ZoheikyokuSurvey';
+import { ENABLE_ZOHEIKYOKU_SURVEY } from './config/debugFlags';
+import { SURVEY_DONE_KEY, SURVEY_SESSION_KEY } from './utils/surveyStorage';
 import BuddyShakeModal from './components/BuddyShakeModal';
 import RankRosette from './components/RankRosette';
 import CruiseTimeline from './components/CruiseTimeline';
@@ -346,6 +349,7 @@ export default function App() {
   const [packSpotId, setPackSpotId] = useState(null);
   const [packBuddyClear, setPackBuddyClear] = useState(false);
   const [showCardPack, setShowCardPack] = useState(false);
+  const [showZoheikyokuSurvey, setShowZoheikyokuSurvey] = useState(false);
   const [showAR, setShowAR] = useState(false);
   const [isEncyclopediaOpen, setIsEncyclopediaOpen] = useState(false);
   const [quizSelected, setQuizSelected] = useState(null);
@@ -2147,6 +2151,14 @@ export default function App() {
               }}
               onComplete={() => {
                 setShowCardPack(false);
+                // tekuteku_zoheikyoku_survey_shown_session prevents duplicate prompts this boarding session;
+                // tekuteku_zoheikyoku_survey_done prevents showing again after a submitted response.
+                const shouldShowSurvey = ENABLE_ZOHEIKYOKU_SURVEY && isCruising && packSpotId === 'cruise-zouheikyoku'
+                  && !localStorage.getItem(SURVEY_DONE_KEY) && !sessionStorage.getItem(SURVEY_SESSION_KEY);
+                if (shouldShowSurvey) {
+                  sessionStorage.setItem(SURVEY_SESSION_KEY, 'true');
+                  window.setTimeout(() => setShowZoheikyokuSurvey(true), 250);
+                }
                 if (!returnToCruiseLocationRef.current) return;
                 returnToCruiseLocationRef.current = false;
                 const map = mapRef.current;
@@ -2157,6 +2169,8 @@ export default function App() {
               }}
             />
           )}
+
+          {ENABLE_ZOHEIKYOKU_SURVEY && showZoheikyokuSurvey && <ZoheikyokuSurvey language={language} onClose={() => setShowZoheikyokuSurvey(false)} />}
 
           <CouponUseModal
             isOpen={!!selectedCoupon}

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { QUIZ_TRANSLATIONS } from '../data/quizTranslations.js';
 
 export const LANGUAGES = [
   { code: 'ja', name: '日本語' },
@@ -143,10 +144,17 @@ export function useTranslation() {
   return context;
 }
 
-export function getLocalizedQuiz(quiz, translate) {
+export function getLocalizedQuiz(quiz, translate, language, spotId) {
   if (!quiz) return quiz;
   const t = typeof translate === 'function' ? translate : value => value;
-  return { ...quiz, q: t(quiz.q), choices: (quiz.choices || []).map(t), explanation: t(quiz.explanation || '') };
+  // Quiz data is explicitly localized by stable spot id; legacy dictionary lookup
+  // remains available for any older quiz records without a locale bundle.
+  const localized = QUIZ_TRANSLATIONS[spotId]?.[language];
+  const fallback = QUIZ_TRANSLATIONS[spotId]?.ja;
+  const q = localized?.q || fallback?.q || quiz.q;
+  const choices = localized?.choices?.length === quiz.choices?.length ? localized.choices : fallback?.choices || quiz.choices || [];
+  const explanation = localized?.explanation ?? fallback?.explanation ?? quiz.explanation ?? '';
+  return { ...quiz, q, choices, explanation };
 }
 
 export function getLocalizedSpot(spot, translate) {
