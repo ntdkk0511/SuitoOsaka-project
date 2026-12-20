@@ -291,6 +291,7 @@ export default function App() {
   // 水上バスの状態
   const [isFollowingUser, setIsFollowingUser] = useState(true);
   const isFollowingUserRef = useRef(true);
+  const lastCruiseFollowRef = useRef({ center: null, time: 0 });
   const [currentSpeed, setCurrentSpeed] = useState(0);
   const [showWaterBusQR, setShowWaterBusQR] = useState(false);
   const [cruiseStartedAt,setCruiseStartedAt]=useState(() => Number(localStorage.getItem('tw_cruise_started_at')) || null);
@@ -533,9 +534,19 @@ export default function App() {
     const map = mapRef.current;
     const center = mapCoordinate(userLocation);
     if (!map || !center || !isFollowingUserRef.current || !mapReady) return;
+    const now = Date.now();
+    if (isCruising) {
+      const previous = lastCruiseFollowRef.current;
+      const movedMeters = previous.center ? map.getCenter().distanceTo(center) : Infinity;
+      if (movedMeters < 8 && now - previous.time < 1000) return;
+      lastCruiseFollowRef.current = { center, time: now };
+      if (map.getCenter().distanceTo(center) < 0.5) return;
+      map.easeTo({ center, duration: 700, essential: true });
+      return;
+    }
     if (map.getCenter().distanceTo(center) < 0.5) return;
     map.easeTo({ center, duration: 500, essential: true });
-  }, [userLocation, mapReady]);
+  }, [userLocation, mapReady, isCruising]);
 
   useEffect(() => {
     initialGeolocationResolvedRef.current = initialGeolocationResolved;
