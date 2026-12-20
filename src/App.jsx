@@ -50,7 +50,7 @@ import { CruiseCameraModal, CruiseGiftModal, CRUISE_SPOTS } from './components/C
 import { getDistanceMeters } from './utils/waterRoute';
 import CardPackModal from './components/CardPackModal';
 import ZoheikyokuSurvey from './components/ZoheikyokuSurvey';
-import { ENABLE_ZOHEIKYOKU_SURVEY } from './config/debugFlags';
+import { ENABLE_COUPON_FEATURE, ENABLE_ZOHEIKYOKU_SURVEY } from './config/debugFlags';
 import { SURVEY_DONE_KEY, SURVEY_SESSION_KEY } from './utils/surveyStorage';
 import BuddyShakeModal from './components/BuddyShakeModal';
 import RankRosette from './components/RankRosette';
@@ -2059,7 +2059,8 @@ export default function App() {
 
             {/* 特典・クーポンタブ */}
             {activeTab === 'rewards' && (
-              <div className="rewards-page page-watercolor">
+              <div className="rewards-page-shell">
+              <div className="rewards-page page-watercolor" inert={isRegisteredUser && !ENABLE_COUPON_FEATURE}>
                 <style>{`.rewards-page{max-width:520px;margin:0 auto;padding:20px 16px 28px}.rewards-page h2{letter-spacing:.02em}.rewards-page h3{margin:2px 0 0}.rewards-page .points-card{border:1px solid #ffffff80;background:radial-gradient(circle at 88% 12%,#ffffff55 0 2%,transparent 2.5% 100%),linear-gradient(135deg,rgba(2,132,199,.96),rgba(14,165,233,.93) 58%,rgba(125,211,252,.96));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 18px 40px rgba(2,132,199,.24),inset 0 1px 0 #ffffff80}.rewards-page .coupon-ticket{background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(240,249,255,.68));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.94);box-shadow:0 10px 26px rgba(3,105,161,.12),inset 0 1px 0 #fff;transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s}.rewards-page .coupon-ticket:hover{transform:translateY(-2px);box-shadow:0 15px 30px rgba(3,105,161,.17),inset 0 1px 0 #fff}.rewards-page .coupon-ticket button{box-shadow:0 5px 14px rgba(2,132,199,.25)}.rewards-page h2{color:#075985;margin:0 0 16px;font-size:22px}.points-card{position:relative;overflow:hidden;padding:22px;border-radius:23px;background:linear-gradient(135deg,#0284c7,#0ea5e9 58%,#7dd3fc);color:#fff;box-shadow:0 16px 30px #0284c733;margin-bottom:22px}.points-card:after{content:'';position:absolute;width:170px;height:170px;border-radius:50%;right:-48px;top:-70px;background:#ffffff25}.points-card *{color:#fff!important}.coupon-ticket{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;background:linear-gradient(120deg,#fff,#f0f9ff);border:1px solid #bae6fd;border-radius:17px;box-shadow:0 7px 18px #0369a115}.coupon-ticket:before,.coupon-ticket:after{content:'';position:absolute;top:50%;width:18px;height:18px;background:#e0f2fe;border:1px solid #bae6fd;border-radius:50%;transform:translateY(-50%)}.coupon-ticket:before{left:-10px}.coupon-ticket:after{right:-10px}.coupon-ticket button{transition:transform .18s,background .18s}.coupon-ticket button:hover{background:#0369a1!important;transform:translateY(-1px)}.coupon-ticket button:active{transform:scale(.96)}`}</style>
                 <h2>{t('特典・クーポン')}</h2>
                 {!isRegisteredUser ? <section className="unregistered-card" style={{ margin: '18px 0', padding: 24, borderRadius: 20, background: 'linear-gradient(145deg,#fff,#effaff)', border: '1px solid #bae6fd', textAlign: 'center', color: '#0c4a6e' }}>
@@ -2074,6 +2075,17 @@ export default function App() {
                   {COUPONS_DATA.some(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()) && <button type="button" onClick={() => setShowCouponHistory(true)} style={{alignSelf:'flex-start',border:'1px solid #7dd3fc',borderRadius:12,padding:'11px 14px',background:'#fff',color:'#075985',fontWeight:700,cursor:'pointer'}}>{t('使用中のクーポンを再表示')}</button>}
                 </div>
                 </>}
+              </div>
+              {isRegisteredUser && !ENABLE_COUPON_FEATURE && (
+                <div className="coupon-unavailable-overlay" role="status" aria-live="polite">
+                  {({
+                    ja: '現在開発中のため使えません',
+                    en: 'Currently under development and unavailable',
+                    zh: '目前正在开发中，暂无法使用',
+                    ko: '현재 개발 중으로 이용할 수 없습니다',
+                  })[language] || '現在開発中のため使えません'}
+                </div>
+              )}
               </div>
             )}
             {/* ランキングタブ */}
@@ -2173,12 +2185,12 @@ export default function App() {
           {ENABLE_ZOHEIKYOKU_SURVEY && showZoheikyokuSurvey && <ZoheikyokuSurvey language={language} onClose={() => setShowZoheikyokuSurvey(false)} />}
 
           <CouponUseModal
-            isOpen={!!selectedCoupon}
+            isOpen={ENABLE_COUPON_FEATURE && !!selectedCoupon}
             onClose={() => setSelectedCoupon(null)}
             coupon={selectedCoupon}
           />
 
-          {pendingCoupon && <div role="dialog" aria-modal="true" aria-labelledby="coupon-confirm-title" style={{position:'fixed',inset:0,zIndex:12000,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'white',padding:24,borderRadius:20,maxWidth:360,width:'100%',boxSizing:'border-box',textAlign:'center',boxShadow:'0 18px 48px #082f4940'}}><h3 id="coupon-confirm-title">{t('このクーポンを使用しますか？')}<br/>{t(pendingCoupon.title)}</h3><p>{t('クーポン消費案内', { price: pendingCoupon.price, balance: userPoints })}</p><div style={{display:'flex',gap:10,marginTop:20}}><button style={{flex:1,minHeight:48,padding:'12px 14px',border:0,borderRadius:12,background:'#0284c7',color:'#fff',fontSize:15,fontWeight:800,cursor:'pointer',boxShadow:'0 4px 12px #0284c744'}} onClick={()=>{if(userPoints < pendingCoupon.price)return;const now=Date.now();localStorage.setItem(`tw_coupon_used_${pendingCoupon.id}`,String(now+5*60*1000));localStorage.setItem(`tw_coupon_used_at_${pendingCoupon.id}`,new Date(now).toISOString());setUserPoints(points=>points-pendingCoupon.price);setSelectedCoupon(pendingCoupon);setPendingCoupon(null);}}>{t('確認して使う')}</button><button style={{flex:1,minHeight:48,padding:'12px 14px',border:'1px solid #94a3b8',borderRadius:12,background:'#fff',color:'#334155',fontSize:15,fontWeight:700,cursor:'pointer'}} onClick={()=>setPendingCoupon(null)}>{t('キャンセル')}</button></div></div></div>}
+          {ENABLE_COUPON_FEATURE && pendingCoupon && <div role="dialog" aria-modal="true" aria-labelledby="coupon-confirm-title" style={{position:'fixed',inset:0,zIndex:12000,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'white',padding:24,borderRadius:20,maxWidth:360,width:'100%',boxSizing:'border-box',textAlign:'center',boxShadow:'0 18px 48px #082f4940'}}><h3 id="coupon-confirm-title">{t('このクーポンを使用しますか？')}<br/>{t(pendingCoupon.title)}</h3><p>{t('クーポン消費案内', { price: pendingCoupon.price, balance: userPoints })}</p><div style={{display:'flex',gap:10,marginTop:20}}><button style={{flex:1,minHeight:48,padding:'12px 14px',border:0,borderRadius:12,background:'#0284c7',color:'#fff',fontSize:15,fontWeight:800,cursor:'pointer',boxShadow:'0 4px 12px #0284c744'}} onClick={()=>{if(userPoints < pendingCoupon.price)return;const now=Date.now();localStorage.setItem(`tw_coupon_used_${pendingCoupon.id}`,String(now+5*60*1000));localStorage.setItem(`tw_coupon_used_at_${pendingCoupon.id}`,new Date(now).toISOString());setUserPoints(points=>points-pendingCoupon.price);setSelectedCoupon(pendingCoupon);setPendingCoupon(null);}}>{t('確認して使う')}</button><button style={{flex:1,minHeight:48,padding:'12px 14px',border:'1px solid #94a3b8',borderRadius:12,background:'#fff',color:'#334155',fontSize:15,fontWeight:700,cursor:'pointer'}} onClick={()=>setPendingCoupon(null)}>{t('キャンセル')}</button></div></div></div>}
 
           <WaterBusQRModal
             isOpen={showWaterBusQR}
@@ -2206,7 +2218,7 @@ export default function App() {
 
           <BuddyShakeModal isOpen={showBuddyModal} currentRoomId={buddy?.roomId} initialJoinRoom={initialJoinRoom} groupInfo={buddy} uid={user?.uid} nickname={nickname} location={userLocation} visitedLocations={visitedLocations} clearedSpotIds={clearedSpots} onClose={() => setShowBuddyModal(false)} onPaired={handleBuddyPaired} onLeave={handleLeaveBuddy} />
 
-          {activeTab === 'rewards' && isRegisteredUser && showCouponHistory && <div role="dialog" aria-modal="true" aria-labelledby="coupon-history-title" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3 id="coupon-history-title">{t('使用中・有効なクーポン')}</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>{t('再表示')}: {t(coupon.title)}</button>)}<button onClick={()=>setShowCouponHistory(false)}>{t('閉じる')}</button></div></div>}
+          {ENABLE_COUPON_FEATURE && activeTab === 'rewards' && isRegisteredUser && showCouponHistory && <div role="dialog" aria-modal="true" aria-labelledby="coupon-history-title" style={{position:'fixed',inset:0,zIndex:12001,display:'grid',placeItems:'center',background:'#082f4988',padding:20}}><div style={{background:'#fff',padding:20,borderRadius:18,width:'min(360px,90vw)'}}><h3 id="coupon-history-title">{t('使用中・有効なクーポン')}</h3>{COUPONS_DATA.filter(coupon => Number(localStorage.getItem(`tw_coupon_used_${coupon.id}`) || 0) > Date.now()).map(coupon=><button key={coupon.id} onClick={()=>{setSelectedCoupon(coupon);setShowCouponHistory(false);}} style={{display:'block',width:'100%',padding:12,margin:'8px 0',border:'1px solid #bae6fd',borderRadius:10,background:'#effaff'}}>{t('再表示')}: {t(coupon.title)}</button>)}<button onClick={()=>setShowCouponHistory(false)}>{t('閉じる')}</button></div></div>}
           {showQuiz && (
             <QuizModal
               currentSpot={currentSpot}
