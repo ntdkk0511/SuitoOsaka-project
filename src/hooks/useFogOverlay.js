@@ -101,6 +101,8 @@ const trailToLngLat = point => Array.isArray(point)
     : null;
 
 const WARP_GAP_METERS = 80;
+// Cruise-only along-route reveal radius; shoreline width is supplied by the water polygon mask.
+export const CRUISE_REVEAL_RADIUS_M = 140;
 
 let causticsPatternUrl = null;
 const getCausticsPatternUrl = () => {
@@ -515,9 +517,9 @@ export function useFogOverlay({
       cruiseRevealCtx.fillStyle = '#fff';
       cruiseRevealCtx.strokeStyle = '#fff';
       renderContinuousTrail(cruiseRevealCtx, cruisedLocations || [], {
-        // A broad route buffer covers wide river banks; the water polygon mask
-        // trims it back to the exact rendered shoreline.
-        map, revealRadiusMeters: 320, isVisible, warpGapMeters: 500, strokeStyle: '#fff', fillStyle: '#fff'
+        // Keep the along-route buffer compact; the rendered water polygon mask
+        // still fills the river width and trims the reveal to the shoreline.
+        map, revealRadiusMeters: CRUISE_REVEAL_RADIUS_M, isVisible, warpGapMeters: 500, strokeStyle: '#fff', fillStyle: '#fff'
       });
       activeSpotData.filter(spot => clearedIds.has(spot.id) && isVisible(spot.lngLat)).forEach(spot => {
         const point = map.project(spot.lngLat), radius = getPixelRadiusFromMeters(map, 80);
