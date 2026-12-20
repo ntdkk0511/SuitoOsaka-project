@@ -194,7 +194,8 @@ const OSAKA_HIRAKATA_BOUNDS = [
 
 // スプラッシュは最短1.5秒演出し、位置確定＋移動後描画完了（または最大6秒）でフェードアウトする。
 const SPLASH_MIN_DURATION_MS = 1500;
-const CRUISE_VIEWPOINT_RADIUS_METERS = 110;
+const CRUISE_VIEWPOINT_RADIUS_METERS = 50;
+const CRUISE_FEATURED_SPOT_RADIUS_METERS = 50;
 const SPLASH_MAX_DURATION_MS = 8500;
 const SPLASH_FADE_DURATION_MS = 500;
 
@@ -743,7 +744,7 @@ export default function App() {
       distance: getDistanceMeters(userLocation[1], userLocation[0], point.location[1], point.location[0])
     })).sort((a, b) => a.distance - b.distance)[0] || null;
   }, [userLocation, completedCruiseCheckpointIds]);
-  const nearCruiseCheckpoint = closestCruiseCheckpoint && closestCruiseCheckpoint.distance <= 150 && !completedCruiseCheckpointIds.has(closestCruiseCheckpoint.id)
+  const nearCruiseCheckpoint = closestCruiseCheckpoint && closestCruiseCheckpoint.distance <= CRUISE_FEATURED_SPOT_RADIUS_METERS && !completedCruiseCheckpointIds.has(closestCruiseCheckpoint.id)
     ? closestCruiseCheckpoint
     : null;
   const featuredCruiseSpot = nearCruiseCheckpoint || activeCruiseSpot;
