@@ -194,6 +194,7 @@ const OSAKA_HIRAKATA_BOUNDS = [
 
 // スプラッシュは最短1.5秒演出し、位置確定＋移動後描画完了（または最大6秒）でフェードアウトする。
 const SPLASH_MIN_DURATION_MS = 1500;
+const CRUISE_VIEWPOINT_RADIUS_METERS = 110;
 const SPLASH_MAX_DURATION_MS = 8500;
 const SPLASH_FADE_DURATION_MS = 500;
 
@@ -722,7 +723,7 @@ export default function App() {
     localStorage.setItem('tw_cruise_memories', JSON.stringify(savedMemories));
   }, [cruiseMemories]);
   useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get('mode')==='cruise'){startCruise();params.delete('mode');const q=params.toString();window.history.replaceState({},'',window.location.pathname+(q?'?'+q:'')+window.location.hash);}},[]);
-  useEffect(()=>{if(!isCruising){resetCruiseSpotState();return;}if(!userLocation)return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=150);setActiveCruiseSpot(near||null);},[userLocation,isCruising,visitedCruiseSpots]);
+  useEffect(()=>{if(!isCruising){resetCruiseSpotState();return;}if(!userLocation)return;const near=CRUISE_SPOTS.find(spot=>!visitedCruiseSpots.includes(spot.id)&&getDistanceMeters(userLocation[1],userLocation[0],spot.location[1],spot.location[0])<=CRUISE_VIEWPOINT_RADIUS_METERS);setActiveCruiseSpot(near||null);},[userLocation,isCruising,visitedCruiseSpots]);
   const closestCruiseCheckpoint = useMemo(() => {
     if (!userLocation) return null;
     return CRUISE_ROUTE_CHECKPOINTS.map((point, index) => ({
