@@ -17,20 +17,24 @@ export function saveSurveyLocally(response) {
 }
 
 export async function submitSurvey(response) {
-  saveSurveyLocally(response);
+  const savedLocally = saveSurveyLocally(response);
+  try {
+    const result = await fetch('/api/survey-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(response),
+    });
+    if (!result.ok) throw new Error(`HTTP ${result.status}`);
+  } catch (error) {
+    console.warn('Survey local text log unavailable; continuing submission', error);
+  }
   try {
     await addDoc(collection(db, 'surveyResponses'), { ...response, submittedAt: serverTimestamp() });
+    console.info('[survey] saved to:', savedLocally ? 'firestore, localStorage' : 'firestore (localStorage save failed)');
     return true;
   } catch (error) {
     console.warn('Survey Firestore save failed; response is retained locally', error);
+    console.info('[survey] saved to:', savedLocally ? 'localStorage only' : 'nowhere (localStorage save failed)');
     return false;
   }
-}
-
-export function exportSurveyCsv() {
-  let rows = [];
-  try { rows = JSON.parse(localStorage.getItem(SURVEY_RESPONSES_KEY) || '[]'); } catch { /* empty export */ }
-  const columns = ['surveyId', 'submittedAt', 'language', 'q1_age', 'q1_residence', 'q2', 'q3', 'q4', 'q5', 'q6'];
-  const escape = value => `"${String(Array.isArray(value) ? value.join('|') : value ?? '').replaceAll('"', '""')}"`;
-  return [columns.join(','), ...rows.map(row => columns.map(column => escape(column.startsWith('q') ? row.answers?.[column] : row[column])).join(','))].join('\r\n');
 }

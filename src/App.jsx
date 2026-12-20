@@ -2196,7 +2196,6 @@ export default function App() {
           )}
 
           {ENABLE_ZOHEIKYOKU_SURVEY && showZoheikyokuSurvey && <ZoheikyokuSurvey language={language} onClose={() => setShowZoheikyokuSurvey(false)} />}
-
           <CouponUseModal
             isOpen={ENABLE_COUPON_FEATURE && !!selectedCoupon}
             onClose={() => setSelectedCoupon(null)}

@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Survey responses contain real user data.
+data/survey_responses.txt
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
